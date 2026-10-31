@@ -11,6 +11,9 @@ import { speechLocale } from './speech';
  */
 const SpeechRecognition = requireOptionalNativeModule<typeof SpeechModule>('ExpoSpeechRecognition');
 
+/** False in Expo Go (no native module): the app records audio for the AI instead. */
+export const phoneSpeechAvailable = SpeechRecognition !== null;
+
 export type SpeechInputError = 'unavailable' | 'not-allowed' | 'no-speech' | 'language-not-supported' | 'other';
 
 export function useSpeechInput(language: string, onFinal: (transcript: string) => void) {

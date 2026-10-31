@@ -33,7 +33,7 @@ import { hasSession } from '../../api/tokens';
 import type { AskOut } from '../../api/types';
 import { speak, stopSpeaking, useVoicePhase } from '../../voice/speech';
 import { AvatarMood, AvatarState, FarmerAvatar } from '../../components/FarmerAvatar';
-import { SpeechInputError, useSpeechInput } from '../../voice/useSpeechInput';
+import { phoneSpeechAvailable, SpeechInputError, useSpeechInput } from '../../voice/useSpeechInput';
 import { RecorderError, useVoiceRecorder } from '../../voice/useVoiceRecorder';
 
 const commonQuestions = [
@@ -72,8 +72,11 @@ export function VoiceAssistantScreen() {
   const [speaking, setSpeaking] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  /** The server can't hear audio (AI provider without voice): fall back to the phone's speech-to-text. */
-  const [deviceSpeech, setDeviceSpeech] = useState(false);
+  /**
+   * Experiment: the phone's speech-to-text is the main path (only text goes to the AI, which is cheaper).
+   * Recording audio for the AI is the backup where the phone can't do it (Expo Go).
+   */
+  const [deviceSpeech, setDeviceSpeech] = useState(phoneSpeechAvailable);
 
   // Re-check on focus: the farmer may have just come back from verifying their phone.
   useFocusEffect(
@@ -138,7 +141,7 @@ export function VoiceAssistantScreen() {
     [asking, threadId, run],
   );
 
-  // Main path: record → the AI hears the audio directly (one step, good with Telugu).
+  // Backup path: record → the AI hears the audio directly.
   const recorder = useVoiceRecorder((uri) => {
     setAsked(null);
     setQuestion('');
@@ -146,7 +149,7 @@ export function VoiceAssistantScreen() {
     run(() => askAssistantVoice(uri, threadId));
   });
 
-  // Fallback path: on-device speech-to-text, then a typed question.
+  // Main path: on-device speech-to-text, then a typed question.
   const speech = useSpeechInput(i18n.language, (transcript) => {
     setQuestion(transcript);
     setChipKey(null);
@@ -241,7 +244,9 @@ export function VoiceAssistantScreen() {
           : t('voice.tapToSpeak');
   const hint =
     micState === 'listening'
-      ? `${t('voice.tapAgainToSend')} · 0:${String(recorder.seconds).padStart(2, '0')}`
+      ? deviceSpeech
+        ? t('voice.tapAgainToSend')
+        : `${t('voice.tapAgainToSend')} · 0:${String(recorder.seconds).padStart(2, '0')}`
       : micState === 'idle'
         ? t('voice.speakHint')
         : null;

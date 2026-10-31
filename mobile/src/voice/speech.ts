@@ -129,8 +129,11 @@ function releasePlayer() {
   }
 }
 
+/** Experiment: every answer is read by the phone's own voice (free). Set to true to bring back the server voice. */
+const SERVER_VOICE = false;
+
 function useServerVoice(language: string, voiceOverride?: string): boolean {
-  if (language !== 'te' || voiceOverride) return false;
+  if (!SERVER_VOICE || language !== 'te' || voiceOverride) return false;
   // A phone voice picked in Settings wins; otherwise Telugu uses the server's male voice.
   return !useFarmStore.getState().voiceIds?.te;
 }
