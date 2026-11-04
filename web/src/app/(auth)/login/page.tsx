@@ -37,7 +37,7 @@ function LoginForm() {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Log in</h1>
+      <h1>Log in</h1>
       <p className="mt-1 text-sm text-muted">Vendors and Annadata staff.</p>
       <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
         {params.get("expired") && !error && <Alert kind="info">Your session ended. Please log in again.</Alert>}

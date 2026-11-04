@@ -6,12 +6,12 @@ import Link from "next/link";
 import { type FormEvent, useCallback, useState } from "react";
 
 import { Turnstile, useTurnstileSiteKey } from "@/components/turnstile";
-import { Alert, Button, Card, Field, RequiredNote } from "@/components/ui";
+import { Alert, Button, Card, Field } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 
 const KINDS = [
-  { value: "business", title: "Business", text: "Shop, dealer or company with a GSTIN" },
-  { value: "individual", title: "Individual", text: "Tractor owner, labour contractor… PAN only" },
+  { value: "business", title: "Business", text: "Shop, dealer or company (GSTIN)" },
+  { value: "individual", title: "Individual", text: "Tractor owner, labour team (PAN)" },
 ] as const;
 
 export default function RegisterPage() {
@@ -49,7 +49,7 @@ export default function RegisterPage() {
     return (
       <Card className="text-center">
         <MailCheck className="mx-auto size-10 text-brand-600" aria-hidden />
-        <h1 className="mt-3 text-xl font-semibold">Check your email</h1>
+        <h1 className="mt-3">Check your email</h1>
         <p className="mt-2 text-sm text-muted">
           We sent a link to <strong className="text-ink">{form.email}</strong>. Open it to confirm your email and set your
           password. Then log in and fill in your application.
@@ -63,45 +63,60 @@ export default function RegisterPage() {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Register as a vendor</h1>
-      <p className="mt-1 text-sm text-muted">Sell seeds, fertilizer and farm products, or offer rental, services and labour to farmers in Andhra Pradesh and Telangana.</p>
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
-        <RequiredNote />
+      <h1>Register as a vendor</h1>
+      <p className="mt-1.5 text-sm text-muted">
+        Sell farm products, or offer rentals, services and labour, to farmers in Andhra Pradesh and Telangana.
+      </p>
+      <form onSubmit={submit} className="mt-6 space-y-3.5" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">You are a <span className="text-danger" aria-hidden>*</span></legend>
-          <div className="grid grid-cols-2 gap-2">
+          <legend className="sr-only">You are a</legend>
+          <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1">
             {KINDS.map((k) => (
               <label
                 key={k.value}
                 className={clsx(
-                  "cursor-pointer rounded-md border p-3 text-sm",
-                  form.kind === k.value ? "border-brand-600 bg-brand-50" : "border-line hover:bg-canvas",
+                  "cursor-pointer rounded-md px-3 py-2 text-center transition",
+                  form.kind === k.value ? "bg-surface shadow-sm ring-1 ring-brand-600" : "text-muted hover:text-ink",
+                  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600",
                 )}
               >
                 <input type="radio" name="kind" value={k.value} checked={form.kind === k.value} onChange={set("kind")} className="sr-only" />
-                <span className="block font-medium">{k.title}</span>
-                <span className="mt-0.5 block text-xs text-muted">{k.text}</span>
+                <span className="block text-sm font-semibold">{k.title}</span>
+                <span className="block text-xs text-muted">{k.text}</span>
               </label>
             ))}
           </div>
         </fieldset>
-        <Field label="Shop or business name" required hint="Farmers will see this name" value={form.trade_name} onChange={set("trade_name")} error={errors.trade_name} />
-        <Field label="Your full name" required autoComplete="name" value={form.full_name} onChange={set("full_name")} error={errors.full_name} />
-        <Field label="Mobile number" required type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" value={form.phone} onChange={set("phone")} error={errors.phone} />
-        <Field label="Email" required type="email" autoComplete="email" hint="You'll log in with this email" value={form.email} onChange={set("email")} error={errors.email} />
+        <Field
+          label={form.kind === "business" ? "Shop or business name" : "Name farmers will see"}
+          required
+          placeholder={form.kind === "business" ? "e.g. Sri Lakshmi Agro Agencies" : "e.g. Ravi Tractor Services"}
+          value={form.trade_name}
+          onChange={set("trade_name")}
+          error={errors.trade_name}
+        />
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <Field label="Your full name" required autoComplete="name" value={form.full_name} onChange={set("full_name")} error={errors.full_name} />
+          <Field label="Mobile number" required type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" value={form.phone} onChange={set("phone")} error={errors.phone} />
+        </div>
+        <Field label="Email" required type="email" autoComplete="email" placeholder="you@example.com" hint="You'll log in with this email" value={form.email} onChange={set("email")} error={errors.email} />
         {siteKey && <Turnstile siteKey={siteKey} onToken={onToken} resetKey={resetCaptcha} />}
         <Button
           type="submit"
           loading={loading}
           disabled={!form.email || !form.full_name || !form.phone || !form.trade_name || siteKey === undefined || (!!siteKey && !captcha)}
-          className="w-full"
+          className="mt-1 h-11 w-full"
         >
-          Register
+          Create vendor account
         </Button>
+        <p className="text-center text-xs text-muted">All fields are required. We&apos;ll email you a link to set your password.</p>
       </form>
-      <p className="mt-5 text-sm text-muted">
-        Already registered? <Link href="/login" className="text-brand-700 hover:underline">Log in</Link>
+      <p className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">
+        Already registered?{" "}
+        <Link href="/login" className="font-medium text-brand-700 hover:underline">
+          Log in
+        </Link>
       </p>
     </Card>
   );

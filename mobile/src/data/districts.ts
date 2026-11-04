@@ -1,5 +1,5 @@
 /**
- * Every district of Andhra Pradesh (29) and Telangana (33).
+ * Every district of Andhra Pradesh (28) and Telangana (33).
  *
  * - Display names live in i18n under `districts.<key>` (en + te).
  * - `mandi` is the spelling Agmarknet / data.gov.in uses; the backend matches market prices on it
@@ -18,7 +18,7 @@ export const districtList = [
   { key: 'alluri_sitharama_raju', state: 'ap', coords: [18.08, 82.67] },
   { key: 'anakapalli', state: 'ap', coords: [17.69, 83.0], mandi: 'Anakapally' },
   { key: 'ananthapuramu', state: 'ap', coords: [14.68, 77.6] },
-  { key: 'annamayya', state: 'ap', coords: [14.06, 78.75] },
+  { key: 'annamayya', state: 'ap', coords: [13.55, 78.5] }, // headquarters: Madanapalle since Dec 2025
   { key: 'bapatla', state: 'ap', coords: [15.9, 80.47] },
   { key: 'chittoor', state: 'ap', coords: [13.22, 79.1], mandi: 'Chittor' },
   { key: 'konaseema', state: 'ap', coords: [16.58, 82.01], mandi: 'Dr.B.R.A.Konaseema' },
@@ -28,7 +28,6 @@ export const districtList = [
   { key: 'kakinada', state: 'ap', coords: [16.99, 82.25] },
   { key: 'krishna', state: 'ap', coords: [16.19, 81.14] },
   { key: 'kurnool', state: 'ap', coords: [15.83, 78.04] },
-  { key: 'madanapalle', state: 'ap', coords: [13.55, 78.5] },
   { key: 'markapuram', state: 'ap', coords: [15.74, 79.27] },
   { key: 'nandyal', state: 'ap', coords: [15.48, 78.48] },
   { key: 'ntr', state: 'ap', coords: [16.51, 80.65] },
@@ -94,4 +93,5 @@ export function districtsOf(state: 'ap' | 'ts'): District[] {
 }
 
 /** Old keys from earlier app versions → current key (persisted profiles keep working). */
-export const LEGACY_DISTRICT: Record<string, DistrictKey> = { vijayawada: 'ntr' };
+// Madanapalle was briefly listed as a district; it became Annamayya's headquarters instead (Dec 2025).
+export const LEGACY_DISTRICT: Record<string, DistrictKey> = { vijayawada: 'ntr', madanapalle: 'annamayya' };

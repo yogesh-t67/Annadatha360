@@ -124,6 +124,7 @@ class VendorOut(BaseModel):
     kind: str
     status: str
     editable: bool
+    areas_editable: bool  # districts can change also after approval
     trade_name: str
     legal_name: str | None
     business_type: str | None

@@ -16,11 +16,16 @@ class P(StrEnum):
     VENDORS_REVIEW = "vendors.review"
     KYC_DOCUMENTS_VIEW = "kyc.documents.view"
     CATALOG_REVIEW = "catalog.review"
+    ID_VERIFY = "id.verify"  # read Aadhaar / PAN cards (verify only, nothing stored)
+    PROMOTIONS_VIEW = "promotions.view"  # every paid promotion and payment
+    PROMOTIONS_RATES = "promotions.rates"  # change the promotion rate card
+    PROMOTIONS_REMOVE = "promotions.remove"  # take a paid ad down (kept in the history)
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"
     VENDOR_TEAM_MANAGE = "vendor.team.manage"
     VENDOR_CATALOG_EDIT = "vendor.catalog.edit"
+    VENDOR_PROMOTE = "vendor.promote"  # buy promotions (spends money: owner only)
 
 
 @dataclass(frozen=True)
@@ -38,12 +43,20 @@ ROLES: dict[str, Role] = {
     for r in (
         Role("super_admin", "platform", "Super Admin", _PLATFORM),
         # Ops can see vendors and approve products, but not KYC documents or vendor approval (Super Admin only).
-        Role("ops", "platform", "Operations", frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW})),
+        Role("ops", "platform", "Operations", frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW})),
         Role(
             "vendor_owner",
             "vendor",
             "Vendor owner",
-            frozenset({P.VENDOR_PROFILE_EDIT, P.VENDOR_KYC_SUBMIT, P.VENDOR_TEAM_MANAGE, P.VENDOR_CATALOG_EDIT}),
+            frozenset(
+                {
+                    P.VENDOR_PROFILE_EDIT,
+                    P.VENDOR_KYC_SUBMIT,
+                    P.VENDOR_TEAM_MANAGE,
+                    P.VENDOR_CATALOG_EDIT,
+                    P.VENDOR_PROMOTE,
+                }
+            ),
         ),
         Role("vendor_staff", "vendor", "Vendor staff", frozenset({P.VENDOR_CATALOG_EDIT})),
     )

@@ -27,7 +27,11 @@ export interface FarmProfile {
   phone: string;
   region: RegionKey;
   district: DistrictKey;
+  /** English names (what the backend stores). Codes are the Local Government Directory's, null when typed. */
+  mandal: string;
+  mandalCode: number | null;
   village: string;
+  villageCode: number | null;
   /**
    * The ACTIVE farm's crop, acres and stage. Kept in step with `farms` by the actions below, so every screen
    * that reads `crop`/`acres`/`stage` automatically follows the farm the farmer has selected.
@@ -77,7 +81,10 @@ const INITIAL: FarmProfile & Pick<FarmState, 'onboarded' | 'voiceEnabled' | 'not
   phone: '',
   region: 'ap',
   district: 'guntur',
+  mandal: '',
+  mandalCode: null,
   village: '',
+  villageCode: null,
   ...mirror(INITIAL_FARM),
   farms: [INITIAL_FARM],
   onboarded: false,
@@ -140,10 +147,11 @@ export const useFarmStore = create<FarmState>()(
     {
       name: 'annadata.farm',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 3,
+      version: 4,
       // v0 → v1: district list expanded to all AP/TS districts; map retired keys and keep state consistent.
       // v1 → v2: male voice is the default in both languages; forget voices picked while testing.
       // v2 → v3: one farm → a list of farms; the existing crop/acres/stage become the first farm.
+      // v3 → v4: "Madanapalle" was never a district (it is Annamayya's headquarters); move farmers to Annamayya.
       migrate: (persisted, version) => {
         const s = persisted as Partial<FarmState>;
         if (version < 2) s.voiceIds = {};
@@ -157,6 +165,9 @@ export const useFarmStore = create<FarmState>()(
             s.district = 'guntur';
             s.region = 'ap';
           }
+        }
+        if (version < 4 && s.district && LEGACY_DISTRICT[s.district]) {
+          s.district = LEGACY_DISTRICT[s.district];
         }
         if (version < 3 || !s.farms?.length) {
           const first: Farm = {

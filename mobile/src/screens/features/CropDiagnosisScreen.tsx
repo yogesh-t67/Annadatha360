@@ -41,7 +41,7 @@ import { createDiagnosis } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
 import { hasSession } from '../../api/tokens';
 import type { ActionType, DiagnosisOut, DiagnosisResult } from '../../api/types';
-import { speak, stopSpeaking } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 
 /** Tap-to-add symptoms: farmers who can't type still tell the AI what they noticed. */
 const symptoms: { key: string; icon: LucideIcon; tint: Tint }[] = [
@@ -111,15 +111,14 @@ export function CropDiagnosisScreen() {
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [diagnosis, setDiagnosis] = useState<DiagnosisOut | null>(null);
-  const [speaking, setSpeaking] = useState(false);
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
 
   useFocusEffect(
     useCallback(() => {
       hasSession().then(setSignedIn);
-      return () => stopSpeaking();
     }, []),
   );
-  useEffect(() => () => stopSpeaking(), []);
 
   // Language switched while a result is showing: the AI text is in the old language, so check the same
   // photo again and get the result in the new one.
@@ -127,8 +126,7 @@ export function CropDiagnosisScreen() {
   useEffect(() => {
     if (prevLanguage.current === i18n.language) return;
     prevLanguage.current = i18n.language;
-    stopSpeaking();
-    setSpeaking(false);
+    voice.stop();
     setErrorKey(null);
     if (diagnosis && photoUri && !busy) check();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -162,18 +160,15 @@ export function CropDiagnosisScreen() {
     setBusy(true);
     setErrorKey(null);
     setDiagnosis(null);
-    stopSpeaking();
-    setSpeaking(false);
+    voice.stop();
     try {
       // Notes go to the AI in English-or-Telugu as the farmer sees them.
       const notes = picked.map((k) => t(`diagnosis.symptoms.${k}`)).join(', ');
       const result = await createDiagnosis({ uri: photoUri }, { cropCode: crop, notes, fieldId });
       setDiagnosis(result);
       // Read the answer aloud straight away (unless the farmer turned voice off in Settings).
-      if (voiceEnabled) {
-        setSpeaking(true);
-        speak(spokenText(result.result, t(`crops.${crop}`), t), i18n.language, () => setSpeaking(false));
-      }
+      // Not if the farmer has left the screen while it was checking.
+      if (voiceEnabled) voice.say(spokenText(result.result, t(`crops.${crop}`), t));
     } catch (e) {
       setErrorKey(errorMessageKey(e));
     } finally {
@@ -182,8 +177,7 @@ export function CropDiagnosisScreen() {
   }
 
   function startOver() {
-    stopSpeaking();
-    setSpeaking(false);
+    voice.stop();
     setPhotoUri(null);
     setPicked([]);
     setDiagnosis(null);
@@ -195,13 +189,7 @@ export function CropDiagnosisScreen() {
   }
 
   function listen(text: string) {
-    if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
-      return;
-    }
-    setSpeaking(true);
-    speak(text, i18n.language, () => setSpeaking(false));
+    voice.toggle(text);
   }
 
   if (signedIn === false) {

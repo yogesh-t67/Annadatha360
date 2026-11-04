@@ -11,6 +11,8 @@ from app.modules.iam.models import new_public_id
 # draft → submitted → under_review → approved | rejected (→ edit → submitted again); approved → suspended → approved
 VENDOR_STATUSES = ("draft", "submitted", "under_review", "approved", "rejected", "suspended")
 EDITABLE_STATUSES = ("draft", "rejected")
+# Districts can also change after approval: vendors start or stop serving an area without a new review.
+AREAS_EDITABLE_STATUSES = (*EDITABLE_STATUSES, "approved")
 
 
 class Vendor(TimestampMixin, Base):

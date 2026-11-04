@@ -1013,6 +1013,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/places/mandals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mandals
+         * @description Empty for a district too new to be in LGD yet: the app then lets the farmer type it.
+         */
+        get: operations["mandals_api_v1_places_mandals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/places/villages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Villages */
+        get: operations["villages_api_v1_places_villages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/erp/auth/login": {
         parameters: {
             query?: never;
@@ -1552,7 +1589,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Put Service Areas */
+        /**
+         * Put Service Areas
+         * @description Also after approval. A district taken off is taken off the vendor's listings too.
+         */
         put: operations["put_service_areas_api_v1_erp_vendor_service_areas_put"];
         post?: never;
         delete?: never;
@@ -2131,6 +2171,431 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/erp/promotions/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Options
+         * @description Rate card, plans, and this vendor's listings that can be promoted (with their packs and districts).
+         */
+        get: operations["options_api_v1_erp_promotions_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quote */
+        post: operations["quote_api_v1_erp_promotions_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Promotions */
+        get: operations["my_promotions_api_v1_erp_promotions_get"];
+        put?: never;
+        /**
+         * Create Promotion
+         * @description Creates the promotion waiting for payment, with its price worked out here (never trusted from the browser).
+         */
+        post: operations["create_promotion_api_v1_erp_promotions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions/{promotion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Promotion */
+        get: operations["get_promotion_api_v1_erp_promotions__promotion_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions/{promotion_id}/telugu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Telugu
+         * @description The vendor corrects the ad's Telugu. A box left empty goes back to the automatic translation.
+         */
+        put: operations["set_telugu_api_v1_erp_promotions__promotion_id__telugu_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions/{promotion_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay Promotion
+         * @description Demo payment: always succeeds. The promotion then runs in the farmer app with no approval step.
+         */
+        post: operations["pay_promotion_api_v1_erp_promotions__promotion_id__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/promotions/{promotion_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Promotion
+         * @description Only before paying: a paid promotion runs its full time.
+         */
+        post: operations["cancel_promotion_api_v1_erp_promotions__promotion_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/promotions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_v1_erp_admin_promotions_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Promotions */
+        get: operations["admin_promotions_api_v1_erp_admin_promotions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/promotions/{promotion_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Promotion
+         * @description Takes an ad out of the farmer app at once. Nothing is deleted: the promotion, its payment and who removed it
+         *     and why stay in the admin list (status "removed"). No automatic refund.
+         */
+        post: operations["remove_promotion_api_v1_erp_admin_promotions__promotion_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/promotions/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rates */
+        get: operations["get_rates_api_v1_erp_admin_promotions_rates_get"];
+        /**
+         * Set Rates
+         * @description New rates apply to promotions created from now on; already-created ones keep their price.
+         */
+        put: operations["set_rates_api_v1_erp_admin_promotions_rates_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Farmer Ads
+         * @description Paid promotions running now in the farmer's district. Each ad says where it goes (top_banner, home_feed).
+         *
+         *     The app sends the district on screen (it may not have synced to the profile yet); without it, the profile's.
+         */
+        get: operations["farmer_ads_api_v1_ads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Aadhaar */
+        post: operations["verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar/qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Aadhaar Qr
+         * @description The QR contents as JSON, from a phone that read the QR with its own camera (no photo is sent).
+         */
+        post: operations["verify_aadhaar_qr_api_v1_erp_admin_id_verify_aadhaar_qr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/pan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Pan */
+        post: operations["verify_pan_api_v1_erp_admin_id_verify_pan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/pan/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Pan
+         * @description Re-checks a PAN after the admin has corrected it by hand.
+         */
+        post: operations["check_pan_api_v1_erp_admin_id_verify_pan_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar/front": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Aadhaar Front */
+        post: operations["read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Aadhaar Number
+         * @description Re-checks a full Aadhaar number the admin typed or corrected (nothing is saved or logged).
+         */
+        post: operations["check_aadhaar_number_api_v1_erp_admin_id_verify_aadhaar_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar/corners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Card Corners
+         * @description Where the card is in the photo, so the app can show the crop and let the admin adjust it.
+         */
+        post: operations["find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/aadhaar/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Capture Aadhaar Side
+         * @description One side of the card: cut out and flattened, read (twice, when the phone sends its reading), and each detail
+         *     picked by the Aadhaar layout model. Scan only: nothing is verified; a detail that couldn't be read at all comes
+         *     back as a reason to retake.
+         */
+        post: operations["capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Records */
+        get: operations["list_records_api_v1_erp_admin_id_verify_records_get"];
+        put?: never;
+        /** Save Record */
+        post: operations["save_record_api_v1_erp_admin_id_verify_records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/erp/admin/id-verify/records/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Record */
+        get: operations["get_record_api_v1_erp_admin_id_verify_records__public_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Record
+         * @description Erases the record for real (e.g. the person asked to be forgotten). The audit log keeps only that it existed.
+         */
+        delete: operations["delete_record_api_v1_erp_admin_id_verify_records__public_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -2152,6 +2617,131 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AadhaarCaptureOut */
+        AadhaarCaptureOut: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "front" | "back";
+            /** Detected Side */
+            detected_side: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: string[];
+            /** Tips */
+            tips: string[];
+            quality: components["schemas"]["CaptureQualityOut"];
+            /** Corners */
+            corners: [
+                number,
+                number
+            ][];
+            /** Card Found */
+            card_found: boolean;
+            /** Card Image */
+            card_image: string;
+            number: components["schemas"]["PanFieldOut"];
+            /** Number Valid */
+            number_valid: boolean;
+            /** Masked */
+            masked: boolean;
+            /** Last4 */
+            last4: string | null;
+            name: components["schemas"]["PanFieldOut"] | null;
+            father_name: components["schemas"]["PanFieldOut"] | null;
+            dob: components["schemas"]["PanFieldOut"] | null;
+            gender: components["schemas"]["PanFieldOut"] | null;
+            address: components["schemas"]["PanFieldOut"] | null;
+            /** District */
+            district: string | null;
+            /** State */
+            state: string | null;
+            /** Pincode */
+            pincode: string | null;
+            /** Readers */
+            readers: {
+                [key: string]: string;
+            };
+            /** Lines */
+            lines: string[];
+        };
+        /** AadhaarCheckIn */
+        AadhaarCheckIn: {
+            /** Number */
+            number: string;
+            /** Qr Last4 */
+            qr_last4?: string | null;
+        };
+        /** AadhaarCheckOut */
+        AadhaarCheckOut: {
+            /** Valid */
+            valid: boolean;
+            /** Formatted */
+            formatted: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** AadhaarFrontOut */
+        AadhaarFrontOut: {
+            number: components["schemas"]["PanFieldOut"];
+            /** Number Valid */
+            number_valid: boolean;
+            /** Masked */
+            masked: boolean;
+            /** Last4 */
+            last4: string | null;
+            name: components["schemas"]["PanFieldOut"];
+            dob: components["schemas"]["PanFieldOut"];
+            gender: components["schemas"]["PanFieldOut"];
+            /** Warnings */
+            warnings: string[];
+            /** Lines */
+            lines: string[];
+            father_name: components["schemas"]["PanFieldOut"];
+            /** Qr Mismatch */
+            qr_mismatch: string[];
+            qr?: components["schemas"]["AadhaarOut"] | null;
+        };
+        /** AadhaarOut */
+        AadhaarOut: {
+            /** Format */
+            format: string;
+            /** Signature */
+            signature: string;
+            /** Signed By */
+            signed_by: string | null;
+            /** Name */
+            name: string;
+            /** Dob */
+            dob: string | null;
+            /** Gender */
+            gender: string | null;
+            /** Care Of */
+            care_of: string | null;
+            /** Address */
+            address: string | null;
+            /** District */
+            district: string | null;
+            /** State */
+            state: string | null;
+            /** Pincode */
+            pincode: string | null;
+            /** Masked Number */
+            masked_number: string | null;
+            /** Generated At */
+            generated_at: string | null;
+            /** Photo */
+            photo: string | null;
+            /** Receipt */
+            receipt: string;
+        };
+        /** AadhaarQrIn */
+        AadhaarQrIn: {
+            /** Qr Text */
+            qr_text: string;
+        };
         /** Action */
         Action: {
             /** Step */
@@ -2161,6 +2751,56 @@ export interface components {
              * @enum {string}
              */
             type: "cultural" | "organic" | "chemical" | "monitor";
+        };
+        /**
+         * AdOut
+         * @description A vendor's paid promotion shown as an ad in the farmer app, in the farmer's language.
+         */
+        AdOut: {
+            /** Id */
+            id: string;
+            /** Listing Id */
+            listing_id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Brand */
+            brand: string | null;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Price Paise */
+            price_paise: number;
+            /** Mrp Paise */
+            mrp_paise: number | null;
+            /** Discount Percent */
+            discount_percent: number | null;
+            /** Unit */
+            unit: string;
+            /** Enquiry Only */
+            enquiry_only: boolean;
+            /** Tag */
+            tag: string;
+            /** Headline */
+            headline: string | null;
+            /** Placements */
+            placements: string[];
+        };
+        /**
+         * AdTeluguIn
+         * @description The vendor's own Telugu for the ad. Empty boxes are translated automatically.
+         */
+        AdTeluguIn: {
+            /** Vendor Name */
+            vendor_name?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Headline */
+            headline?: string | null;
         };
         /** Address */
         Address: {
@@ -2325,6 +2965,104 @@ export interface components {
             created_at: string;
             farmer: components["schemas"]["FarmerRef"];
         };
+        /** AdminPromotionOut */
+        AdminPromotionOut: {
+            /** Id */
+            id: string;
+            /** Listing Id */
+            listing_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Brand */
+            brand: string | null;
+            /** Kind */
+            kind: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Pack Label */
+            pack_label: string;
+            /** Tag */
+            tag: string;
+            /** Tag Name */
+            tag_name: string;
+            /** Headline */
+            headline: string | null;
+            /** Telugu */
+            telugu: {
+                [key: string]: string;
+            };
+            /** Telugu Typed */
+            telugu_typed: string[];
+            /** Mrp Paise */
+            mrp_paise: number | null;
+            /** Price Paise */
+            price_paise: number;
+            /** Offer Price Paise */
+            offer_price_paise: number | null;
+            /** Discount Percent */
+            discount_percent: number | null;
+            /** Placement */
+            placement: string;
+            /** Placement Name */
+            placement_name: string;
+            /** Plan */
+            plan: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Days */
+            days: number;
+            /** District Codes */
+            district_codes: string[];
+            /** District Names */
+            district_names: string[];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Rate Paise */
+            rate_paise: number;
+            /** Subtotal Paise */
+            subtotal_paise: number;
+            /** Discount Paise */
+            discount_paise: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Total Paise */
+            total_paise: number;
+            /** Status */
+            status: string;
+            /** Starts At */
+            starts_at: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /** Showing Reason */
+            showing_reason: string | null;
+            /** Removed At */
+            removed_at: string | null;
+            /** Removed Reason */
+            removed_reason: string | null;
+            payment: components["schemas"]["PaymentOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Vendor Id */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Vendor Phone */
+            vendor_phone: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** Removed By Name */
+            removed_by_name: string | null;
+        };
         /** AdminVendorOut */
         AdminVendorOut: {
             /** Id */
@@ -2335,6 +3073,8 @@ export interface components {
             status: string;
             /** Editable */
             editable: boolean;
+            /** Areas Editable */
+            areas_editable: boolean;
             /** Trade Name */
             trade_name: string;
             /** Legal Name */
@@ -2598,6 +3338,33 @@ export interface components {
              */
             file: string;
         };
+        /** Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post */
+        Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post: {
+            /**
+             * File
+             * @description Photo of one side of the Aadhaar card
+             */
+            file: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "front" | "back";
+            /**
+             * Corners
+             * @description The card's 4 corners as JSON, if the admin adjusted them
+             */
+            corners?: string | null;
+            /**
+             * Ocr Lines
+             * @description The phone's own reading (ML Kit), as JSON lines
+             */
+            ocr_lines?: string | null;
+            /** Ocr Width */
+            ocr_width?: number | null;
+            /** Ocr Height */
+            ocr_height?: number | null;
+        };
         /** Body_create_diagnosis_api_v1_diagnoses_post */
         Body_create_diagnosis_api_v1_diagnoses_post: {
             /**
@@ -2611,6 +3378,27 @@ export interface components {
             crop_code?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post */
+        Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post: {
+            /**
+             * File
+             * @description Photo with an Aadhaar card in it
+             */
+            file: string;
+        };
+        /** Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post */
+        Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post: {
+            /**
+             * File
+             * @description Photo of the front of the Aadhaar card
+             */
+            file: string;
+            /**
+             * Qr Last4
+             * @description Last 4 digits from the QR, to cross-check
+             */
+            qr_last4?: string | null;
         };
         /** Body_send_voice_message_api_v1_assistant_voice_post */
         Body_send_voice_message_api_v1_assistant_voice_post: {
@@ -2631,6 +3419,27 @@ export interface components {
             /**
              * File
              * @description PDF, JPG, PNG or WebP, up to DOCUMENT_MAX_MB
+             */
+            file: string;
+        };
+        /** Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post */
+        Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post: {
+            /**
+             * File
+             * @description Photo of the card's QR side, or of the e-Aadhaar
+             */
+            file?: string | null;
+            /**
+             * Qr Text
+             * @description The QR contents, if already scanned
+             */
+            qr_text?: string | null;
+        };
+        /** Body_verify_pan_api_v1_erp_admin_id_verify_pan_post */
+        Body_verify_pan_api_v1_erp_admin_id_verify_pan_post: {
+            /**
+             * File
+             * @description Photo of the front of the PAN card
              */
             file: string;
         };
@@ -2714,6 +3523,15 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** CaptureQualityOut */
+        CaptureQualityOut: {
+            /** Brightness */
+            brightness: number;
+            /** Sharpness */
+            sharpness: number;
+            /** Glare */
+            glare: number;
+        };
         /** CartLineOut */
         CartLineOut: {
             product: components["schemas"]["ProductOut"];
@@ -2790,6 +3608,16 @@ export interface components {
             inserted: number;
             /** Updated */
             updated: number;
+        };
+        /** CornersOut */
+        CornersOut: {
+            /** Corners */
+            corners: [
+                number,
+                number
+            ][];
+            /** Found */
+            found: boolean;
         };
         /** CropOut */
         CropOut: {
@@ -3207,6 +4035,127 @@ export interface components {
             today: components["schemas"]["DayForecast"] | null;
             /** Alerts */
             alerts: components["schemas"]["WeatherAlert"][];
+        };
+        /** IdRecordIn */
+        IdRecordIn: {
+            /** Full Name */
+            full_name: string;
+            /** Father Name */
+            father_name?: string | null;
+            /** Dob */
+            dob?: string | null;
+            /** Gender */
+            gender?: string | null;
+            /** Address */
+            address?: string | null;
+            /** District */
+            district?: string | null;
+            /** State */
+            state?: string | null;
+            /** Pincode */
+            pincode?: string | null;
+            /** Aadhaar Last4 */
+            aadhaar_last4?: string | null;
+            /** Pan */
+            pan?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Qr Receipt */
+            qr_receipt?: string | null;
+            /** Photo */
+            photo?: string | null;
+            /**
+             * Qr Mismatch
+             * @default false
+             */
+            qr_mismatch: boolean;
+            /** Sources */
+            sources?: {
+                [key: string]: "aadhaar_front" | "aadhaar_back" | "pan" | "typed";
+            };
+            /**
+             * Consent
+             * @description The person agreed to their details being saved
+             * @constant
+             */
+            consent: true;
+        };
+        /** IdRecordOut */
+        IdRecordOut: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Dob */
+            dob: string | null;
+            /** Aadhaar Last4 */
+            aadhaar_last4: string | null;
+            /** Aadhaar Check */
+            aadhaar_check: string | null;
+            /** Pan Masked */
+            pan_masked: string | null;
+            /** Qr Mismatch */
+            qr_mismatch: boolean;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Father Name */
+            father_name: string | null;
+            /** Gender */
+            gender: string | null;
+            /** Address */
+            address: string | null;
+            /** District */
+            district: string | null;
+            /** State */
+            state: string | null;
+            /** Pincode */
+            pincode: string | null;
+            /** Aadhaar Signed By */
+            aadhaar_signed_by: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Photo */
+            photo: string | null;
+            /** Field Sources */
+            field_sources: {
+                [key: string]: string;
+            };
+            /** Notes */
+            notes: string | null;
+            /**
+             * Consent At
+             * Format: date-time
+             */
+            consent_at: string;
+        };
+        /** IdRecordSummary */
+        IdRecordSummary: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Dob */
+            dob: string | null;
+            /** Aadhaar Last4 */
+            aadhaar_last4: string | null;
+            /** Aadhaar Check */
+            aadhaar_check: string | null;
+            /** Pan Masked */
+            pan_masked: string | null;
+            /** Qr Mismatch */
+            qr_mismatch: boolean;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** ImageOut */
         ImageOut: {
@@ -3666,12 +4615,75 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** PanCheckIn */
+        PanCheckIn: {
+            /** Pan */
+            pan: string;
+            /** Name */
+            name?: string | null;
+        };
+        /** PanCheckOut */
+        PanCheckOut: {
+            /** Valid Format */
+            valid_format: boolean;
+            /** Holder Type */
+            holder_type: string | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** PanFieldOut */
+        PanFieldOut: {
+            /** Value */
+            value: string | null;
+            /** Confidence */
+            confidence: number;
+            /** Check */
+            check: boolean;
+            /** Note */
+            note: string | null;
+        };
+        /** PanOut */
+        PanOut: {
+            pan: components["schemas"]["PanFieldOut"];
+            name: components["schemas"]["PanFieldOut"];
+            father_name: components["schemas"]["PanFieldOut"];
+            dob: components["schemas"]["PanFieldOut"];
+            /** Holder Type */
+            holder_type: string | null;
+            /** Warnings */
+            warnings: string[];
+            /** Lines */
+            lines: string[];
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /** Current Password */
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /**
+         * PayIn
+         * @description Payment details from the checkout. Demo: any details succeed; only masked ones are kept.
+         */
+        PayIn: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "upi" | "card" | "netbanking";
+            /** Upi Id */
+            upi_id?: string | null;
+            /** Card Number */
+            card_number?: string | null;
+            /** Card Name */
+            card_name?: string | null;
+            /** Card Expiry */
+            card_expiry?: string | null;
+            /** Card Cvv */
+            card_cvv?: string | null;
+            /** Bank */
+            bank?: string | null;
         };
         /**
          * PaymentInfo
@@ -3696,6 +4708,38 @@ export interface components {
              */
             currency: "INR";
         };
+        /** PaymentOut */
+        PaymentOut: {
+            /** Id */
+            id: string;
+            /** Receipt No */
+            receipt_no: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /** Method */
+            method: string;
+            /** Method Name */
+            method_name: string;
+            /** Method Detail */
+            method_detail: string;
+            /** Gateway */
+            gateway: string;
+            /** Gateway Order Id */
+            gateway_order_id: string;
+            /** Gateway Payment Id */
+            gateway_payment_id: string;
+            /** Status */
+            status: string;
+            /** Paid By Name */
+            paid_by_name: string | null;
+            /** Paid By Email */
+            paid_by_email: string | null;
+            /**
+             * Paid At
+             * Format: date-time
+             */
+            paid_at: string;
+        };
         /** PlaceOrderIn */
         PlaceOrderIn: {
             address: components["schemas"]["Address"];
@@ -3705,6 +4749,15 @@ export interface components {
              * @enum {string}
              */
             payment_method: "online" | "cod";
+        };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Code */
+            code: number;
+            /** Name */
+            name: string;
+            /** Name Te */
+            name_te: string | null;
         };
         /** PlanIn */
         PlanIn: {
@@ -3883,6 +4936,128 @@ export interface components {
             /** Contact Email */
             contact_email?: string | null;
         };
+        /** PromotionIn */
+        PromotionIn: {
+            /** Listing Id */
+            listing_id: string;
+            /** Variant Id */
+            variant_id: string;
+            /**
+             * Tag
+             * @default none
+             * @enum {string}
+             */
+            tag: "offer" | "new" | "none";
+            /** Offer Price Paise */
+            offer_price_paise?: number | null;
+            /** Headline */
+            headline?: string | null;
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "top_banner" | "home_feed" | "both";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "daily" | "weekly" | "monthly";
+            /** Quantity */
+            quantity: number;
+            /** District Codes */
+            district_codes: string[];
+            /** Start Date */
+            start_date?: string | null;
+            telugu?: components["schemas"]["AdTeluguIn"] | null;
+        };
+        /** PromotionOut */
+        PromotionOut: {
+            /** Id */
+            id: string;
+            /** Listing Id */
+            listing_id: string;
+            /** Product Name */
+            product_name: string;
+            /** Brand */
+            brand: string | null;
+            /** Kind */
+            kind: string;
+            /** Image Url */
+            image_url: string | null;
+            /** Pack Label */
+            pack_label: string;
+            /** Tag */
+            tag: string;
+            /** Tag Name */
+            tag_name: string;
+            /** Headline */
+            headline: string | null;
+            /** Telugu */
+            telugu: {
+                [key: string]: string;
+            };
+            /** Telugu Typed */
+            telugu_typed: string[];
+            /** Mrp Paise */
+            mrp_paise: number | null;
+            /** Price Paise */
+            price_paise: number;
+            /** Offer Price Paise */
+            offer_price_paise: number | null;
+            /** Discount Percent */
+            discount_percent: number | null;
+            /** Placement */
+            placement: string;
+            /** Placement Name */
+            placement_name: string;
+            /** Plan */
+            plan: string;
+            /** Plan Name */
+            plan_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Days */
+            days: number;
+            /** District Codes */
+            district_codes: string[];
+            /** District Names */
+            district_names: string[];
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** Rate Paise */
+            rate_paise: number;
+            /** Subtotal Paise */
+            subtotal_paise: number;
+            /** Discount Paise */
+            discount_paise: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Total Paise */
+            total_paise: number;
+            /** Status */
+            status: string;
+            /** Starts At */
+            starts_at: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /** Paid At */
+            paid_at: string | null;
+            /** Showing Reason */
+            showing_reason: string | null;
+            /** Removed At */
+            removed_at: string | null;
+            /** Removed Reason */
+            removed_reason: string | null;
+            payment: components["schemas"]["PaymentOut"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ProviderOut */
         ProviderOut: {
             /** Id */
@@ -3913,6 +5088,70 @@ export interface components {
             /** Offerings */
             offerings: components["schemas"]["OfferingOut"][];
         };
+        /** QuoteIn */
+        QuoteIn: {
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "top_banner" | "home_feed" | "both";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "daily" | "weekly" | "monthly";
+            /** Quantity */
+            quantity: number;
+            /** Districts */
+            districts: number;
+        };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Days */
+            days: number;
+            /** Rate Paise */
+            rate_paise: number;
+            /** Subtotal Paise */
+            subtotal_paise: number;
+            /** Discount Paise */
+            discount_paise: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Total Paise */
+            total_paise: number;
+        };
+        /** RateIn */
+        RateIn: {
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "top_banner" | "home_feed";
+            /** Daily Paise */
+            daily_paise: number;
+            /** Weekly Paise */
+            weekly_paise: number;
+            /** Monthly Paise */
+            monthly_paise: number;
+        };
+        /** RateOut */
+        RateOut: {
+            /**
+             * Placement
+             * @enum {string}
+             */
+            placement: "top_banner" | "home_feed";
+            /** Daily Paise */
+            daily_paise: number;
+            /** Weekly Paise */
+            weekly_paise: number;
+            /** Monthly Paise */
+            monthly_paise: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+        };
         /** ReasonIn */
         ReasonIn: {
             /** Reason */
@@ -3935,11 +5174,6 @@ export interface components {
             trade_name: string;
             /** Captcha Token */
             captcha_token?: string | null;
-        };
-        /** RemoveIn */
-        RemoveIn: {
-            /** Reason */
-            reason: string;
         };
         /** RenewalApproveIn */
         RenewalApproveIn: {
@@ -4194,6 +5428,27 @@ export interface components {
         SpeakOut: {
             /** Audio Url */
             audio_url: string;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Revenue Paise */
+            revenue_paise: number;
+            /** Gst Paise */
+            gst_paise: number;
+            /** Revenue This Month Paise */
+            revenue_this_month_paise: number;
+            /** Paid Count */
+            paid_count: number;
+            /** Live Count */
+            live_count: number;
+            /** Scheduled Count */
+            scheduled_count: number;
+            /** Pending Count */
+            pending_count: number;
+            /** Removed Count */
+            removed_count: number;
+            /** Vendors Count */
+            vendors_count: number;
         };
         /** TaskIn */
         TaskIn: {
@@ -4456,6 +5711,8 @@ export interface components {
             status: string;
             /** Editable */
             editable: boolean;
+            /** Areas Editable */
+            areas_editable: boolean;
             /** Trade Name */
             trade_name: string;
             /** Legal Name */
@@ -4567,6 +5824,11 @@ export interface components {
             /** Unit */
             unit: string | null;
         };
+        /** RemoveIn */
+        app__modules__catalog__schemas__RemoveIn: {
+            /** Reason */
+            reason: string;
+        };
         /** LoginOut */
         app__modules__iam__schemas__LoginOut: {
             /**
@@ -4582,6 +5844,11 @@ export interface components {
         app__modules__iam__schemas__RefreshIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** RemoveIn */
+        app__modules__promotions__schemas__RemoveIn: {
+            /** Reason */
+            reason: string;
         };
         /** LoginOut */
         app__schemas__auth__LoginOut: {
@@ -7085,6 +8352,71 @@ export interface operations {
             };
         };
     };
+    mandals_api_v1_places_mandals_get: {
+        parameters: {
+            query: {
+                state: string;
+                /** @description English district name, as in the farmer profile */
+                district: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    villages_api_v1_places_villages_get: {
+        parameters: {
+            query: {
+                /** @description Mandal code from /places/mandals */
+                mandal: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_v1_erp_auth_login_post: {
         parameters: {
             query?: never;
@@ -9147,7 +10479,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RemoveIn"];
+                "application/json": components["schemas"]["app__modules__catalog__schemas__RemoveIn"];
             };
         };
         responses: {
@@ -9221,6 +10553,814 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminListingOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_api_v1_erp_promotions_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    quote_api_v1_erp_promotions_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_promotions_api_v1_erp_promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"][];
+                };
+            };
+        };
+    };
+    create_promotion_api_v1_erp_promotions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_promotion_api_v1_erp_promotions__promotion_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_telugu_api_v1_erp_promotions__promotion_id__telugu_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdTeluguIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_promotion_api_v1_erp_promotions__promotion_id__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_promotion_api_v1_erp_promotions__promotion_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_erp_admin_promotions_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+        };
+    };
+    admin_promotions_api_v1_erp_admin_promotions_get: {
+        parameters: {
+            query?: {
+                /** @description Status */
+                state?: string | null;
+                /** @description Vendor name or payment id */
+                q?: string | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromotionOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_promotion_api_v1_erp_admin_promotions__promotion_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                promotion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__modules__promotions__schemas__RemoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPromotionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rates_api_v1_erp_admin_promotions_rates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateOut"][];
+                };
+            };
+        };
+    };
+    set_rates_api_v1_erp_admin_promotions_rates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    farmer_ads_api_v1_ads_get: {
+        parameters: {
+            query?: {
+                /** @description AP | TG */
+                state?: string | null;
+                /** @description English district name */
+                district?: string | null;
+            };
+            header?: {
+                "x-app-language"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AadhaarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_aadhaar_qr_api_v1_erp_admin_id_verify_aadhaar_qr_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AadhaarQrIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AadhaarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_pan_api_v1_erp_admin_id_verify_pan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_verify_pan_api_v1_erp_admin_id_verify_pan_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_pan_api_v1_erp_admin_id_verify_pan_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AadhaarFrontOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_aadhaar_number_api_v1_erp_admin_id_verify_aadhaar_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AadhaarCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AadhaarCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CornersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AadhaarCaptureOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_records_api_v1_erp_admin_id_verify_records_get: {
+        parameters: {
+            query?: {
+                /** @description Name, or Aadhaar last 4 digits */
+                q?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdRecordSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_record_api_v1_erp_admin_id_verify_records_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdRecordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_record_api_v1_erp_admin_id_verify_records__public_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_record_api_v1_erp_admin_id_verify_records__public_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

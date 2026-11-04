@@ -34,7 +34,7 @@ import { getScheme, getSchemes } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
 import { hasSession } from '../../api/tokens';
 import type { SchemeDetail, SchemeSummary } from '../../api/types';
-import { speak, stopSpeaking } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 
 const CATEGORY_STYLE: Record<SchemeSummary['category'], { icon: LucideIcon; tint: Tint }> = {
   income_support: { icon: Banknote, tint: 'leaf' },
@@ -70,21 +70,17 @@ function Section({ icon: Icon, title, items }: { icon: LucideIcon; title: string
 
 /** Expandable: benefits, who can apply, documents, how to apply, official links, read aloud. */
 function SchemeDetails({ slug }: { slug: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<SchemeDetail | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
-
-  useEffect(() => () => stopSpeaking(), []);
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
 
   function toggle() {
     const next = !open;
     setOpen(next);
-    if (!next) {
-      stopSpeaking();
-      setSpeaking(false);
-    }
+    if (!next) voice.stop();
     if (next && !detail) {
       setErrorKey(null);
       getScheme(slug)
@@ -95,15 +91,13 @@ function SchemeDetails({ slug }: { slug: string }) {
 
   function listen(d: SchemeDetail) {
     if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
+      voice.stop();
       return;
     }
     const text = [d.name, d.benefits ?? d.summary, t('schemes.eligibility'), ...d.eligibility, t('schemes.howToApply'), ...d.steps]
       .filter(Boolean)
       .join('. ');
-    setSpeaking(true);
-    speak(text, i18n.language, () => setSpeaking(false));
+    voice.say(text);
   }
 
   const Chevron = open ? ChevronUp : ChevronDown;

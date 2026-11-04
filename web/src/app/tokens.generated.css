@@ -146,15 +146,15 @@
   --text-hero: 3.375rem;
   --text-hero--line-height: 4.875rem;
 
-  /* Spacing named like the app (the Tailwind 4px grid already matches: xs=2, md=4, lg=6 …) */
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
-  --spacing-section: 64px;
+  /* Spacing named like the app, for plain CSS. In classes use the Tailwind grid: xs=2, md=4, lg=6 … */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --space-section: 64px;
 
   /* Fonts: loaded by next/font in layout.tsx, which sets these variables */
   --font-sans: var(--font-inter), var(--font-noto-telugu), "Inter", "Noto Sans Telugu", ui-sans-serif, system-ui, sans-serif;

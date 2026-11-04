@@ -91,3 +91,23 @@ class AdminListingOut(ListingOut):
 
 class RemoveIn(BaseModel):
     reason: str = Field(min_length=10, max_length=2000)  # emailed to the vendor
+
+
+class AdOut(BaseModel):
+    """A vendor's paid promotion shown as an ad in the farmer app, in the farmer's language."""
+
+    id: str  # the promotion
+    listing_id: str
+    kind: str  # product | rental | service | labour
+    title: str
+    brand: str | None
+    vendor_name: str
+    image_url: str | None  # relative to the API host, e.g. /api/v1/media/catalog/…
+    price_paise: int  # the offer price when there is one
+    mrp_paise: int | None
+    discount_percent: int | None
+    unit: str  # the pack or rate: "10 kg bag", "Per acre"
+    enquiry_only: bool
+    tag: str  # offer | new | none
+    headline: str | None  # the vendor's short line, e.g. "Kharif special"
+    placements: list[str]  # where to show it: top_banner, home_feed

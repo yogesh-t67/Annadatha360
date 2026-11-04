@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, Info, Loader2, TriangleAlert } from "lucide-
 import Image from "next/image";
 import type React from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
-import { forwardRef, useId, useState } from "react";
+import { createContext, forwardRef, useContext, useId, useState } from "react";
 
 /** Small set of building blocks used by every ERP screen. */
 
@@ -147,8 +147,18 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
   );
 });
 
+/** Inside the sign-in screens the form sits straight on the page, so cards there drop their border and padding. */
+const CardChrome = createContext(true);
+
+export function PlainCards({ children }: { children: ReactNode }) {
+  return <CardChrome.Provider value={false}>{children}</CardChrome.Provider>;
+}
+
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={clsx("rounded-lg border border-line bg-surface p-6 shadow-sm", className)}>{children}</div>;
+  const chrome = useContext(CardChrome);
+  return (
+    <div className={clsx(chrome && "rounded-lg border border-line bg-surface p-6 shadow-sm", className)}>{children}</div>
+  );
 }
 
 const ALERT = {

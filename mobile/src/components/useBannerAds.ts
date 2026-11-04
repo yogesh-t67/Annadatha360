@@ -1,0 +1,40 @@
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useFocusEffect } from '@react-navigation/native';
+
+import { getAds } from '../api/endpoints';
+import { serverDistrict } from '../api/syncProfile';
+import { hasSession } from '../api/tokens';
+import type { AdOut } from '../api/types';
+import { listingBanner } from '../data/ads';
+import { useFarmStore } from '../store/farmStore';
+import type { BannerAd } from './AdCarousel';
+
+/**
+ * Vendors' paid promotions in the farmer's district (matched on district only), split by where they paid to show:
+ * `top` is the carousel at the top, `feed` the cards at the bottom of Home. Only paid ads: when nobody paid (or the
+ * phone is offline) both are empty and no ad cards show. Refreshed each time the screen shows.
+ */
+export function useBannerAds(): { top: BannerAd[]; feed: BannerAd[] } {
+  const { t, i18n } = useTranslation();
+  const district = useFarmStore((s) => s.district);
+  const [ads, setAds] = useState<AdOut[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const { state, district: name } = serverDistrict(district);
+      hasSession().then((signedIn) => {
+        if (signedIn) getAds(state, name).then((list) => active && setAds(list)).catch(() => undefined);
+      });
+      return () => {
+        active = false;
+      };
+    }, [district, i18n.language]), // titles come back in the new language
+  );
+
+  return {
+    top: ads.filter((ad) => ad.placements.includes('top_banner')).map((ad) => listingBanner(ad, t)),
+    feed: ads.filter((ad) => ad.placements.includes('home_feed')).map((ad) => listingBanner(ad, t)),
+  };
+}

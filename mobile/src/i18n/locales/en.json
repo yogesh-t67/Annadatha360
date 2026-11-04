@@ -13,6 +13,10 @@
     "te": "తెలుగు",
     "en": "English"
   },
+  "languageShort": {
+    "te": "తెలుగు",
+    "en": "EN"
+  },
   "nav": {
     "home": "Home",
     "ask": "Ask",
@@ -38,7 +42,16 @@
     "title": "Farm location",
     "state": "State",
     "district": "District",
+    "mandal": "Mandal",
     "village": "Village",
+    "chooseMandal": "Choose your mandal",
+    "searchMandal": "Search your mandal",
+    "chooseVillage": "Choose your village",
+    "searchVillage": "Search your village",
+    "mandalFirst": "Choose the mandal first",
+    "notListed": "Not in the list? Type it",
+    "noPlace": "Not found. Pick \"Not in the list\" to type it.",
+    "loading": "Loading…",
     "districtCount": "{{count}} districts",
     "searchDistrict": "Search your district",
     "noDistrict": "No district found. Check the spelling or the state."
@@ -93,7 +106,6 @@
     "kakinada": "Kakinada",
     "krishna": "Krishna",
     "kurnool": "Kurnool",
-    "madanapalle": "Madanapalle",
     "markapuram": "Markapuram",
     "nandyal": "Nandyal",
     "ntr": "NTR",
@@ -466,29 +478,10 @@
     "badPhoto": "This photo could not be used. Take a new JPG photo and try again."
   },
   "ads": {
-      "sponsored": "Ad",
-      "position": "Ad {{current}} of {{total}}",
-      "items": {
-        "dripSubsidy": {
-          "title": "Drip irrigation at 90% subsidy",
-          "body": "Save water and get more yield. Apply before the end of this month.",
-          "cta": "Check eligibility"
-        },
-        "soilTest": {
-          "title": "Soil test for just ₹99",
-          "body": "Know what your soil needs before you buy fertiliser.",
-          "cta": "Book a test"
-        },
-        "mandiPrice": {
-          "title": "Get the best price for your crop",
-          "body": "Compare today's rates at mandis near you.",
-          "cta": "See prices"
-        },
-        "cropInsurance": {
-          "title": "Insure your crop this season",
-          "body": "Protect your crop from rain, drought and pests.",
-          "cta": "Know more"
-        }
-      }
-    }
+    "sponsored": "Ad",
+    "forYou": "Offers for you",
+    "position": "Ad {{current}} of {{total}}",
+    "off": "{{percent}}% off",
+    "new": "New arrival"
+  }
 }

@@ -9,7 +9,7 @@ DISTRICTS: list[tuple[str, str, float, float]] = [
     ("Alluri Sitharama Raju", "AP", 18.08, 82.67),
     ("Anakapalli", "AP", 17.69, 83.0),
     ("Ananthapuramu", "AP", 14.68, 77.6),
-    ("Annamayya", "AP", 14.06, 78.75),
+    ("Annamayya", "AP", 13.55, 78.5),  # headquarters moved to Madanapalle (Dec 2025)
     ("Bapatla", "AP", 15.9, 80.47),
     ("Chittoor", "AP", 13.22, 79.1),
     ("Dr. B.R. Ambedkar Konaseema", "AP", 16.58, 82.01),
@@ -19,7 +19,6 @@ DISTRICTS: list[tuple[str, str, float, float]] = [
     ("Kakinada", "AP", 16.99, 82.25),
     ("Krishna", "AP", 16.19, 81.14),
     ("Kurnool", "AP", 15.83, 78.04),
-    ("Madanapalle", "AP", 13.55, 78.5),
     ("Markapuram", "AP", 15.74, 79.27),
     ("Nandyal", "AP", 15.48, 78.48),
     ("NTR", "AP", 16.51, 80.65),

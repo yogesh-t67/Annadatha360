@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.crypto import decrypt, encrypt
 from app.core.errors import AppError
 from app.core.security import utcnow
+from app.modules.catalog.models import CatalogListing
 from app.modules.documents.models import ErpDocument
 from app.modules.documents.service import attach_to_vendor
 from app.modules.iam import service as iam
@@ -13,6 +14,7 @@ from app.modules.iam.deps import Principal
 from app.modules.iam.models import ErpUser, ErpVendorMember
 from app.modules.vendors import rules
 from app.modules.vendors.models import (
+    AREAS_EDITABLE_STATUSES,
     EDITABLE_STATUSES,
     Vendor,
     VendorBankAccount,
@@ -77,6 +79,13 @@ def my_vendor(db: Session, principal: Principal) -> Vendor:
 def editable_vendor(db: Session, principal: Principal) -> Vendor:
     vendor = my_vendor(db, principal)
     if vendor.status not in EDITABLE_STATUSES:
+        raise AppError(409, "application_locked", "The application is with Annadata for review and can't be changed")
+    return vendor
+
+
+def areas_vendor(db: Session, principal: Principal) -> Vendor:
+    vendor = my_vendor(db, principal)
+    if vendor.status not in AREAS_EDITABLE_STATUSES:
         raise AppError(409, "application_locked", "The application is with Annadata for review and can't be changed")
     return vendor
 
@@ -189,6 +198,9 @@ def update_service_areas(db: Session, principal: Principal, vendor: Vendor, code
         raise AppError(422, "unknown_district", f"Unknown district: {', '.join(unknown)}")
     wanted = set(codes)
     vendor.service_areas = [a for a in vendor.service_areas if a.district_code in wanted]
+    # A district no longer served: the vendor's products stop being offered there too.
+    for listing in db.scalars(select(CatalogListing).where(CatalogListing.vendor_id == vendor.id)):
+        listing.areas = [a for a in listing.areas if a.district_code in wanted]
     have = {a.district_code for a in vendor.service_areas}
     vendor.service_areas.extend(VendorServiceArea(district_code=c) for c in sorted(wanted - have))
     vendor.updated_by_id = principal.user.id

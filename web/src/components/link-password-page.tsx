@@ -47,7 +47,7 @@ export function LinkPasswordPage({
   }
   return (
     <Card>
-      <h1 className="text-xl font-semibold">{title}</h1>
+      <h1>{title}</h1>
       <p className="mt-1 text-sm text-muted">{intro}</p>
       <div className="mt-6">
         {error && (

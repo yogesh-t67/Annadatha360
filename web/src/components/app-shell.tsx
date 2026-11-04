@@ -4,9 +4,11 @@ import clsx from "clsx";
 import {
   BadgeCheck,
   ClipboardList,
+  IdCard,
   LayoutDashboard,
   LogOut,
   Menu,
+  Megaphone,
   Package,
   ScrollText,
   Store,
@@ -32,7 +34,9 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/vendors", label: "Vendors", icon: Store, permission: "vendors.view" },
   { href: "/admin/listings", label: "Listings", icon: Package, permission: "catalog.review" },
+  { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
+  { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
   { href: "/admin/users", label: "Staff users", icon: Users, permission: "users.manage" },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, permission: "audit.view" },
 ];
@@ -40,6 +44,7 @@ const VENDOR_NAV: NavItem[] = [
   { href: "/vendor", label: "Overview", icon: LayoutDashboard },
   { href: "/vendor/application", label: "Application", icon: ClipboardList, permission: "vendor.profile.edit" },
   { href: "/vendor/listings", label: "Listings", icon: Package, permission: "vendor.catalog.edit" },
+  { href: "/vendor/promote", label: "Promote", icon: Megaphone, permission: "vendor.promote" },
   { href: "/vendor/licences", label: "Licences", icon: BadgeCheck, permission: "vendor.profile.edit" },
   { href: "/vendor/team", label: "Team", icon: Users, permission: "vendor.team.manage" },
 ];
@@ -125,16 +130,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     <MeContext value={me}>
       <div className="flex min-h-screen flex-1">
         {/* Desktop sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
-          <div className="flex h-16 items-center gap-2 border-b border-line px-6">
-            <Logo />
-            <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted">
-              {me.user_type === "platform" ? "Admin" : "Vendor"}
-            </span>
-          </div>
-          {sidebar}
-          {footer}
-        </aside>
+        {/* The column runs the full page height; the menu inside stays in view while the page scrolls. */}
+        <div className="hidden w-60 shrink-0 border-r border-line bg-surface md:block">
+          <aside className="sticky top-0 flex h-screen flex-col">
+            <div className="flex h-16 items-center gap-2 border-b border-line px-6">
+              <Logo />
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted">
+                {me.user_type === "platform" ? "Admin" : "Vendor"}
+              </span>
+            </div>
+            {sidebar}
+            {footer}
+          </aside>
+        </div>
 
         {/* Phone: top bar + slide-in menu */}
         <div className="flex min-w-0 flex-1 flex-col">

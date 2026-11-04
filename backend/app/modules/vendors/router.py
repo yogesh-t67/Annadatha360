@@ -11,7 +11,7 @@ from app.modules.iam.deps import CurrentPrincipal, Principal, require
 from app.modules.iam.permissions import P
 from app.modules.iam.router import Email
 from app.modules.vendors import review, rules, service
-from app.modules.vendors.models import EDITABLE_STATUSES, Vendor
+from app.modules.vendors.models import AREAS_EDITABLE_STATUSES, EDITABLE_STATUSES, Vendor
 from app.modules.vendors.schemas import (
     AreaOut,
     BankIn,
@@ -51,6 +51,7 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
         kind=vendor.kind,
         status=vendor.status,
         editable=vendor.status in EDITABLE_STATUSES,
+        areas_editable=vendor.status in AREAS_EDITABLE_STATUSES,
         trade_name=vendor.trade_name,
         legal_name=vendor.legal_name,
         business_type=vendor.business_type,
@@ -192,7 +193,8 @@ def put_capabilities(body: CapabilitiesIn, principal: Editor, db: DbSession, req
 
 @router.put("/vendor/service-areas", response_model=VendorOut)
 def put_service_areas(body: ServiceAreasIn, principal: Editor, db: DbSession, request: Request):
-    vendor = service.editable_vendor(db, principal)
+    """Also after approval. A district taken off is taken off the vendor's listings too."""
+    vendor = service.areas_vendor(db, principal)
     service.update_service_areas(db, principal, vendor, body.district_codes)
     return saved(db, principal, vendor, request, "erp.vendor.areas.update", count=len(set(body.district_codes)))
 

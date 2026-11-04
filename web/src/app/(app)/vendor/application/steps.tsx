@@ -1,10 +1,11 @@
 "use client";
 
 import clsx from "clsx";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 
+import { DistrictPicker } from "@/components/district-picker";
 import { DocumentField } from "@/components/document-field";
 import { Alert, Badge, Button, Field, SelectField, RequiredNote } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -23,10 +24,17 @@ export type StepProps = {
   options: VendorOptions;
   onSaved: (v: Vendor) => void;
   locked: boolean;
+  /** Step-by-step mode: saving goes on to the next step; Back goes to the one before. */
+  onNext?: () => void;
+  onBack?: () => void;
+  nextLabel?: string;
+  backLabel?: string;
+  /** Inside another card (the profile view): no title of its own. */
+  compact?: boolean;
 };
 
 /** Shared save behaviour: busy state, field errors from the backend, a "Saved" note. */
-function useSave(onSaved: (v: Vendor) => void) {
+function useSave(onSaved: (v: Vendor) => void, after?: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -40,6 +48,7 @@ function useSave(onSaved: (v: Vendor) => void) {
     try {
       onSaved(await call());
       setSaved(true);
+      after?.();
     } catch (err) {
       if (err instanceof ApiError) {
         setFields(err.fields);
@@ -52,24 +61,75 @@ function useSave(onSaved: (v: Vendor) => void) {
   return { busy, error, fields, saved, run };
 }
 
-function SaveBar({ busy, saved, locked, label = "Save" }: { busy: boolean; saved: boolean; locked: boolean; label?: string }) {
+/**
+ * The buttons under a step: Back on the left, the main action on the right. In a form the main action saves (and,
+ * step by step, moves on); with `submit={false}` it just runs `onNext`.
+ */
+function StepActions({
+  busy,
+  saved,
+  locked,
+  onBack,
+  backLabel = "Back",
+  label,
+  submit = true,
+  onNext,
+  disabled,
+}: {
+  busy?: boolean;
+  saved?: boolean;
+  locked?: boolean;
+  onBack?: () => void;
+  backLabel?: string;
+  label: string;
+  submit?: boolean;
+  onNext?: () => void;
+  disabled?: boolean;
+}) {
   if (locked) return null;
   return (
-    <div className="flex items-center gap-3 border-t border-line pt-4">
-      <Button type="submit" loading={busy}>
-        {label}
-      </Button>
-      {saved && !busy && <span className="text-sm text-success">Saved</span>}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+      {onBack ? (
+        <Button type="button" variant="ghost" onClick={onBack}>
+          {backLabel === "Back" && <ArrowLeft className="size-4" />} {backLabel}
+        </Button>
+      ) : (
+        <span />
+      )}
+      <div className="flex items-center gap-3">
+        {saved && !busy && <span className="text-sm text-success">Saved</span>}
+        <Button type={submit ? "submit" : "button"} onClick={submit ? undefined : onNext} loading={busy} disabled={disabled}>
+          {label} {(label.includes("continue") || label === "Continue") && <ArrowRight className="size-4" />}
+        </Button>
+      </div>
     </div>
   );
 }
 
-function Section({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
+/** The label for a step's main button. */
+const saveLabel = (p: Pick<StepProps, "onNext" | "nextLabel">) => p.nextLabel ?? (p.onNext ? "Save and continue" : "Save");
+
+function Section({ title, intro, compact, children }: { title: string; intro?: ReactNode; compact?: boolean; children: ReactNode }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {!compact && (
+        <div>
+          <h2 className="text-xl font-semibold">{title}</h2>
+          {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** A titled part of a long form (Who you are, Address…). */
+function Group({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="space-y-4 border-t border-line pt-6 first:border-t-0 first:pt-0">
       <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
       </div>
       {children}
     </div>
@@ -78,7 +138,7 @@ function Section({ title, intro, children }: { title: string; intro?: ReactNode;
 
 // ---------- 1. Business details ----------
 
-export function BusinessStep({ vendor, options, onSaved, locked }: StepProps) {
+export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack, nextLabel }: StepProps) {
   const [f, setF] = useState({
     kind: vendor.kind,
     trade_name: vendor.trade_name,
@@ -94,7 +154,7 @@ export function BusinessStep({ vendor, options, onSaved, locked }: StepProps) {
   });
   const [gstDoc, setGstDoc] = useState<DocumentRef | null>(vendor.gst_certificate_document ?? null);
   const [panDoc, setPanDoc] = useState<DocumentRef | null>(vendor.pan_card_document ?? null);
-  const { busy, error, fields, saved, run } = useSave(onSaved);
+  const { busy, error, fields, saved, run } = useSave(onSaved, onNext);
   const business = f.kind === "business";
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const blank = (v: string) => (v.trim() ? v.trim() : null);
@@ -129,59 +189,87 @@ export function BusinessStep({ vendor, options, onSaved, locked }: StepProps) {
   );
 
   return (
-    <Section title="Business details" intro="As shown on your PAN card and GST certificate.">
+    <Section title="Business details" intro="Fill these in exactly as on your PAN card and GST certificate.">
+      <form onSubmit={submit} className="space-y-6" noValidate>
         <RequiredNote />
-      <form onSubmit={submit} className="space-y-5" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
-        <fieldset disabled={locked} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField
-              label="Type" required
-              value={f.kind}
-              onChange={set("kind")}
-              options={[
-                { value: "business", label: "Business (has GSTIN)" },
-                { value: "individual", label: "Individual (PAN only)" },
-              ]}
-            />
-            {business && (
-              <SelectField
-                label="Business type" required
-                value={f.business_type}
-                onChange={set("business_type")}
-                placeholder="Choose…"
-                options={options.business_types.map((t) => ({ value: t, label: BUSINESS_TYPE_LABELS[t] ?? t }))}
-                error={fields.business_type}
+        <fieldset disabled={locked} className="space-y-6">
+          <Group title="Who you are">
+            <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1 sm:max-w-md">
+              {(
+                [
+                  ["business", "Business", "Shop or company with a GSTIN"],
+                  ["individual", "Individual", "PAN only, no GSTIN"],
+                ] as const
+              ).map(([value, title, note]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={f.kind === value}
+                  onClick={() => setF({ ...f, kind: value })}
+                  className={clsx(
+                    "rounded-md px-3 py-2 text-center transition",
+                    f.kind === value ? "bg-surface shadow-sm ring-1 ring-brand-600" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <span className="block text-sm font-semibold">{title}</span>
+                  <span className="block text-xs text-muted">{note}</span>
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Shop name" required hint="Farmers see this name" value={f.trade_name} onChange={set("trade_name")} error={fields.trade_name} />
+              <Field required label={business ? "Legal name" : "Name as on PAN card"} hint={business ? "As on your GST certificate" : undefined} value={f.legal_name} onChange={set("legal_name")} error={fields.legal_name} />
+              {business && (
+                <SelectField
+                  label="Business type" required
+                  value={f.business_type}
+                  onChange={set("business_type")}
+                  placeholder="Choose…"
+                  options={options.business_types.map((t) => ({ value: t, label: BUSINESS_TYPE_LABELS[t] ?? t }))}
+                  error={fields.business_type}
+                />
+              )}
+              {business && (
+                <Field label="GSTIN" required placeholder="37ABCDE1234F1Z5" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} error={fields.gstin} />
+              )}
+              <Field label="PAN" required placeholder="ABCDE1234F" maxLength={10} value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} error={fields.pan} />
+            </div>
+          </Group>
+
+          <Group title="Address" hint="Where your shop or business is">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Street address" required placeholder="Door no., street, area" className="sm:col-span-2" value={f.address_line} onChange={set("address_line")} error={fields.address_line} />
+              <SelectField label="District" required value={f.district_code} onChange={set("district_code")} placeholder="Choose…" options={districtOptions} error={fields.district_code} />
+              <Field
+                label="Pincode" required
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="522001"
+                value={f.pincode}
+                onChange={(e) => setF({ ...f, pincode: e.target.value.replace(/\D/g, "") })}
+                error={fields.pincode}
+                hint={vendor.postal_district && f.pincode === vendor.pincode ? `Post office district: ${vendor.postal_district}` : undefined}
               />
-            )}
-            <Field label="Shop / business name (shown to farmers)" required value={f.trade_name} onChange={set("trade_name")} error={fields.trade_name} />
-            <Field required label={business ? "Legal name (as on GST certificate)" : "Name as on PAN card"} value={f.legal_name} onChange={set("legal_name")} error={fields.legal_name} />
-            {business && (
-              <Field label="GSTIN" required placeholder="37ABCDE1234F1Z5" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} error={fields.gstin} />
-            )}
-            <Field label="PAN" required placeholder="ABCDE1234F" maxLength={10} value={f.pan} onChange={(e) => setF({ ...f, pan: e.target.value.toUpperCase() })} error={fields.pan} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Address" required className="sm:col-span-2" value={f.address_line} onChange={set("address_line")} error={fields.address_line} />
-            <SelectField label="District" required value={f.district_code} onChange={set("district_code")} placeholder="Choose…" options={districtOptions} error={fields.district_code} />
-            <Field
-              label="Pincode" required
-              inputMode="numeric"
-              maxLength={6}
-              value={f.pincode}
-              onChange={(e) => setF({ ...f, pincode: e.target.value.replace(/\D/g, "") })}
-              error={fields.pincode}
-              hint={vendor.postal_district && f.pincode === vendor.pincode ? `Post office district: ${vendor.postal_district}` : undefined}
-            />
-            <Field label="Contact phone" required type="tel" value={f.contact_phone} onChange={set("contact_phone")} error={fields.contact_phone} />
-            <Field label="Contact email" optional type="email" value={f.contact_email} onChange={set("contact_email")} error={fields.contact_email} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {business && <DocumentField required label="GST registration certificate" kind="gst_certificate" value={gstDoc} onChange={setGstDoc} disabled={locked} />}
-            <DocumentField required label="PAN card" kind="pan_card" value={panDoc} onChange={setPanDoc} disabled={locked} />
-          </div>
+            </div>
+          </Group>
+
+          <Group title="Contact" hint="How Annadata and farmers reach you">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Phone" required type="tel" placeholder="98765 43210" value={f.contact_phone} onChange={set("contact_phone")} error={fields.contact_phone} />
+              <Field label="Email" optional type="email" placeholder="shop@example.com" value={f.contact_email} onChange={set("contact_email")} error={fields.contact_email} />
+            </div>
+          </Group>
+
+          <Group title="Documents" hint="A clear photo or scan of each">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {business && <DocumentField required label="GST registration certificate" kind="gst_certificate" value={gstDoc} onChange={setGstDoc} disabled={locked} />}
+              <DocumentField required label="PAN card" kind="pan_card" value={panDoc} onChange={setPanDoc} disabled={locked} />
+            </div>
+          </Group>
         </fieldset>
-        <SaveBar busy={busy} saved={saved} locked={locked} />
+        <StepActions busy={busy} saved={saved} locked={locked} onBack={onBack} label={saveLabel({ onNext, nextLabel })} />
       </form>
     </Section>
   );
@@ -189,10 +277,10 @@ export function BusinessStep({ vendor, options, onSaved, locked }: StepProps) {
 
 // ---------- 2. What you offer ----------
 
-export function OfferingsStep({ vendor, options, onSaved, locked }: StepProps) {
+export function OfferingsStep({ vendor, options, onSaved, locked, onNext, onBack, nextLabel }: StepProps) {
   const [codes, setCodes] = useState<string[]>(vendor.capabilities.map((c) => c.code));
   const [team, setTeam] = useState(vendor.labour_team_size?.toString() ?? "");
-  const { busy, error, fields, saved, run } = useSave(onSaved);
+  const { busy, error, fields, saved, run } = useSave(onSaved, onNext);
   const groups = useMemo(() => {
     const out: Record<string, VendorOptions["capabilities"]> = {};
     for (const c of options.capabilities) (out[c.group] ??= []).push(c);
@@ -251,7 +339,7 @@ export function OfferingsStep({ vendor, options, onSaved, locked }: StepProps) {
             />
           )}
         </fieldset>
-        <SaveBar busy={busy} saved={saved} locked={locked} />
+        <StepActions busy={busy} saved={saved} locked={locked} onBack={onBack} label={saveLabel({ onNext, nextLabel })} disabled={codes.length === 0} />
       </form>
     </Section>
   );
@@ -259,58 +347,46 @@ export function OfferingsStep({ vendor, options, onSaved, locked }: StepProps) {
 
 // ---------- 3. Districts ----------
 
-export function AreasStep({ vendor, options, onSaved, locked }: StepProps) {
+export function AreasStep({ vendor, options, onSaved, locked, onNext, onBack, nextLabel, backLabel, compact }: StepProps) {
   const [chosen, setChosen] = useState<string[]>(vendor.service_areas.map((a) => a.code));
-  const [search, setSearch] = useState("");
-  const { busy, error, saved, run } = useSave(onSaved);
-  const toggle = (code: string) => setChosen(chosen.includes(code) ? chosen.filter((c) => c !== code) : [...chosen, code]);
+  const { busy, error, saved, run } = useSave(onSaved, onNext);
+
+  const approved = vendor.status === "approved";
+  const removed = vendor.service_areas.filter((a) => !chosen.includes(a.code));
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (
+      approved &&
+      removed.length > 0 &&
+      !window.confirm(
+        `Stop serving ${removed.map((a) => a.name).join(", ")}? Your products and ads will no longer show to farmers there.`,
+      )
+    )
+      return;
     run(() => api<Vendor>("/vendor/service-areas", { method: "PUT", body: { district_codes: chosen } }));
   }
 
   return (
-    <Section title="Districts you serve" intro="Farmers in these districts will see you. You can deliver or work in more than your own district.">
+    <Section compact={compact} title="Districts you serve" intro="Farmers in these districts will see you. You can deliver or work in more than your own district.">
       <form onSubmit={submit} className="space-y-5" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
-        <fieldset disabled={locked} className="space-y-5">
-          <Field label="Search" placeholder="Type a district name" value={search} onChange={(e) => setSearch(e.target.value)} />
-          {(["AP", "TG"] as const).map((state) => {
-            const list = options.districts.filter((d) => d.state === state && d.name.toLowerCase().includes(search.trim().toLowerCase()));
-            if (!list.length) return null;
-            const allOn = list.every((d) => chosen.includes(d.code));
-            return (
-              <div key={state}>
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-muted">
-                    {STATE_NAMES[state]} <span className="font-normal">({list.filter((d) => chosen.includes(d.code)).length} chosen)</span>
-                  </h3>
-                  {!locked && (
-                    <button
-                      type="button"
-                      className="text-sm text-brand-700 hover:underline"
-                      onClick={() =>
-                        setChosen(allOn ? chosen.filter((c) => !list.some((d) => d.code === c)) : [...new Set([...chosen, ...list.map((d) => d.code)])])
-                      }
-                    >
-                      {allOn ? "Clear these" : "Select all shown"}
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4">
-                  {list.map((d) => (
-                    <label key={d.code} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-canvas">
-                      <input type="checkbox" className="size-4 accent-brand-600" checked={chosen.includes(d.code)} onChange={() => toggle(d.code)} />
-                      {d.name}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </fieldset>
-        <SaveBar busy={busy} saved={saved} locked={locked} label={`Save (${chosen.length} districts)`} />
+        {approved && !locked && removed.length > 0 && (
+          <Alert kind="warning">
+            Removing {removed.map((a) => a.name).join(", ")}: your products and ads stop showing to farmers there when you
+            save.
+          </Alert>
+        )}
+        <DistrictPicker districts={options.districts} value={chosen} onChange={setChosen} readOnly={locked} />
+        <StepActions
+          busy={busy}
+          saved={saved && !onNext}
+          locked={locked}
+          onBack={onBack}
+          backLabel={backLabel}
+          disabled={chosen.length === 0}
+          label={nextLabel ?? (onNext ? "Save and continue" : `Save (${chosen.length} ${chosen.length === 1 ? "district" : "districts"})`)}
+        />
       </form>
     </Section>
   );
@@ -318,7 +394,7 @@ export function AreasStep({ vendor, options, onSaved, locked }: StepProps) {
 
 // ---------- 4. Bank account ----------
 
-export function BankStep({ vendor, onSaved, locked }: StepProps) {
+export function BankStep({ vendor, onSaved, locked, onNext, onBack }: StepProps) {
   const bank = vendor.bank_account;
   const [f, setF] = useState({ holder_name: bank?.holder_name ?? "", ifsc: bank?.ifsc ?? "", account_number: "", confirm: "" });
   const [cheque, setCheque] = useState<DocumentRef | null>(bank?.cheque_document ?? null);
@@ -373,6 +449,7 @@ export function BankStep({ vendor, onSaved, locked }: StepProps) {
               <Pencil className="size-4" /> Change bank account
             </Button>
           )}
+          {onNext && <StepActions onBack={onBack} label="Continue" submit={false} onNext={onNext} />}
         </div>
       )}
       {editing && !locked && (
@@ -393,16 +470,13 @@ export function BankStep({ vendor, onSaved, locked }: StepProps) {
             />
           </div>
           <DocumentField required label="Cancelled cheque or bank passbook" kind="cancelled_cheque" value={cheque} onChange={setCheque} />
-          <div className="flex items-center gap-3 border-t border-line pt-4">
-            <Button type="submit" loading={busy} disabled={!f.holder_name || !f.ifsc || !f.account_number || f.confirm !== f.account_number}>
-              Save bank account
-            </Button>
-            {bank && (
-              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-                Cancel
-              </Button>
-            )}
-          </div>
+          <StepActions
+            busy={busy}
+            onBack={bank ? () => setEditing(false) : onBack}
+            backLabel={bank ? "Cancel" : "Back"}
+            label="Save bank account"
+            disabled={!f.holder_name || !f.ifsc || !f.account_number || f.confirm !== f.account_number}
+          />
         </form>
       )}
       {!bank && locked && <p className="text-sm text-muted">No bank account added.</p>}
@@ -486,7 +560,7 @@ function LicenceForm({
   );
 }
 
-export function LicencesStep({ vendor, options, onSaved, locked }: StepProps) {
+export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack }: StepProps) {
   const [adding, setAdding] = useState<string | false>(false); // false, or the licence type being added ("" = any)
   const [editing, setEditing] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
@@ -588,16 +662,17 @@ export function LicencesStep({ vendor, options, onSaved, locked }: StepProps) {
           />
         ) : (
           <Button variant="secondary" onClick={() => setAdding("")}>
-            <Plus className="size-4" /> Add another licence
+            <Plus className="size-4" /> {vendor.licences.length ? "Add another licence" : "Add a licence"}
           </Button>
         ))}
+      {onNext && adding === false && editing === null && <StepActions onBack={onBack} label="Continue" submit={false} onNext={onNext} />}
     </Section>
   );
 }
 
 // ---------- 6. Review and submit ----------
 
-export function SubmitStep({ vendor, onSaved, locked, goTo }: StepProps & { goTo: (step: string, code: string) => void }) {
+export function SubmitStep({ vendor, onSaved, locked, goTo, onBack }: StepProps & { goTo: (step: string, code: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -652,6 +727,13 @@ export function SubmitStep({ vendor, onSaved, locked, goTo }: StepProps & { goTo
           </label>
           <Button onClick={submit} loading={busy} disabled={!confirmed}>
             Submit application
+          </Button>
+        </div>
+      )}
+      {onBack && (
+        <div className="border-t border-line pt-5">
+          <Button type="button" variant="ghost" onClick={onBack}>
+            <ArrowLeft className="size-4" /> Back
           </Button>
         </div>
       )}

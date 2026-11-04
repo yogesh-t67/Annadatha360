@@ -33,7 +33,7 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getWeatherForecast } from '../../api/endpoints';
 import { hasSession } from '../../api/tokens';
 import type { DayForecast } from '../../api/types';
-import { speak, stopSpeaking } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 
 const VERDICT_STYLE: Record<Verdict, { icon: LucideIcon; fg: string; bg: string; border: string }> = {
   water: { icon: Droplets, fg: theme.color.status.infoText, bg: theme.color.tint.water.bg, border: theme.color.tint.water.border },
@@ -44,7 +44,7 @@ const VERDICT_STYLE: Record<Verdict, { icon: LucideIcon; fg: string; bg: string;
 };
 
 export function IrrigationScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { navigation, ask } = useAppNavigation();
   const crop = useFarmStore((s) => s.crop);
   const stage = useFarmStore((s) => s.stage);
@@ -53,12 +53,12 @@ export function IrrigationScreen() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [days, setDays] = useState<DayForecast[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
 
   useFocusEffect(
     useCallback(() => {
       hasSession().then(setSignedIn);
-      return () => stopSpeaking();
     }, []),
   );
 
@@ -84,13 +84,7 @@ export function IrrigationScreen() {
   ].filter(Boolean);
 
   function listen() {
-    if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
-      return;
-    }
-    setSpeaking(true);
-    speak(lines.join('. '), i18n.language, () => setSpeaking(false));
+    voice.toggle(lines.join('. '));
   }
 
   return (

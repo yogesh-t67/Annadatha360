@@ -16,10 +16,11 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getHome } from '../../api/endpoints';
 import { hasSession } from '../../api/tokens';
 import type { HomeOut } from '../../api/types';
-import { speak, stopSpeaking, useVoicePhase } from '../../voice/speech';
+import { stopSpeaking, useVoicePhase } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 import { FarmerAvatar } from '../../components/FarmerAvatar';
-import { AdCarousel } from '../../components/AdCarousel';
-import { ADS } from '../../data/ads';
+import { AdCarousel, AdList } from '../../components/AdCarousel';
+import { useBannerAds } from '../../components/useBannerAds';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -31,6 +32,7 @@ export function HomeScreen() {
   const farm = activeFarm({ farms, activeFarmId });
   const farmCount = farms.length;
   const [home, setHome] = useState<HomeOut | null>(null);
+  const banners = useBannerAds();
 
   useFocusEffect(
     useCallback(() => {
@@ -48,14 +50,15 @@ export function HomeScreen() {
   // Spoken welcome, once each time the app is opened, in the selected language.
   const voiceEnabled = useFarmStore((s) => s.voiceEnabled);
   const voicePhase = useVoicePhase();
+  const voice = useScreenVoice(); // the welcome stops when the farmer leaves Home
   useFocusEffect(
     useCallback(() => {
       if (greetedThisLaunch || !voiceEnabled) return;
       greetedThisLaunch = true;
       // Short delay: lets the screen appear and the phone's voices load before speaking.
-      const timer = setTimeout(() => speak(t('home.welcomeSpeech'), i18n.language), 700);
+      const timer = setTimeout(() => voice.say(t('home.welcomeSpeech')), 700);
       return () => clearTimeout(timer);
-    }, [voiceEnabled, t, i18n.language]),
+    }, [voiceEnabled, t, voice.say]),
   );
 
   const today = home?.weather?.today;
@@ -63,7 +66,7 @@ export function HomeScreen() {
 
   return (
     <ScreenContainer>
-      <AdCarousel ads={ADS} onPress={(ad) => open(ad.target)} />
+      <AdCarousel ads={banners.top} />
 
       {/* The farmer is the voice button: talks during the welcome; tap opens Ask already listening. */}
       <View style={{ gap: theme.spacing.xs }}>
@@ -137,6 +140,8 @@ export function HomeScreen() {
       </TileGrid>
 
       <Button label={t('home.exploreServices')} variant="soft" icon={Wrench} onPress={() => tab('ServicesTab')} />
+
+      <AdList ads={banners.feed} title={t('ads.forYou')} />
     </ScreenContainer>
   );
 }
