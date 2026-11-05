@@ -8,6 +8,7 @@
   --color-gray200: #DCE0D6;
   --color-gray300: #B9C0B0;
   --color-gray400: #8A9480;
+  --color-gray500: #6B7563;
   --color-gray600: #5B6652;
   --color-gray700: #424B3B;
   --color-gray800: #2B3226;
@@ -21,6 +22,7 @@
   --color-green700: #145C2F;
   --color-amber50: #FDF3E2;
   --color-amber200: #EFD9AE;
+  --color-amber300: #F5B841;
   --color-amber500: #C97F0A;
   --color-amber700: #8A5607;
   --color-amber800: #7A4C06;
@@ -40,9 +42,9 @@
   --color-text-primary: #171C14;
   --color-text-secondary: #424B3B;
   --color-text-muted: #5B6652;
-  --color-text-tertiary: #8A9480;
+  --color-text-tertiary: #6B7563;
   --color-text-inverse: #FFFFFF;
-  --color-text-inverse-muted: #CFE8D2;
+  --color-text-inverse-muted: #EBF5EC;
   --color-text-link: #145C2F;
   --color-text-disabled: #B9C0B0;
   --color-surface-base: #FFFFFF;
@@ -60,6 +62,7 @@
   --color-border-default: #DCE0D6;
   --color-border-strong: #B9C0B0;
   --color-border-focus: #1F7A3F;
+  --color-border-input: #8A9480;
   --color-border-brand: #CFE8D2;
   --color-interactive-primary-bg: #1F7A3F;
   --color-interactive-primary-bg-hover: #145C2F;
@@ -67,8 +70,8 @@
   --color-interactive-primary-lip: #145C2F;
   --color-interactive-primary-bg-disabled: #DCE0D6;
   --color-interactive-primary-text: #FFFFFF;
-  --color-interactive-primary-text-disabled: #8A9480;
-  --color-interactive-secondary-border: #CFE8D2;
+  --color-interactive-primary-text-disabled: #5B6652;
+  --color-interactive-secondary-border: #2F8F4E;
   --color-interactive-secondary-text: #145C2F;
   --color-interactive-soft-bg: #EBF5EC;
   --color-interactive-ghost-text: #145C2F;
@@ -146,15 +149,15 @@
   --text-hero: 3.375rem;
   --text-hero--line-height: 4.875rem;
 
-  /* Spacing named like the app (the Tailwind 4px grid already matches: xs=2, md=4, lg=6 …) */
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
-  --spacing-section: 64px;
+  /* Spacing named like the app, for plain CSS. In classes use the Tailwind grid: xs=2, md=4, lg=6 … */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --space-section: 64px;
 
   /* Fonts: loaded by next/font in layout.tsx, which sets these variables */
   --font-sans: var(--font-inter), var(--font-noto-telugu), "Inter", "Noto Sans Telugu", ui-sans-serif, system-ui, sans-serif;

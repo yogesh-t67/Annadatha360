@@ -51,6 +51,7 @@ class MeOut(BaseModel):
     user_type: str
     roles: list[str]
     permissions: list[str]
+    email_verified: bool = True  # false: a vendor who hasn't opened the "verify your email" link yet
 
 
 class SessionOut(BaseModel):

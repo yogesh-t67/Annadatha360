@@ -66,8 +66,11 @@ export function Pill({ icon: Icon, children }: { icon?: LucideIcon; children: Re
   );
 }
 
-/** "1 / 3" plus a three-segment bar for the onboarding steps. */
-export function StepProgress({ step, total = 3 }: { step: number; total?: number }) {
+/** Onboarding steps: Profile, Verify phone, Farm location, Crop. */
+export const ONBOARDING_STEPS = 4;
+
+/** "1 / 4" plus a segmented bar for the onboarding steps. */
+export function StepProgress({ step, total = ONBOARDING_STEPS }: { step: number; total?: number }) {
   return (
     <View style={{ gap: theme.spacing.xs }} accessibilityLabel={`${step} / ${total}`}>
       <Text variant="caption" color={theme.color.text.muted}>

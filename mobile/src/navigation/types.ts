@@ -8,6 +8,8 @@ export type RootStackParamList = {
   VerifyPhone: { returnTo?: 'back' } | undefined;
   FarmLocation: undefined;
   CropSelection: undefined;
+  /** Development builds only: admin Aadhaar/PAN scanning test (screens/admin). */
+  IdScanTest: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
 

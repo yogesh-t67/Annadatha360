@@ -8,13 +8,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import DbSession
-from app.core.errors import not_found
+from app.core.errors import AppError, not_found
 from app.modules.audit.service import record
 from app.modules.documents.models import ErpDocument
 from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
 from app.modules.iam.router import Email
-from app.modules.vendors import licences, rules
+from app.modules.vendors import licences, offerings, rules
 from app.modules.vendors.models import Vendor, VendorLicence
 from app.modules.vendors.review import owner_emails
 from app.modules.vendors.router import Editor, saved
@@ -115,9 +115,12 @@ def summary(_: Viewer, db: DbSession):
     rows = db.execute(_base().where(VendorLicence.status.in_(("valid", "pending_review")))).all()
     newest: dict[tuple[int, str], VendorLicence] = {}
     pending = 0
+    asking: set[tuple[int, str]] = set()
     for lic, vendor in rows:
+        for cap in offerings.requests(vendor):
+            asking.add((vendor.id, cap.code))
         if lic.status == "pending_review":
-            pending += 1
+            pending += offerings.request_for_licence(vendor, lic) is None  # new licences are checked with the request
             continue
         key = (vendor.id, lic.licence_type)
         if key not in newest or lic.valid_until > newest[key].valid_until:
@@ -125,6 +128,7 @@ def summary(_: Viewer, db: DbSession):
     days = [(lic.valid_until - today).days for lic in newest.values()]
     return {
         "renewals_to_check": pending,
+        "offerings_to_check": len(asking),
         "expiring_30_days": sum(1 for d in days if 0 < d <= 30),
         "expired": sum(1 for d in days if d <= 0),
     }
@@ -141,7 +145,9 @@ def watch_list(
     today = rules.today()
     if show == "pending":
         query = _base().where(VendorLicence.status == "pending_review").order_by(VendorLicence.created_at)
-        return _rows(db, query)
+        # Licences sent with a request to sell something new are checked with that request (Vendors page).
+        keep = [lic.id for lic, vendor in db.execute(query).all() if offerings.request_for_licence(vendor, lic) is None]
+        return _rows(db, query.where(VendorLicence.id.in_(keep)))
     query = _base().where(VendorLicence.status == "valid").order_by(VendorLicence.valid_until)
     rows = _rows(db, query)
     # Only the newest licence of each type per vendor matters (an older one is replaced by its renewal).
@@ -160,6 +166,8 @@ def _licence(db, public_id: str) -> VendorLicence:
     lic = db.scalar(select(VendorLicence).where(VendorLicence.public_id == public_id))
     if lic is None:
         raise not_found("licence")
+    if offerings.request_for_licence(db.get(Vendor, lic.vendor_id), lic) is not None:
+        raise AppError(409, "part_of_request", "This licence came with a request to sell more. Decide on that request.")
     return lic
 
 

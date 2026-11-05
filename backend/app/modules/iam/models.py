@@ -31,6 +31,11 @@ class ErpUser(TimestampMixin, Base):
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     totp_last_step: Mapped[int | None] = mapped_column(Integer)  # last accepted 30 s step: a code works once
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Google's id for the person, set the first time they use "Continue with Google" (vendors only)
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # When the person proved the email is theirs (verify link, invite or reset link, or Google). Vendors must, before
+    # they can submit their application.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("erp_users.id", ondelete="SET NULL"))
     updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("erp_users.id", ondelete="SET NULL"))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -109,7 +114,7 @@ class ErpUserToken(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("erp_users.id", ondelete="CASCADE"), index=True)
-    purpose: Mapped[str] = mapped_column(String(20))  # "invite"
+    purpose: Mapped[str] = mapped_column(String(20))  # "invite" | "reset" | "verify"
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -135,6 +140,6 @@ class ErpLoginAttempt(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), index=True)
     ip: Mapped[str | None] = mapped_column(String(45), index=True)
-    stage: Mapped[str] = mapped_column(String(10))  # "password" | "mfa"
+    stage: Mapped[str] = mapped_column(String(10))  # "password" | "mfa" | "register" | "reset" | "google" | "verify"
     success: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)

@@ -56,9 +56,9 @@ function Sessions() {
               <Icon className="mt-0.5 size-5 text-muted" aria-hidden />
               <div>
                 <p className="text-sm font-medium">
-                  {device(s.user_agent)} {s.current && <span className="ml-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs text-brand-800">This device</span>}
+                  {device(s.user_agent)} {s.current && <span className="ml-1 rounded bg-brand-50 px-1.5 py-0.5 text-micro text-brand-800">This device</span>}
                 </p>
-                <p className="text-xs text-muted">
+                <p className="text-micro text-muted">
                   {s.ip ?? "Unknown address"} · active {when(s.last_seen_at)} · logged in {when(s.created_at)}
                 </p>
               </div>

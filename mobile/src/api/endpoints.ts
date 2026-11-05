@@ -2,6 +2,7 @@ import { api } from './client';
 import { AI_TIMEOUT_MS } from './config';
 import { clearTokens, getRefreshToken, saveTokens } from './tokens';
 import type {
+  AdOut,
   AskOut,
   DiagnosisOut,
   Farmer,
@@ -13,6 +14,7 @@ import type {
   LoginOut,
   MarketPricesOut,
   OtpRequestOut,
+  PlaceOut,
   SchemeDetail,
   SchemeSummary,
 } from './types';
@@ -122,6 +124,18 @@ export const getScheme = (slug: string) => api<SchemeDetail>(`/schemes/${slug}`)
 // ---- Home dashboard (docs/api/advisory.md) ----
 
 export const getHome = () => api<HomeOut>('/home');
+
+// ---- Banner ads: vendors' listings in the farmer's district ----
+
+export const getAds = (state: 'AP' | 'TG', district: string) =>
+  api<AdOut[]>(`/ads?${new URLSearchParams({ state, district })}`);
+
+// ---- Mandals and villages (Local Government Directory) ----
+
+/** Empty for a district too new to be in the directory yet. */
+export const getMandals = (state: 'AP' | 'TG', district: string) =>
+  api<PlaceOut[]>(`/places/mandals?${new URLSearchParams({ state, district })}`, { auth: false });
+export const getVillages = (mandal: number) => api<PlaceOut[]>(`/places/villages?mandal=${mandal}`, { auth: false });
 
 // ---- Crop diagnosis (docs/api/diagnosis.md) ----
 

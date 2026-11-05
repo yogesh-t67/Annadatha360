@@ -1,7 +1,10 @@
 import { ApiError } from './client';
 
-/** i18n key for a failed API call. Backend error codes are listed in docs/api/*.md. */
-export function errorMessageKey(e: unknown): string {
+/**
+ * i18n key for a failed API call. Backend error codes are listed in docs/api/*.md.
+ * `invalidKey`: what a validation_error means on this screen (e.g. the phone number on Verify phone).
+ */
+export function errorMessageKey(e: unknown, invalidKey = 'errors.invalidInput'): string {
   if (!(e instanceof ApiError)) return 'errors.generic';
   switch (e.code) {
     case 'network_error':
@@ -25,7 +28,7 @@ export function errorMessageKey(e: unknown): string {
     case 'image_required':
       return 'errors.badPhoto';
     case 'validation_error':
-      return 'errors.invalidPhone';
+      return invalidKey;
     case 'otp_invalid':
       return 'errors.otpInvalid';
     case 'otp_expired':

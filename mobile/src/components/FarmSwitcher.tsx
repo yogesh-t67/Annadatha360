@@ -7,7 +7,8 @@ import { farmName, useFarmStore } from '../store/farmStore';
 import { Text } from './primitives';
 import { CropImage } from './CropImage';
 
-const CHIP_HEIGHT = 64;
+/** Minimum, so the chip grows with larger text instead of clipping it. */
+const CHIP_MIN_HEIGHT = 64;
 
 /**
  * Row of the farmer's farms (Home); tap one to make it the farm every screen is about. Scrolls sideways when
@@ -41,7 +42,8 @@ export function FarmSwitcher() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: theme.spacing.sm,
-              height: CHIP_HEIGHT,
+              minHeight: CHIP_MIN_HEIGHT,
+              paddingVertical: theme.spacing.xxs,
               paddingLeft: theme.spacing.xs,
               paddingRight: theme.spacing.md,
               borderRadius: theme.radius.lg,

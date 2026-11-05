@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight } from 'lucide-react-native';
 
 import { theme } from '../../theme';
-import { Button, Text, TextField } from '../../components/primitives';
+import { Button, FieldError, Text, TextField } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenTitle, StepProgress } from '../../components/Blocks';
 import { SelectedBadge, TileGrid } from '../../components/FeatureTile';
@@ -28,9 +28,25 @@ export function CropSelectionScreen() {
   const { width } = useWindowDimensions();
   const tile = Math.floor((width - theme.spacing.md * 2 - theme.spacing.sm * 2) / 3) - 1;
 
+  /** Errors show only after the farmer taps Finish. */
+  const [tried, setTried] = useState(false);
+  const acresOk = Number(acres) > 0;
+  const acresError = tried && !acresOk ? t('cropSelection.areaNeeded') : null;
+
+  function finish() {
+    setTried(true);
+    if (!acresOk) return;
+    completeOnboarding();
+    enterApp();
+    // Best effort: send the profile to the backend if the phone was verified. Never blocks the app.
+    hasSession()
+      .then((signedIn) => (signedIn ? syncProfile(useFarmStore.getState(), i18n.language) : undefined))
+      .catch((e) => console.warn('Profile sync failed', e));
+  }
+
   return (
     <ScreenContainer showBack>
-      <StepProgress step={3} />
+      <StepProgress step={4} />
       <ScreenTitle>{t('cropSelection.title')}</ScreenTitle>
 
       <TileGrid>
@@ -73,6 +89,8 @@ export function CropSelectionScreen() {
 
       <TextField
         label={t('cropSelection.area')}
+        required
+        error={acresError}
         value={acres}
         onChangeText={(v) => update({ acres: v.replace(/[^\d.]/g, '') })}
         keyboardType="decimal-pad"
@@ -86,15 +104,9 @@ export function CropSelectionScreen() {
       <Button
         label={t('common.finish')}
         trailingIcon={ArrowRight}
-        onPress={() => {
-          completeOnboarding();
-          enterApp();
-          // Best effort: send the profile to the backend if the phone was verified. Never blocks the app.
-          hasSession()
-            .then((signedIn) => (signedIn ? syncProfile(useFarmStore.getState(), i18n.language) : undefined))
-            .catch((e) => console.warn('Profile sync failed', e));
-        }}
+        onPress={finish}
       />
+      <FieldError error={acresError ? t('common.fixAbove') : null} />
     </ScreenContainer>
   );
 }

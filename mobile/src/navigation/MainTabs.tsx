@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -119,6 +119,9 @@ const tabs: { name: keyof MainTabParamList; component: React.ComponentType; icon
 export function MainTabs() {
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  // The bar needs a set height, so it grows by however much the label line grows with the farmer's text size.
+  const labelGrowth = Math.max(0, Math.ceil(theme.typography.caption.lineHeight * (fontScale - 1)));
 
   return (
     <Tab.Navigator
@@ -131,7 +134,7 @@ export function MainTabs() {
         tabBarInactiveTintColor: theme.color.text.muted,
         tabBarStyle: {
           // Taller bar with bigger labels: the tabs are the farmer's main way around the app.
-          height: 72 + insets.bottom,
+          height: 72 + labelGrowth + insets.bottom,
           paddingTop: theme.spacing.xs,
           paddingBottom: insets.bottom + theme.spacing.xs,
           borderTopColor: theme.color.border.default,

@@ -32,7 +32,7 @@ function CodeForm() {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">{useBackup ? "Enter a backup code" : "Enter your 6-digit code"}</h1>
+      <h1>{useBackup ? "Enter a backup code" : "Enter your 6-digit code"}</h1>
       <p className="mt-1 text-sm text-muted">
         {useBackup
           ? "Use one of the 10 backup codes you saved. Each works once."

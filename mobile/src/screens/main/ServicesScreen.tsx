@@ -10,6 +10,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ListItem } from '../../components/ListItem';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { FeatureScreen } from '../../navigation/types';
+import { LIVE_FEATURES } from '../../data/features';
 
 const services: { key: string; icon: LucideIcon; tint: Tint; target: FeatureScreen | 'ask' }[] = [
   { key: 'askAi', icon: Mic, tint: 'leaf', target: 'ask' },
@@ -18,8 +19,8 @@ const services: { key: string; icon: LucideIcon; tint: Tint; target: FeatureScre
   { key: 'irrigation', icon: Droplet, tint: 'water', target: 'Irrigation' },
   { key: 'market', icon: TrendingUp, tint: 'sun', target: 'Market' },
   { key: 'schemes', icon: Landmark, tint: 'leaf', target: 'Schemes' },
-  { key: 'expert', icon: UserRound, tint: 'clay', target: 'Expert' },
-  { key: 'alerts', icon: Bell, tint: 'sun', target: 'Alerts' },
+  ...(LIVE_FEATURES.expertCallback ? [{ key: 'expert', icon: UserRound, tint: 'clay' as const, target: 'Expert' as const }] : []),
+  ...(LIVE_FEATURES.alerts ? [{ key: 'alerts', icon: Bell, tint: 'sun' as const, target: 'Alerts' as const }] : []),
   { key: 'settings', icon: Settings, tint: 'stone', target: 'Settings' },
 ];
 

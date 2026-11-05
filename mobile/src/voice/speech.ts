@@ -1,4 +1,6 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- inline requires break import cycles; see tryGuestLogin in api/tokens.ts */
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import * as Speech from 'expo-speech';
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 
@@ -68,24 +70,38 @@ function chosenVoice(language: string): { voice?: string; pitch: number } {
 
 // ---- Voice phase, app-wide: 'preparing' (server voice being generated) → 'playing' → 'idle'.
 // The farmer avatar uses it to think while a voice is prepared and move its mouth only while sound plays.
+// Only one voice ever plays: `owner` is who started it (a screen, see useScreenVoice), so each screen's
+// Listen/Stop button follows the real audio.
 export type VoicePhase = 'idle' | 'preparing' | 'playing';
 let phase: VoicePhase = 'idle';
+let owner: number | null = null;
 const phaseListeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  phaseListeners.add(listener);
+  return () => {
+    phaseListeners.delete(listener);
+  };
+};
 
 function setPhase(value: VoicePhase) {
   if (phase === value) return;
   phase = value;
+  if (value === 'idle') owner = null;
   phaseListeners.forEach((l) => l());
 }
 
 export function useVoicePhase(): VoicePhase {
-  return useSyncExternalStore(
-    (listener) => {
-      phaseListeners.add(listener);
-      return () => phaseListeners.delete(listener);
-    },
-    () => phase,
-  );
+  return useSyncExternalStore(subscribe, () => phase);
+}
+
+/** Who started the voice playing now (null: nobody, or someone without an owner id). */
+export function voiceOwner(): number | null {
+  return owner;
+}
+
+/** True while the voice started by `id` is being prepared or played. */
+export function useIsOwnVoice(id: number): boolean {
+  return useSyncExternalStore(subscribe, () => owner === id && phase !== 'idle');
 }
 
 export function useIsSpeaking(): boolean {
@@ -118,14 +134,25 @@ let seq = 0; // each speak() call gets a number; anything older is stale and mus
 let player: AudioPlayer | null = null;
 let pendingDone: (() => void) | undefined;
 
+let playerSubs: { remove: () => void }[] = [];
+
+/** Silence and free the current player. Pause first: on some phones remove() alone lets the sound play on. */
 function releasePlayer() {
+  playerSubs.forEach((s) => s.remove());
+  playerSubs = [];
   if (player) {
+    const p = player;
+    player = null;
     try {
-      player.remove();
+      p.pause();
+    } catch {
+      // not playing
+    }
+    try {
+      p.remove();
     } catch {
       // already released
     }
-    player = null;
   }
 }
 
@@ -180,8 +207,9 @@ export function splitForSpeech(text: string): string[] {
 }
 
 async function fetchServerAudio(text: string): Promise<string> {
-  const { api } = await import('../api/client');
-  const { API_BASE_URL } = await import('../api/config');
+  // Inline require, not `await import()` (see api/tokens.ts).
+  const { api } = require('../api/client') as typeof import('../api/client');
+  const { API_BASE_URL } = require('../api/config') as typeof import('../api/config');
   const { audio_url } = await api<{ audio_url: string }>('/tts', {
     method: 'POST',
     body: { text, language: 'te' },
@@ -196,6 +224,7 @@ let abortPlayback: (() => void) | null = null;
 function playUrl(uri: string, mine: number): Promise<boolean> {
   return new Promise((resolve) => {
     releasePlayer();
+    if (mine !== seq) return resolve(false); // stopped or replaced meanwhile: never start a second voice
     abortPlayback = () => resolve(false);
     const p = createAudioPlayer({ uri, headers: { 'ngrok-skip-browser-warning': '1' } });
     player = p;
@@ -203,22 +232,27 @@ function playUrl(uri: string, mine: number): Promise<boolean> {
     try {
       if (p.isAudioSamplingSupported) {
         p.setAudioSamplingEnabled(true);
-        p.addListener('audioSampleUpdate', (sample) => {
-          if (mine === seq) onSamples(sample.channels[0]?.frames);
-        });
+        playerSubs.push(
+          p.addListener('audioSampleUpdate', (sample) => {
+            if (mine === seq) onSamples(sample.channels[0]?.frames);
+          }),
+        );
       }
     } catch {
       // no sampling (e.g. mic permission not granted yet): the avatar uses its speech rhythm instead
     }
-    p.addListener('playbackStatusUpdate', (status) => {
-      if (mine !== seq) return resolve(false);
+    playerSubs.push(p.addListener('playbackStatusUpdate', (status) => {
+      if (mine !== seq) {
+        if (player === p) releasePlayer();
+        return resolve(false);
+      }
       if (status.playing) setPhase('playing');
       if (status.didJustFinish) {
         releasePlayer();
         abortPlayback = null;
         resolve(true);
       }
-    });
+    }));
     p.play();
   });
 }
@@ -242,6 +276,7 @@ async function speakFromServer(text: string, language: string, mine: number, fin
   }
   if (mine !== seq) return true; // stopped or replaced meanwhile: stay quiet
   await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined);
+  if (mine !== seq) return true;
   for (let i = 0; i < parts.length; i++) {
     if (!ready[i]) setPhase('preparing'); // the avatar thinks (mouth still) while the next part is made
     let uri: string;
@@ -262,7 +297,13 @@ async function speakFromServer(text: string, language: string, mine: number, fin
  * Read text aloud in the farmer's language. English: the phone's voice. Telugu: the server's natural male voice
  * (cached, so repeats are instant), falling back to the phone voice if the server can't make it.
  */
-export function speak(text: string, language: string, onDone?: () => void, voiceOverride?: string): void {
+export function speak(
+  text: string,
+  language: string,
+  onDone?: () => void,
+  voiceOverride?: string,
+  ownerId?: number,
+): void {
   stopSpeaking();
   const mine = ++seq;
   pendingDone = onDone;
@@ -273,11 +314,12 @@ export function speak(text: string, language: string, onDone?: () => void, voice
     pendingDone = undefined;
     done?.();
   };
+  owner = ownerId ?? null; // after stopSpeaking(), which cleared the old owner
+  setPhase('preparing'); // right away, so Stop shows from the tap (the phone voice takes a moment to start)
   if (!useServerVoice(language, voiceOverride)) {
     speakOnPhone(text, language, finished, voiceOverride);
     return;
   }
-  setPhase('preparing');
   speakFromServer(text, language, mine, finished).then((ok) => {
     if (!ok && mine === seq) speakOnPhone(text, language, finished);
   });
@@ -294,3 +336,8 @@ export function stopSpeaking(): void {
   pendingDone = undefined;
   done?.();
 }
+
+// The app went to the background (home button, another app, screen off): stop talking.
+AppState.addEventListener('change', (state) => {
+  if (state === 'background') stopSpeaking();
+});

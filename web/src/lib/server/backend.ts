@@ -94,3 +94,21 @@ export function json(body: unknown, status = 200) {
 export function forbiddenOrigin() {
   return json({ error: { code: "bad_origin", message: "Request must come from the ERP itself" } }, 403);
 }
+
+type SignedIn = { stage: "done" | "mfa" | "mfa_setup" | "register"; session?: SessionOut; mfa_token?: string; email?: string; full_name?: string };
+
+/** After sign-up or Google: keep the tokens in cookies and tell the page only what to show next. */
+export async function finishSignIn(res: Response) {
+  const body = await res.json();
+  if (!res.ok) return json(body, res.status);
+  const out = body as SignedIn;
+  if (out.stage === "done" && out.session) {
+    await saveSession(out.session);
+    return json({ stage: "done" });
+  }
+  if ((out.stage === "mfa" || out.stage === "mfa_setup") && out.mfa_token) {
+    await setMfaToken(out.mfa_token);
+    return json({ stage: out.stage });
+  }
+  return json({ stage: out.stage, email: out.email, full_name: out.full_name });
+}

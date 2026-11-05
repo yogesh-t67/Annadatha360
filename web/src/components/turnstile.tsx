@@ -18,12 +18,19 @@ declare global {
   }
 }
 
-/** The site key comes from the server at run time (GET /api/public-config); "" means no robot check. */
-export function useTurnstileSiteKey(): string | undefined {
-  const { data } = useSWR<{ turnstile_site_key: string }>("public-config", () => fetch("/api/public-config").then((r) => r.json()), {
+export type PublicConfig = { turnstile_site_key: string; google_client_id: string };
+
+/** Keys the server gives the browser at run time (GET /api/public-config). */
+export function usePublicConfig(): PublicConfig | undefined {
+  const { data } = useSWR<PublicConfig>("public-config", () => fetch("/api/public-config").then((r) => r.json()), {
     revalidateOnFocus: false,
   });
-  return data?.turnstile_site_key;
+  return data;
+}
+
+/** "" means no robot check. */
+export function useTurnstileSiteKey(): string | undefined {
+  return usePublicConfig()?.turnstile_site_key;
 }
 
 export function Turnstile({ siteKey, onToken, resetKey }: { siteKey: string; onToken: (token: string | null) => void; resetKey: number }) {
@@ -35,6 +42,7 @@ export function Turnstile({ siteKey, onToken, resetKey }: { siteKey: string; onT
     if (!siteKey || !loaded || !box.current || !window.turnstile) return;
     widget.current = window.turnstile.render(box.current, {
       sitekey: siteKey,
+      appearance: "interaction-only", // most people never see it; it shows only when Cloudflare is unsure
       callback: (token: string) => onToken(token),
       "expired-callback": () => onToken(null),
       "error-callback": () => onToken(null),

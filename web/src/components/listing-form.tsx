@@ -244,14 +244,14 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
                     type="button"
                     aria-pressed={on}
                     onClick={() => setCropCodes(on ? cropCodes.filter((x) => x !== c.code) : [...cropCodes, c.code])}
-                    className={`rounded-full border px-2.5 py-1 text-xs ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-muted hover:bg-canvas"}`}
+                    className={`rounded-full border px-2.5 py-1 text-micro ${on ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-muted hover:bg-canvas"}`}
                   >
                     {c.name}
                   </button>
                 );
               })}
             </div>
-            <p className="mt-1 text-xs text-muted">Leave empty if it suits any crop.</p>
+            <p className="mt-1 text-micro text-muted">Leave empty if it suits any crop.</p>
           </div>
         )}
       </Card>
@@ -330,7 +330,7 @@ export function ListingPhotos({ listing, onChange }: { listing: Listing; onChang
             type="button"
             onClick={() => input.current?.click()}
             disabled={busy}
-            className="flex size-28 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line text-xs text-muted hover:bg-canvas disabled:opacity-60"
+            className="flex size-28 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-line text-micro text-muted hover:bg-canvas disabled:opacity-60"
           >
             <ImagePlus className="size-5" aria-hidden />
             {busy ? "Uploading…" : "Add photo"}

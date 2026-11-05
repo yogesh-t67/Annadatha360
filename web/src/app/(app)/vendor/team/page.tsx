@@ -98,7 +98,7 @@ export default function TeamPage() {
                   </div>
                 </div>
                 {m.role === "vendor_staff" && (
-                  <Button variant={m.status === "disabled" ? "secondary" : "ghost"} className="h-8 text-xs" loading={busy === m.id} onClick={() => toggle(m)}>
+                  <Button variant={m.status === "disabled" ? "secondary" : "ghost"} className="h-8 text-micro" loading={busy === m.id} onClick={() => toggle(m)}>
                     {m.status === "disabled" ? "Enable" : "Disable"}
                   </Button>
                 )}

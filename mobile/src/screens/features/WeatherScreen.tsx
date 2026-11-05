@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   ArrowRight,
   Droplet,
@@ -11,6 +10,7 @@ import {
   Thermometer,
   TriangleAlert,
   Umbrella,
+  WifiOff,
   Wind,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
@@ -25,7 +25,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getWeatherForecast } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import { CONDITION_ICON } from '../../data/weatherIcons';
 import { getDistrict } from '../../data/districts';
 import type { ForecastOut } from '../../api/types';
@@ -38,17 +38,11 @@ export function WeatherScreen() {
   const [forecast, setForecast] = useState<ForecastOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-    }, []),
-  );
+  const { signedIn, needsVerify, offline, checking, retry, attempt } = useSession();
 
   useEffect(() => {
     if (signedIn !== true) {
-      if (signedIn === false) setLoading(false);
+      if (signedIn === false) setLoading(false); // offline or not verified: shown below instead
       return;
     }
     setLoading(true);
@@ -59,7 +53,7 @@ export function WeatherScreen() {
       .then(setForecast)
       .catch((e) => setErrorKey(errorMessageKey(e)))
       .finally(() => setLoading(false));
-  }, [signedIn, district]);
+  }, [signedIn, district, attempt]);
 
   const today = forecast?.days[0];
   const TodayIcon = today ? CONDITION_ICON[today.condition] : Thermometer;
@@ -69,7 +63,9 @@ export function WeatherScreen() {
       <Text variant="h1">{t('weather.title')}</Text>
       <Pill icon={MapPin}>{t(`districts.${district}`)}</Pill>
 
-      {signedIn === false ? (
+      {offline ? (
+        <Notice icon={WifiOff} message={t('errors.network')} onRetry={retry} retrying={checking} />
+      ) : needsVerify ? (
         <Card tone="soft">
           <Text variant="body">{t('voice.signInNeeded')}</Text>
           <Button
@@ -84,7 +80,7 @@ export function WeatherScreen() {
           <ActivityIndicator color={theme.color.surface.brand} />
         </Card>
       ) : errorKey ? (
-        <Notice icon={TriangleAlert} message={t(errorKey)} />
+        <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={retry} retrying={loading} />
       ) : !today ? (
         <Notice icon={MapPin} message={t('weather.locationNeeded')} />
       ) : (

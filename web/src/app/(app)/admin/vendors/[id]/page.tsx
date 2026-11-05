@@ -77,7 +77,7 @@ function DocumentViewer({ docs, allowed }: { docs: Doc[]; allowed: boolean }) {
             key={d.id}
             onClick={() => setSelected(d.id)}
             className={clsx(
-              "flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium",
+              "flex items-center gap-1.5 rounded px-2 py-1 text-micro font-medium",
               selected === d.id ? "bg-brand-50 text-brand-800" : "text-muted hover:bg-canvas",
             )}
           >
@@ -99,7 +99,7 @@ function DocumentViewer({ docs, allowed }: { docs: Doc[]; allowed: boolean }) {
         {src && <iframe key={src} src={src} title="Document" className="size-full" />}
       </div>
       {src && (
-        <div className="flex items-center justify-between border-t border-line px-3 py-2 text-xs text-muted">
+        <div className="flex items-center justify-between border-t border-line px-3 py-2 text-micro text-muted">
           <span className="truncate">{docs.find((d) => d.id === selected)?.filename}</span>
           <a href={src} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-brand-700 hover:underline">
             Open in new tab <ExternalLink className="size-3" />
@@ -182,7 +182,7 @@ function DecisionDialog({
                   </label>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-muted">Unticked offerings are marked not approved; the vendor is told.</p>
+              <p className="mt-1.5 text-micro text-muted">Unticked offerings are marked not approved; the vendor is told.</p>
             </fieldset>
             <div className="space-y-2 rounded-md border border-line bg-canvas p-3 text-sm">
               <label className="flex items-start gap-2">
@@ -480,7 +480,7 @@ export default function VendorDetailPage() {
                     </li>
                   ) : (
                     <li key={`n${i}`} className="rounded-md bg-warning-bg/60 p-2">
-                      <p className="text-xs text-muted">
+                      <p className="text-micro text-muted">
                         Note · {dateTime(item.n.at)}
                         {item.n.by && ` · ${item.n.by}`}
                       </p>

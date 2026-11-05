@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, UserRound } from 'lucide-react-native';
 
-import { Button, TextField } from '../../components/primitives';
+import { Button, FieldError, TextField } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenTitle, StepProgress } from '../../components/Blocks';
 import { useFarmStore } from '../../store/farmStore';
@@ -14,8 +14,17 @@ export function FarmerProfileScreen() {
   const { navigation } = useAppNavigation();
   const name = useFarmStore((s) => s.name);
   const nameTe = useFarmStore((s) => s.nameTe);
-  const phone = useFarmStore((s) => s.phone);
   const update = useFarmStore((s) => s.update);
+  /** Errors show only after the farmer taps Next, not while they are still typing. */
+  const [tried, setTried] = useState(false);
+  const nameError = tried && name.trim().length < 2 ? t('farmerProfile.nameNeeded') : null;
+
+  function next() {
+    setTried(true);
+    if (name.trim().length < 2) return;
+    // The phone number is asked once, on the next screen (Verify phone).
+    navigation.navigate('VerifyPhone');
+  }
 
   return (
     <ScreenContainer showBack>
@@ -23,6 +32,8 @@ export function FarmerProfileScreen() {
       <ScreenTitle icon={UserRound}>{t('farmerProfile.title')}</ScreenTitle>
       <TextField
         label={t('farmerProfile.name')}
+        required
+        error={nameError}
         value={name}
         onChangeText={(v) => update({ name: v })}
         autoCapitalize="words"
@@ -37,14 +48,8 @@ export function FarmerProfileScreen() {
           onChangeText={(v) => update({ nameTe: v })}
         />
       ) : null}
-      <TextField
-        label={t('farmerProfile.phone')}
-        value={phone}
-        onChangeText={(v) => update({ phone: v.replace(/[^\d+ ]/g, '') })}
-        keyboardType="phone-pad"
-        maxLength={15}
-      />
-      <Button label={t('common.next')} trailingIcon={ArrowRight} onPress={() => navigation.navigate('VerifyPhone')} />
+      <Button label={t('common.next')} trailingIcon={ArrowRight} onPress={next} />
+      <FieldError error={nameError ? t('common.fixAbove') : null} />
     </ScreenContainer>
   );
 }

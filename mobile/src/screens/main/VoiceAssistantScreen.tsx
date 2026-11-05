@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { RouteProp, useFocusEffect, useRoute } from '@react-navigation/native';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import {
   ArrowRight,
   Bug,
@@ -29,13 +29,14 @@ import { activeFarm, useFarmStore } from '../../store/farmStore';
 import { askAssistant, askAssistantVoice } from '../../api/endpoints';
 import { ApiError } from '../../api/client';
 import { errorMessageKey } from '../../api/errorMessage';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import type { AskOut } from '../../api/types';
-import { speak, stopSpeaking, useVoicePhase } from '../../voice/speech';
+import { stopSpeaking, useVoicePhase } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 import { AvatarMood, AvatarState, FarmerAvatar } from '../../components/FarmerAvatar';
 import { AdCarousel } from '../../components/AdCarousel';
 import { SectionTitle } from '../../components/SectionTitle';
-import { ADS } from '../../data/ads';
+import { useBannerAds } from '../../components/useBannerAds';
 import { SpeechInputError, useSpeechInput } from '../../voice/useSpeechInput';
 import { RecorderError, useVoiceRecorder } from '../../voice/useVoiceRecorder';
 
@@ -64,6 +65,7 @@ const RECORDER_ERROR_KEYS: Record<RecorderError, string> = {
 export function VoiceAssistantScreen() {
   const { t, i18n } = useTranslation();
   const { navigation, open } = useAppNavigation();
+  const banners = useBannerAds();
   const route = useRoute<RouteProp<AskStackParamList, 'Voice'>>();
   const voiceEnabled = useFarmStore((s) => s.voiceEnabled);
 
@@ -77,26 +79,18 @@ export function VoiceAssistantScreen() {
   const activeFarmId = useFarmStore((s) => s.activeFarmId);
   useEffect(() => setThreadId(undefined), [activeFarmId]);
   const [asking, setAsking] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   /** The server can't hear audio (AI provider without voice): fall back to the phone's speech-to-text. */
   const [deviceSpeech, setDeviceSpeech] = useState(false);
 
-  // Re-check on focus: the farmer may have just come back from verifying their phone.
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-    }, []),
-  );
+  // Re-checked on focus: the farmer may have just come back from verifying their phone.
+  const { needsVerify, refresh } = useSession();
+  /** The last question sent (typed or recorded), so "Try again" can send it again after an error. */
+  const [lastSend, setLastSend] = useState<(() => Promise<AskOut>) | null>(null);
 
-  const readAloud = useCallback(
-    (text: string) => {
-      setSpeaking(true);
-      speak(text, i18n.language, () => setSpeaking(false));
-    },
-    [i18n.language],
-  );
+  const readAloud = voice.say;
 
   /** Last question that got an answer; re-asked when the farmer switches language. */
   const lastAsked = useRef<string | null>(null);
@@ -106,12 +100,10 @@ export function VoiceAssistantScreen() {
   /** Shared by typed and spoken questions: send, show "You asked", show + read the answer. */
   const run = useCallback(
     async (send: () => Promise<AskOut>) => {
-      if (!(await hasSession())) {
-        setSignedIn(false);
-        return;
-      }
+      // Signed out: the "Verify phone" card shows. Offline: send anyway and show "No internet" + Try again.
+      if ((await refresh()) === 'signedOut') return;
+      setLastSend(() => send);
       stopSpeaking();
-      setSpeaking(false);
       setAsking(true);
       setErrorKey(null);
       setAnswer(null);
@@ -133,7 +125,7 @@ export function VoiceAssistantScreen() {
         setAsking(false);
       }
     },
-    [voiceEnabled, readAloud],
+    [voiceEnabled, readAloud, refresh],
   );
 
   const ask = useCallback(
@@ -171,8 +163,6 @@ export function VoiceAssistantScreen() {
     }
   }, [incoming]);
 
-  useEffect(() => () => stopSpeaking(), []);
-
   // Opened by tapping the farmer on Home: start listening straight away (one tap from Home to talking).
   const listenRequest = route.params?.listen;
   useEffect(() => {
@@ -191,7 +181,6 @@ export function VoiceAssistantScreen() {
     if (prevLanguage.current === i18n.language) return;
     prevLanguage.current = i18n.language;
     stopSpeaking();
-    setSpeaking(false);
     setErrorKey(null);
     const q = chipKey ? t(`voice.questions.${chipKey}`) : question;
     if (chipKey) setQuestion(q);
@@ -230,8 +219,7 @@ export function VoiceAssistantScreen() {
       return;
     }
     if (micState === 'speaking') {
-      stopSpeaking();
-      setSpeaking(false);
+      voice.stop();
       return;
     }
     if (micState === 'thinking') return;
@@ -260,7 +248,7 @@ export function VoiceAssistantScreen() {
 
   return (
     <ScreenContainer>
-      <AdCarousel ads={ADS} onPress={(ad) => open(ad.target)} />
+      <AdCarousel ads={banners.top} />
 
       <Text variant="h1">{t('voice.title')}</Text>
 
@@ -293,9 +281,19 @@ export function VoiceAssistantScreen() {
         </Text>
       ) : null}
       {micErrorKey ? <Notice icon={Mic} message={t(micErrorKey)} /> : null}
-      {errorKey ? <Notice icon={TriangleAlert} message={t(errorKey)} /> : null}
+      {errorKey ? (
+        <Notice
+          icon={TriangleAlert}
+          message={t(errorKey)}
+          // Nothing heard or the mic fell back: the farmer needs to speak again, not resend.
+          onRetry={
+            lastSend && errorKey !== 'voice.noSpeech' && errorKey !== 'voice.tryAgainMic' ? () => run(lastSend) : undefined
+          }
+          retrying={asking}
+        />
+      ) : null}
 
-      {signedIn === false ? (
+      {needsVerify ? (
         <Card tone="soft" style={{ gap: theme.spacing.sm }}>
           <Text variant="body">{t('voice.signInNeeded')}</Text>
           <Button
@@ -336,14 +334,7 @@ export function VoiceAssistantScreen() {
             icon={speaking ? Square : Volume2}
             variant="soft"
             compact
-            onPress={() => {
-              if (speaking) {
-                stopSpeaking();
-                setSpeaking(false);
-              } else {
-                readAloud(answer);
-              }
-            }}
+            onPress={() => voice.toggle(answer)}
           />
           <Button label={t('voice.viewDiagnosis')} variant="secondary" compact trailingIcon={ArrowRight} onPress={() => open('Diagnosis')} />
         </Card>
