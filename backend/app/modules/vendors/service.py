@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.crypto import decrypt, encrypt
 from app.core.errors import AppError
 from app.core.security import utcnow
+from app.modules.catalog.models import CatalogListing
 from app.modules.documents.models import ErpDocument
 from app.modules.documents.service import attach_to_vendor
 from app.modules.iam import service as iam
@@ -13,6 +14,7 @@ from app.modules.iam.deps import Principal
 from app.modules.iam.models import ErpUser, ErpVendorMember
 from app.modules.vendors import rules
 from app.modules.vendors.models import (
+    AREAS_EDITABLE_STATUSES,
     EDITABLE_STATUSES,
     Vendor,
     VendorBankAccount,
@@ -22,8 +24,17 @@ from app.modules.vendors.models import (
     VendorStatusHistory,
     VendorVerification,
 )
-from app.modules.vendors.schemas import BankIn, CapabilitiesIn, LicenceIn, MissingItem, ProfileIn, RegisterIn
+from app.modules.vendors.schemas import (
+    BankIn,
+    CapabilitiesIn,
+    GoogleIn,
+    LicenceIn,
+    MissingItem,
+    ProfileIn,
+    RegisterIn,
+)
 from app.modules.vendors.verification import CheckResult, IfscInfo, KycVerifier, Lookups
+from app.services.google_auth import GoogleUser
 
 
 def set_status(db: Session, vendor: Vendor, to: str, actor_id: int | None, reason: str | None = None) -> None:
@@ -38,21 +49,19 @@ def set_status(db: Session, vendor: Vendor, to: str, actor_id: int | None, reaso
 # ---------- Sign-up ----------
 
 
-def register(db: Session, body: RegisterIn, ip: str | None) -> tuple[ErpUser, str] | None:
-    """Creates the owner account (password not set yet) and a draft application. Returns (user, verify link), or
-    None when the email already has an account — the caller answers the same either way."""
-    iam.count_public_request(db, body.email, ip, "register")
-    if db.scalar(select(ErpUser.id).where(ErpUser.email == body.email)) is not None:
-        return None
-    user = ErpUser(email=body.email, full_name=body.full_name, phone=body.phone, user_type="vendor", status="invited")
+def _create_owner(
+    db: Session, email: str, full_name: str, phone: str | None, kind: str, trade_name: str, **account
+) -> ErpUser:
+    """The owner's login and their business as a draft application."""
+    user = ErpUser(email=email, full_name=full_name, phone=phone, user_type="vendor", **account)
     db.add(user)
     db.flush()
     vendor = Vendor(
-        kind=body.kind,
+        kind=kind,
         status="draft",
-        trade_name=body.trade_name.strip(),
-        contact_phone=body.phone,
-        contact_email=body.email,
+        trade_name=trade_name.strip(),
+        contact_phone=phone,
+        contact_email=email,
         created_by_id=user.id,
         updated_by_id=user.id,
     )
@@ -60,8 +69,72 @@ def register(db: Session, body: RegisterIn, ip: str | None) -> tuple[ErpUser, st
     db.flush()
     db.add(VendorStatusHistory(vendor_id=vendor.id, from_status=None, to_status="draft", actor_id=user.id))
     db.add(ErpVendorMember(vendor_id=vendor.id, user_id=user.id, role_code="vendor_owner"))
+    return user
+
+
+def _email_taken(db: Session, email: str) -> bool:
+    return db.scalar(select(ErpUser.id).where(ErpUser.email == email)) is not None
+
+
+def register(db: Session, body: RegisterIn, ip: str | None) -> tuple[ErpUser, str] | None:
+    """Creates the owner account (password not set yet) and a draft application. Returns (user, verify link), or
+    None when the email already has an account — the caller answers the same either way."""
+    iam.count_public_request(db, body.email, ip, "register")
+    if _email_taken(db, body.email):
+        return None
+    user = _create_owner(db, body.email, body.full_name, body.phone, body.kind, body.trade_name, status="invited")
     token = iam.create_invite(db, user)
     return user, iam.invite_link(token)
+
+
+def register_with_password(db: Session, body: RegisterIn, ip: str | None) -> ErpUser:
+    """Sign-up with a password: the account works at once, so the vendor goes straight to their application.
+    Says when the email is taken (so they can log in instead); the bot check and rate limit keep that from being
+    used to test lists of emails."""
+    iam.count_public_request(db, body.email, ip, "register")
+    iam.check_password_policy(body.password or "", body.email)
+    if _email_taken(db, body.email):
+        raise AppError(
+            409, "email_taken", "This email already has an account. Log in instead.", {"email": "Already registered"}
+        )
+    return _create_owner(
+        db,
+        body.email,
+        body.full_name,
+        body.phone,
+        body.kind,
+        body.trade_name,
+        status="active",
+        password_hash=iam.hash_password(body.password or ""),
+        password_changed_at=utcnow(),
+    )
+
+
+def google_account(db: Session, google: GoogleUser, details: GoogleIn) -> tuple[ErpUser | None, bool]:
+    """(account, just created) for this Google user: found, or created when the business details are given.
+    (None, False) = a new person, and the form must ask for their business details first."""
+    user = db.scalar(select(ErpUser).where(ErpUser.google_sub == google.sub)) or db.scalar(
+        select(ErpUser).where(ErpUser.email == google.email)
+    )
+    if user is None:
+        if not (details.kind and details.trade_name and details.phone):
+            return None, False
+        return _create_owner(
+            db, google.email, google.name, details.phone, details.kind, details.trade_name, status="active",
+            google_sub=google.sub,
+            email_verified_at=utcnow(),  # Google has checked the email
+        ), True  # fmt: skip
+    if user.deleted_at is not None or user.status == "disabled":
+        raise AppError(403, "account_disabled", "This account is disabled. Contact Annadata support.")
+    if user.user_type != "vendor":
+        raise AppError(403, "staff_use_password", "Annadata staff log in with email, password and code")
+    if user.google_sub not in (None, google.sub):
+        raise AppError(403, "google_mismatch", "This account is linked to a different Google account")
+    user.google_sub = google.sub
+    user.email_verified_at = user.email_verified_at or utcnow()  # Google has checked the email
+    if user.status == "invited":  # signed up before but never set a password: Google has confirmed the email
+        user.status = "active"
+    return user, False
 
 
 # ---------- The application ----------
@@ -77,6 +150,13 @@ def my_vendor(db: Session, principal: Principal) -> Vendor:
 def editable_vendor(db: Session, principal: Principal) -> Vendor:
     vendor = my_vendor(db, principal)
     if vendor.status not in EDITABLE_STATUSES:
+        raise AppError(409, "application_locked", "The application is with Annadata for review and can't be changed")
+    return vendor
+
+
+def areas_vendor(db: Session, principal: Principal) -> Vendor:
+    vendor = my_vendor(db, principal)
+    if vendor.status not in AREAS_EDITABLE_STATUSES:
         raise AppError(409, "application_locked", "The application is with Annadata for review and can't be changed")
     return vendor
 
@@ -189,6 +269,9 @@ def update_service_areas(db: Session, principal: Principal, vendor: Vendor, code
         raise AppError(422, "unknown_district", f"Unknown district: {', '.join(unknown)}")
     wanted = set(codes)
     vendor.service_areas = [a for a in vendor.service_areas if a.district_code in wanted]
+    # A district no longer served: the vendor's products stop being offered there too.
+    for listing in db.scalars(select(CatalogListing).where(CatalogListing.vendor_id == vendor.id)):
+        listing.areas = [a for a in listing.areas if a.district_code in wanted]
     have = {a.district_code for a in vendor.service_areas}
     vendor.service_areas.extend(VendorServiceArea(district_code=c) for c in sorted(wanted - have))
     vendor.updated_by_id = principal.user.id
@@ -303,6 +386,12 @@ def missing_items(vendor: Vendor) -> list[MissingItem]:
 
 
 def submit(db: Session, principal: Principal, vendor: Vendor) -> None:
+    if principal.user.email_verified_at is None:
+        raise AppError(
+            409,
+            "email_not_verified",
+            f"Verify your email first: open the link we sent to {principal.user.email}, or send a new one.",
+        )
     missing = missing_items(vendor)
     if missing:
         raise AppError(

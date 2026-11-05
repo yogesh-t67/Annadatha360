@@ -18,6 +18,7 @@ from app.modules.catalog.schemas import (
     ListingIn,
     ListingOut,
     RemoveIn,
+    StockIn,
     VariantOut,
 )
 from app.modules.iam.deps import Principal, require
@@ -147,6 +148,28 @@ def update_listing(listing_id: str, body: ListingIn, principal: Seller, db: DbSe
     vendor = service.selling_vendor(db, principal)
     listing = service.save(db, principal, vendor, body, service.get_own_listing(db, vendor, listing_id))
     return _saved(db, principal, vendor, listing, request, "erp.catalog.update")
+
+
+@router.post("/erp/catalog/listings/{listing_id}/stock", response_model=ListingOut)
+def update_stock(listing_id: str, body: StockIn, principal: Seller, db: DbSession, request: Request):
+    """Quick stock update from the listings table: only the counts change, so the listing stays live."""
+    vendor = service.selling_vendor(db, principal)
+    listing = service.get_own_listing(db, vendor, listing_id)
+    variants = {v.public_id: v for v in listing.variants}
+    errors = {}
+    for variant_id, qty in body.stock.items():
+        if variant_id not in variants:
+            errors[f"stock.{variant_id}"] = "Unknown pack size"
+        elif listing.kind != "product":
+            errors[f"stock.{variant_id}"] = "Only products have stock"
+        elif not 0 <= qty <= 10**7:
+            errors[f"stock.{variant_id}"] = "Enter a number from 0 to 1,00,00,000"
+    if errors:
+        raise AppError(422, "invalid_stock", "Some stock counts need fixing", errors)
+    for variant_id, qty in body.stock.items():
+        variants[variant_id].stock_qty = qty
+    listing.updated_by_id = principal.user.id
+    return _saved(db, principal, vendor, listing, request, "erp.catalog.stock")
 
 
 @router.post("/erp/catalog/listings/{listing_id}/hide", response_model=ListingOut)

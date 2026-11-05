@@ -32,7 +32,7 @@ export function LanguageScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: theme.spacing.sm,
-              minHeight: 72,
+              minHeight: theme.touchTarget.field,
               paddingHorizontal: theme.spacing.md,
               borderRadius: theme.radius.lg,
               borderWidth: selected ? 2 : 1,

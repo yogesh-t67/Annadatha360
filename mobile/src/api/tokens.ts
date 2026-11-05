@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- inline requires break import cycles; see tryGuestLogin in api/tokens.ts */
 import * as SecureStore from 'expo-secure-store';
 
 const ACCESS_KEY = 'annadata.accessToken';
@@ -31,28 +32,39 @@ export async function clearTokens(): Promise<void> {
   await SecureStore.deleteItemAsync(REFRESH_KEY);
 }
 
-let guestAttempt: Promise<boolean> | null = null;
+/** "offline": the guest login couldn't reach the server, so we don't know yet whether the farmer must verify. */
+export type SessionStatus = 'signedIn' | 'signedOut' | 'offline';
+
+let guestAttempt: Promise<SessionStatus> | null = null;
 let guestUnavailableUntil = 0;
 
 /**
  * Closed-beta servers (GUEST_LOGIN_ENABLED) hand out guest accounts, so testers use every feature without
- * phone verification. Concurrent callers share one request; if the server says no (or is unreachable),
- * we don't ask again for a minute and the screens show "Verify phone" as before.
+ * phone verification. Concurrent callers share one request. If the server says no, we don't ask again for a
+ * minute and the screens show "Verify phone". If it can't be reached, screens show "No internet" with Retry,
+ * and the next call tries again straight away.
  */
-function tryGuestLogin(): Promise<boolean> {
-  if (Date.now() < guestUnavailableUntil) return Promise.resolve(false);
+function tryGuestLogin(): Promise<SessionStatus> {
+  if (Date.now() < guestUnavailableUntil) return Promise.resolve('signedOut');
   guestAttempt ??= (async () => {
     try {
-      const [{ guestLogin }, { default: i18n }] = await Promise.all([import('./endpoints'), import('i18next')]);
+      // Inline require, not `await import()`: these break an import cycle, and in development Expo loads each
+      // import() as a separate download, which crashes (window.location.reload on native) once Metro has
+      // disconnected. require() is bundled normally and still runs only when this line is reached.
+      const { guestLogin } = require('./endpoints') as typeof import('./endpoints');
+      const i18n = (require('i18next') as typeof import('i18next')).default;
       await guestLogin(i18n.language === 'en' ? 'en' : 'te');
       // Tell the new account the farm details already entered on this phone (crop, district, language).
-      const [{ useFarmStore }, { syncProfile }] = await Promise.all([import('../store/farmStore'), import('./syncProfile')]);
+      const { useFarmStore } = require('../store/farmStore') as typeof import('../store/farmStore');
+      const { syncProfile } = require('./syncProfile') as typeof import('./syncProfile');
       const farm = useFarmStore.getState();
       if (farm.onboarded) syncProfile(farm, i18n.language).catch((e) => console.warn('Profile sync failed', e));
-      return true;
-    } catch {
+      return 'signedIn';
+    } catch (e) {
+      const { ApiError } = require('./client') as typeof import('./client');
+      if (e instanceof ApiError && (e.code === 'network_error' || e.code === 'timeout')) return 'offline';
       guestUnavailableUntil = Date.now() + 60_000;
-      return false;
+      return 'signedOut';
     }
   })().finally(() => {
     guestAttempt = null;
@@ -60,8 +72,13 @@ function tryGuestLogin(): Promise<boolean> {
   return guestAttempt;
 }
 
-/** True when the app can call signed-in endpoints, logging in as a guest first if the server allows it. */
-export async function hasSession(): Promise<boolean> {
-  if ((await getRefreshToken()) !== null) return true;
+/** Whether the app can call signed-in endpoints, logging in as a guest first if the server allows it. */
+export async function sessionStatus(): Promise<SessionStatus> {
+  if ((await getRefreshToken()) !== null) return 'signedIn';
   return tryGuestLogin();
+}
+
+/** True when the app can call signed-in endpoints (see sessionStatus to tell "offline" from "signed out"). */
+export async function hasSession(): Promise<boolean> {
+  return (await sessionStatus()) === 'signedIn';
 }

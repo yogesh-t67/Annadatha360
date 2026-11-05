@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Forgot your password?</h1>
+      <h1>Forgot your password?</h1>
       {sent ? (
         <div className="mt-5 space-y-4">
           <Alert kind="success">

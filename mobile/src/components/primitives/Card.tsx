@@ -33,9 +33,10 @@ const tones: Record<CardTone, object> = {
   },
 };
 
-export function Card({ onPress, tone = 'default', padding = 'md', style, children, ...rest }: CardProps) {
+/** Compact by default (12 padding, 8 between items); pass padding="md" for a roomier card. */
+export function Card({ onPress, tone = 'default', padding = 'sm', style, children, ...rest }: CardProps) {
   const base = [
-    { borderRadius: theme.radius.lg, padding: theme.spacing[padding], gap: theme.spacing.sm },
+    { borderRadius: theme.radius.lg, padding: theme.spacing[padding], gap: theme.spacing.xs },
     tones[tone],
     style,
   ];

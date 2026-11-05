@@ -105,7 +105,7 @@ function FarmCard({
         ...theme.elevation.level1,
       })}
     >
-      <CropImage code={farm.crop} size={72} />
+      <CropImage code={farm.crop} size={56} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="label" weight="bold" numberOfLines={1}>
           {name}

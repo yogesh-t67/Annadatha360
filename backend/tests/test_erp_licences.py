@@ -177,7 +177,7 @@ def test_watch_list_and_summary(client, shop, invite, calendar):
     vendor, admin = shop
     calendar(20)
     summary = client.get(f"{API}/admin/licences/summary", headers=headers(admin)).json()
-    assert summary == {"renewals_to_check": 0, "expiring_30_days": 3, "expired": 0}
+    assert summary == {"renewals_to_check": 0, "offerings_to_check": 0, "expiring_30_days": 3, "expired": 0}
     expiring = client.get(f"{API}/admin/licences", headers=headers(admin), params={"show": "expiring"}).json()
     assert {r["licence_type"] for r in expiring} == {"seed_licence", "drone_pilot_certificate", "drone_uin"}
     assert expiring[0]["days_left"] == 20 and expiring[0]["vendor_name"] == "Sri Lakshmi Agro"

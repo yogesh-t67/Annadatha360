@@ -210,7 +210,7 @@ function AcresStepper({ value, onChange }: { value: string; onChange: (v: string
             height: theme.touchTarget.field,
             borderRadius: theme.radius.md,
             borderWidth: 1.5,
-            borderColor: theme.color.border.default,
+            borderColor: theme.color.border.input,
             backgroundColor: theme.color.surface.base,
           }}
         >

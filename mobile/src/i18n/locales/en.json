@@ -7,11 +7,17 @@
     "finish": "Finish",
     "back": "Back",
     "demoNotice": "Demo only. No verified live data or production AI is connected.",
-    "clear": "Clear"
+    "clear": "Clear",
+    "required": "required",
+    "fixAbove": "Please fill the boxes marked in red above."
   },
   "languageName": {
     "te": "తెలుగు",
     "en": "English"
+  },
+  "languageShort": {
+    "te": "తెలుగు",
+    "en": "EN"
   },
   "nav": {
     "home": "Home",
@@ -32,13 +38,25 @@
     "title": "Farmer profile",
     "name": "Name",
     "phone": "Phone (optional in demo)",
-    "nameTe": "Name in Telugu (check the spelling)"
+    "nameTe": "Name in Telugu (check the spelling)",
+    "nameNeeded": "Enter your name."
   },
   "farmLocation": {
     "title": "Farm location",
     "state": "State",
     "district": "District",
+    "mandal": "Mandal",
     "village": "Village",
+    "chooseMandal": "Choose your mandal",
+    "searchMandal": "Search your mandal",
+    "chooseVillage": "Choose your village",
+    "searchVillage": "Search your village",
+    "mandalFirst": "Choose the mandal first",
+    "notListed": "Not in the list? Type it",
+    "noPlace": "Not found. Pick \"Not in the list\" to type it.",
+    "mandalNeeded": "Choose or type your mandal.",
+    "villageNeeded": "Choose or type your village.",
+    "loading": "Loading…",
     "districtCount": "{{count}} districts",
     "searchDistrict": "Search your district",
     "noDistrict": "No district found. Check the spelling or the state."
@@ -46,7 +64,8 @@
   "cropSelection": {
     "title": "Select your crop",
     "area": "Area (acres)",
-    "stage": "Crop stage"
+    "stage": "Crop stage",
+    "areaNeeded": "Enter your land in acres (more than 0)."
   },
   "crops": {
     "paddy": "Paddy",
@@ -93,7 +112,6 @@
     "kakinada": "Kakinada",
     "krishna": "Krishna",
     "kurnool": "Kurnool",
-    "madanapalle": "Madanapalle",
     "markapuram": "Markapuram",
     "nandyal": "Nandyal",
     "ntr": "NTR",
@@ -449,7 +467,8 @@
     "verify": "Verify",
     "resendIn": "Resend in {{seconds}}s",
     "resend": "Resend code",
-    "skip": "Skip for now"
+    "skip": "Skip for now",
+    "codeNeeded": "Enter the 6-digit code from the SMS."
   },
   "errors": {
     "network": "No internet connection. Check it and try again.",
@@ -459,36 +478,28 @@
     "aiUnavailable": "The assistant isn't available right now.",
     "aiDeclined": "I can't help with that question. Try asking it differently.",
     "invalidPhone": "Enter a valid 10-digit mobile number.",
+    "invalidInput": "Some details are not right. Please check them and try again.",
     "otpInvalid": "Wrong code. Please check and try again.",
     "otpExpired": "This code has expired. Send a new one.",
     "otpTooMany": "Too many attempts. Please wait and try again.",
     "generic": "Something went wrong. Please try again.",
+    "retry": "Try again",
     "badPhoto": "This photo could not be used. Take a new JPG photo and try again."
   },
   "ads": {
-      "sponsored": "Ad",
-      "position": "Ad {{current}} of {{total}}",
-      "items": {
-        "dripSubsidy": {
-          "title": "Drip irrigation at 90% subsidy",
-          "body": "Save water and get more yield. Apply before the end of this month.",
-          "cta": "Check eligibility"
-        },
-        "soilTest": {
-          "title": "Soil test for just ₹99",
-          "body": "Know what your soil needs before you buy fertiliser.",
-          "cta": "Book a test"
-        },
-        "mandiPrice": {
-          "title": "Get the best price for your crop",
-          "body": "Compare today's rates at mandis near you.",
-          "cta": "See prices"
-        },
-        "cropInsurance": {
-          "title": "Insure your crop this season",
-          "body": "Protect your crop from rain, drought and pests.",
-          "cta": "Know more"
-        }
-      }
-    }
+    "sponsored": "Ad",
+    "forYou": "Offers for you",
+    "position": "Ad {{current}} of {{total}}",
+    "off": "{{percent}}% off",
+    "new": "New arrival"
+  },
+  "adPage": {
+    "forCrops": "For crops",
+    "seller": "Seller",
+    "call": "Call seller",
+    "enquiry": "Ask the seller for the price",
+    "gone": "This offer has ended.",
+    "photo": "Photo {{current}} of {{total}}",
+    "saving": "MRP {{mrp}} · you save {{saving}}"
+  }
 }

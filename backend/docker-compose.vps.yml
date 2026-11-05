@@ -48,6 +48,7 @@ services:
     environment:
       ERP_API_URL: http://api:8000/api/v1
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}  # "Continue with Google"; empty = button hidden
     ports:
       - "127.0.0.1:${ANNADATA_WEB_PORT:-3020}:3000"
     depends_on:

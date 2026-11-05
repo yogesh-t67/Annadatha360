@@ -42,13 +42,23 @@ const navigationTheme = {
   },
 };
 
+/** Startup never waits forever: a step that fails or hangs is skipped and the app opens anyway. */
+const STARTUP_STEP_TIMEOUT_MS = 8000;
+
+function settle(step: Promise<unknown>, name: string): Promise<unknown> {
+  const timeout = new Promise((resolve) => setTimeout(resolve, STARTUP_STEP_TIMEOUT_MS));
+  return Promise.race([step, timeout]).catch((e) => console.warn(`Startup: ${name} failed`, e));
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     async function prepare() {
+      // A font that fails to load falls back to the phone's own font; the saved farm falls back to a fresh one.
       await Promise.all([
-        Font.loadAsync({
+        settle(
+          Font.loadAsync({
           Inter_400Regular,
           Inter_500Medium,
           Inter_600SemiBold,
@@ -60,16 +70,19 @@ export default function App() {
           BalooTammudu2_600SemiBold,
           BalooTammudu2_700Bold,
           BalooTammudu2_800ExtraBold,
-        }),
-        useFarmStore.persist.rehydrate(),
+          }),
+          'fonts',
+        ),
+        settle(Promise.resolve(useFarmStore.persist.rehydrate()), 'saved farm'),
       ]);
       const storedLanguage = await getStoredLanguage();
       if (storedLanguage) {
         await setStoredLanguage(storedLanguage);
       }
-      setReady(true);
     }
-    prepare();
+    prepare()
+      .catch((e) => console.warn('Startup: language failed', e))
+      .finally(() => setReady(true));
   }, []);
 
   if (!ready) {

@@ -28,9 +28,14 @@ export function FeatureTile({ icon, label, tint, onPress, selected = false, show
         {
           flexBasis: '46%',
           flexGrow: 1,
-          minHeight: 128,
-          padding: theme.spacing.md,
-          gap: theme.spacing.sm,
+          // Icon beside the label: one row tall, no empty space to the right of a stacked icon.
+          minHeight: theme.touchTarget.row,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: theme.spacing.xs,
+          paddingLeft: theme.spacing.xs,
+          paddingRight: showArrow ? theme.spacing.lg : theme.spacing.sm,
+          gap: theme.spacing.xs,
           borderRadius: theme.radius.lg,
           borderWidth: selected ? 2 : 1,
           borderColor: selected ? theme.color.surface.brand : theme.color.tint[tint].border,
@@ -40,13 +45,13 @@ export function FeatureTile({ icon, label, tint, onPress, selected = false, show
         pressed && { transform: [{ scale: 0.98 }] },
       ]}
     >
-      <IconChip icon={icon} tint={tint} />
-      <Text variant="label" weight="bold">
+      <IconChip icon={icon} tint={tint} size={40} />
+      <Text variant="label" weight="bold" style={{ flex: 1 }}>
         {label}
       </Text>
       {showArrow ? (
-        <View style={{ position: 'absolute', top: theme.spacing.md, right: theme.spacing.md }}>
-          <ArrowUpRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
+        <View style={{ position: 'absolute', top: theme.spacing.xs, right: theme.spacing.xs }}>
+          <ArrowUpRight size={16} color={theme.color.text.muted} strokeWidth={2.25} />
         </View>
       ) : null}
       {selected ? <SelectedBadge /> : null}

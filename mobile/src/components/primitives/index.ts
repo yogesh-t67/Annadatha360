@@ -6,5 +6,5 @@ export { Button } from './Button';
 export type { ButtonProps, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardProps, CardTone } from './Card';
-export { TextField } from './TextField';
+export { FieldError, FieldLabel, TextField } from './TextField';
 export type { TextFieldProps } from './TextField';

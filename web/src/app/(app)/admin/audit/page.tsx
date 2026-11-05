@@ -87,7 +87,7 @@ export default function AuditPage() {
       {entries.length > 0 && (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-canvas text-xs uppercase tracking-wide text-muted">
+            <thead className="border-b border-line bg-canvas text-micro uppercase tracking-wide text-muted">
               <tr>
                 <th scope="col" className="px-4 py-2.5 font-medium">When</th>
                 <th scope="col" className="px-4 py-2.5 font-medium">Who</th>
@@ -105,17 +105,17 @@ export default function AuditPage() {
                   <td className="px-4 py-2.5">{e.actor_email ?? (e.staff_farmer_id ? `App staff #${e.staff_farmer_id}` : <span className="text-muted">System</span>)}</td>
                   <td className="px-4 py-2.5">
                     {ACTION_LABELS[e.action] ?? e.action}
-                    <span className="block text-xs text-muted">
+                    <span className="block text-micro text-muted">
                       {e.target_type.replaceAll("_", " ")}
                       {e.target_id != null && ` #${e.target_id}`}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-muted">
+                  <td className="px-4 py-2.5 text-micro text-muted">
                     {Object.entries(e.detail)
                       .map(([k, v]) => `${k.replaceAll("_", " ")}: ${Array.isArray(v) ? v.join(", ") : String(v)}`)
                       .join(" · ")}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-muted">{e.ip ?? ""}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-micro text-muted">{e.ip ?? ""}</td>
                 </tr>
               ))}
             </tbody>

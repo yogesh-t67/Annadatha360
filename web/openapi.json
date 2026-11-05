@@ -5051,6 +5051,114 @@
         }
       }
     },
+    "/api/v1/places/mandals": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Mandals",
+        "description": "Empty for a district too new to be in LGD yet: the app then lets the farmer type it.",
+        "operationId": "mandals_api_v1_places_mandals_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(AP|TG)$",
+              "title": "State"
+            }
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "description": "English district name, as in the farmer profile",
+              "title": "District"
+            },
+            "description": "English district name, as in the farmer profile"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceOut"
+                  },
+                  "title": "Response Mandals Api V1 Places Mandals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/places/villages": {
+      "get": {
+        "tags": [
+          "places"
+        ],
+        "summary": "Villages",
+        "operationId": "villages_api_v1_places_villages_get",
+        "parameters": [
+          {
+            "name": "mandal",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Mandal code from /places/mandals",
+              "title": "Mandal"
+            },
+            "description": "Mandal code from /places/mandals"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceOut"
+                  },
+                  "title": "Response Villages Api V1 Places Villages Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/auth/login": {
       "post": {
         "tags": [
@@ -6248,7 +6356,7 @@
           "erp-vendor"
         ],
         "summary": "Register",
-        "description": "Always the same answer, so the form can't be used to find out which emails have accounts.",
+        "description": "With a password: the account is ready and the vendor is logged in (201). Without (older flow): always the\nsame answer and an email link to set the password, so the form can't be used to find out which emails exist.",
         "operationId": "register_api_v1_erp_vendors_register_post",
         "requestBody": {
           "content": {
@@ -6265,7 +6373,18 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SignedIn"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ],
+                  "title": "Response Register Api V1 Erp Vendors Register Post"
+                }
               }
             }
           },
@@ -6406,6 +6525,7 @@
           "erp-vendor"
         ],
         "summary": "Put Service Areas",
+        "description": "Also after approval. A district taken off is taken off the vendor's listings too.",
         "operationId": "put_service_areas_api_v1_erp_vendor_service_areas_put",
         "requestBody": {
           "content": {
@@ -7932,6 +8052,64 @@
         }
       }
     },
+    "/api/v1/erp/catalog/listings/{listing_id}/stock": {
+      "post": {
+        "tags": [
+          "erp-catalog"
+        ],
+        "summary": "Update Stock",
+        "description": "Quick stock update from the listings table: only the counts change, so the listing stays live.",
+        "operationId": "update_stock_api_v1_erp_catalog_listings__listing_id__stock_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "listing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Listing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/catalog/listings/{listing_id}/hide": {
       "post": {
         "tags": [
@@ -8317,7 +8495,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RemoveIn"
+                "$ref": "#/components/schemas/app__modules__catalog__schemas__RemoveIn"
               }
             }
           }
@@ -8441,6 +8619,1306 @@
         }
       }
     },
+    "/api/v1/erp/promotions/options": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Options",
+        "description": "Rate card, plans, and this vendor's listings that can be promoted (with their packs and districts).",
+        "operationId": "options_api_v1_erp_promotions_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/promotions/quote": {
+      "post": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Quote",
+        "operationId": "quote_api_v1_erp_promotions_quote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/promotions": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "My Promotions",
+        "operationId": "my_promotions_api_v1_erp_promotions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PromotionOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Promotions Api V1 Erp Promotions Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Create Promotion",
+        "description": "Creates the promotion waiting for payment, with its price worked out here (never trusted from the browser).",
+        "operationId": "create_promotion_api_v1_erp_promotions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/promotions/{promotion_id}": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Get Promotion",
+        "operationId": "get_promotion_api_v1_erp_promotions__promotion_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/promotions/{promotion_id}/telugu": {
+      "put": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Set Telugu",
+        "description": "The vendor corrects the ad's Telugu. A box left empty goes back to the automatic translation.",
+        "operationId": "set_telugu_api_v1_erp_promotions__promotion_id__telugu_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdTeluguIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/promotions/{promotion_id}/pay": {
+      "post": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Pay Promotion",
+        "description": "Demo payment: always succeeds. The promotion then runs in the farmer app with no approval step.",
+        "operationId": "pay_promotion_api_v1_erp_promotions__promotion_id__pay_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/promotions/{promotion_id}/cancel": {
+      "post": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Cancel Promotion",
+        "description": "Only before paying: a paid promotion runs its full time.",
+        "operationId": "cancel_promotion_api_v1_erp_promotions__promotion_id__cancel_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/promotions/summary": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Summary",
+        "operationId": "summary_api_v1_erp_admin_promotions_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/promotions": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Admin Promotions",
+        "operationId": "admin_promotions_api_v1_erp_admin_promotions_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(live|scheduled|ended|pending_payment|cancelled|removed)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Status",
+              "title": "State"
+            },
+            "description": "Status"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Vendor name or payment id",
+              "title": "Q"
+            },
+            "description": "Vendor name or payment id"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminPromotionOut"
+                  },
+                  "title": "Response Admin Promotions Api V1 Erp Admin Promotions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/promotions/{promotion_id}/remove": {
+      "post": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Remove Promotion",
+        "description": "Takes an ad out of the farmer app at once. Nothing is deleted: the promotion, its payment and who removed it\nand why stay in the admin list (status \"removed\"). No automatic refund.",
+        "operationId": "remove_promotion_api_v1_erp_admin_promotions__promotion_id__remove_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__modules__promotions__schemas__RemoveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPromotionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/promotions/rates": {
+      "get": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Get Rates",
+        "operationId": "get_rates_api_v1_erp_admin_promotions_rates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RateOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Rates Api V1 Erp Admin Promotions Rates Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "erp-promotions"
+        ],
+        "summary": "Set Rates",
+        "description": "New rates apply to promotions created from now on; already-created ones keep their price.",
+        "operationId": "set_rates_api_v1_erp_admin_promotions_rates_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/RateIn"
+                },
+                "type": "array",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RateOut"
+                  },
+                  "type": "array",
+                  "title": "Response Set Rates Api V1 Erp Admin Promotions Rates Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ads": {
+      "get": {
+        "tags": [
+          "erp-promotions",
+          "farmer-ads"
+        ],
+        "summary": "Farmer Ads",
+        "description": "Paid promotions running now in the farmer's district. Each ad says where it goes (top_banner, home_feed).\n\nThe app sends the district on screen (it may not have synced to the profile yet); without it, the profile's.",
+        "operationId": "farmer_ads_api_v1_ads_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "AP | TG",
+              "title": "State"
+            },
+            "description": "AP | TG"
+          },
+          {
+            "name": "district",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "English district name",
+              "title": "District"
+            },
+            "description": "English district name"
+          },
+          {
+            "name": "x-app-language",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-App-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdOut"
+                  },
+                  "title": "Response Farmer Ads Api V1 Ads Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Verify Aadhaar",
+        "operationId": "verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AadhaarOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar/qr": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Verify Aadhaar Qr",
+        "description": "The QR contents as JSON, from a phone that read the QR with its own camera (no photo is sent).",
+        "operationId": "verify_aadhaar_qr_api_v1_erp_admin_id_verify_aadhaar_qr_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AadhaarQrIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AadhaarOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/pan": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Verify Pan",
+        "operationId": "verify_pan_api_v1_erp_admin_id_verify_pan_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_verify_pan_api_v1_erp_admin_id_verify_pan_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/pan/check": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Check Pan",
+        "description": "Re-checks a PAN after the admin has corrected it by hand.",
+        "operationId": "check_pan_api_v1_erp_admin_id_verify_pan_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar/front": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Read Aadhaar Front",
+        "operationId": "read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AadhaarFrontOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar/check": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Check Aadhaar Number",
+        "description": "Re-checks a full Aadhaar number the admin typed or corrected (nothing is saved or logged).",
+        "operationId": "check_aadhaar_number_api_v1_erp_admin_id_verify_aadhaar_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AadhaarCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AadhaarCheckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar/corners": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Find Card Corners",
+        "description": "Where the card is in the photo, so the app can show the crop and let the admin adjust it.",
+        "operationId": "find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CornersOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/aadhaar/capture": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Capture Aadhaar Side",
+        "description": "One side of the card: cut out and flattened, read (twice, when the phone sends its reading), and each detail\npicked by the Aadhaar layout model. Scan only: nothing is verified; a detail that couldn't be read at all comes\nback as a reason to retake.",
+        "operationId": "capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AadhaarCaptureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/id-verify/records": {
+      "post": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Save Record",
+        "operationId": "save_record_api_v1_erp_admin_id_verify_records_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdRecordIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdRecordOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "List Records",
+        "operationId": "list_records_api_v1_erp_admin_id_verify_records_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, or Aadhaar last 4 digits",
+              "title": "Q"
+            },
+            "description": "Name, or Aadhaar last 4 digits"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IdRecordSummary"
+                  },
+                  "title": "Response List Records Api V1 Erp Admin Id Verify Records Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/id-verify/records/{public_id}": {
+      "get": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Get Record",
+        "operationId": "get_record_api_v1_erp_admin_id_verify_records__public_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdRecordOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "erp-admin-id-verify"
+        ],
+        "summary": "Delete Record",
+        "description": "Erases the record for real (e.g. the person asked to be forgotten). The audit log keeps only that it existed.",
+        "operationId": "delete_record_api_v1_erp_admin_id_verify_records__public_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -8459,10 +9937,868 @@
           }
         }
       }
+    },
+    "/api/v1/erp/vendor/offerings/requests": {
+      "post": {
+        "tags": [
+          "erp-offerings"
+        ],
+        "summary": "Ask To Sell More",
+        "description": "For approved vendors: start selling something new. Annadata checks it, with any licence it needs, first.",
+        "operationId": "ask_to_sell_more_api_v1_erp_vendor_offerings_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/offering-requests": {
+      "get": {
+        "tags": [
+          "erp-offerings"
+        ],
+        "summary": "List Requests",
+        "description": "Approved vendors waiting for a decision on something new they want to sell, oldest first.",
+        "operationId": "list_requests_api_v1_erp_admin_offering_requests_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OfferingRequestRow"
+                  },
+                  "type": "array",
+                  "title": "Response List Requests Api V1 Erp Admin Offering Requests Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/admin/vendors/{vendor_id}/offerings/{code}/approve": {
+      "post": {
+        "tags": [
+          "erp-offerings"
+        ],
+        "summary": "Approve Request",
+        "operationId": "approve_request_api_v1_erp_admin_vendors__vendor_id__offerings__code__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vendor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Vendor Id"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferingRequestRow"
+                  },
+                  "title": "Response Approve Request Api V1 Erp Admin Vendors  Vendor Id  Offerings  Code  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/admin/vendors/{vendor_id}/offerings/{code}/reject": {
+      "post": {
+        "tags": [
+          "erp-offerings"
+        ],
+        "summary": "Reject Request",
+        "operationId": "reject_request_api_v1_erp_admin_vendors__vendor_id__offerings__code__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vendor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Vendor Id"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingRejectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OfferingRequestRow"
+                  },
+                  "title": "Response Reject Request Api V1 Erp Admin Vendors  Vendor Id  Offerings  Code  Reject Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/auth/verify-email": {
+      "post": {
+        "tags": [
+          "erp-auth"
+        ],
+        "summary": "Verify Email",
+        "description": "The link from the \"verify your email\" message. Works without being logged in (it may open on a phone).",
+        "operationId": "verify_email_api_v1_erp_auth_verify_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/auth/verify-email/resend": {
+      "post": {
+        "tags": [
+          "erp-auth"
+        ],
+        "summary": "Resend Verification",
+        "operationId": "resend_verification_api_v1_erp_auth_verify_email_resend_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/auth/google": {
+      "post": {
+        "tags": [
+          "erp-vendor"
+        ],
+        "summary": "Google Sign In",
+        "description": "'Continue with Google' for vendors: logs in, or signs up a new vendor (send the business details too).\nGoogle has already confirmed the email, so no email link and no authenticator set-up are needed.",
+        "operationId": "google_sign_in_api_v1_erp_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AadhaarCaptureOut": {
+        "properties": {
+          "side": {
+            "type": "string",
+            "enum": [
+              "front",
+              "back"
+            ],
+            "title": "Side"
+          },
+          "detected_side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Side"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "tips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tips"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/CaptureQualityOut"
+          },
+          "corners": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Corners"
+          },
+          "card_found": {
+            "type": "boolean",
+            "title": "Card Found"
+          },
+          "card_image": {
+            "type": "string",
+            "title": "Card Image"
+          },
+          "number": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "number_valid": {
+            "type": "boolean",
+            "title": "Number Valid"
+          },
+          "masked": {
+            "type": "boolean",
+            "title": "Masked"
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanFieldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "father_name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanFieldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanFieldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanFieldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanFieldOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "pincode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pincode"
+          },
+          "readers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Readers"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side",
+          "detected_side",
+          "ok",
+          "problems",
+          "tips",
+          "quality",
+          "corners",
+          "card_found",
+          "card_image",
+          "number",
+          "number_valid",
+          "masked",
+          "last4",
+          "name",
+          "father_name",
+          "dob",
+          "gender",
+          "address",
+          "district",
+          "state",
+          "pincode",
+          "readers",
+          "lines"
+        ],
+        "title": "AadhaarCaptureOut"
+      },
+      "AadhaarCheckIn": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "maxLength": 30,
+            "title": "Number"
+          },
+          "qr_last4": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Last4"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number"
+        ],
+        "title": "AadhaarCheckIn"
+      },
+      "AadhaarCheckOut": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "formatted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatted"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid",
+          "formatted",
+          "warnings"
+        ],
+        "title": "AadhaarCheckOut"
+      },
+      "AadhaarFrontOut": {
+        "properties": {
+          "number": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "number_valid": {
+            "type": "boolean",
+            "title": "Number Valid"
+          },
+          "masked": {
+            "type": "boolean",
+            "title": "Masked"
+          },
+          "last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last4"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "dob": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "gender": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "father_name": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "qr_mismatch": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qr Mismatch"
+          },
+          "qr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AadhaarOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "number_valid",
+          "masked",
+          "last4",
+          "name",
+          "dob",
+          "gender",
+          "warnings",
+          "lines",
+          "father_name",
+          "qr_mismatch"
+        ],
+        "title": "AadhaarFrontOut"
+      },
+      "AadhaarOut": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "signature": {
+            "type": "string",
+            "title": "Signature"
+          },
+          "signed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed By"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "care_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Care Of"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "pincode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pincode"
+          },
+          "masked_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masked Number"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "receipt": {
+            "type": "string",
+            "title": "Receipt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "signature",
+          "signed_by",
+          "name",
+          "dob",
+          "gender",
+          "care_of",
+          "address",
+          "district",
+          "state",
+          "pincode",
+          "masked_number",
+          "generated_at",
+          "photo",
+          "receipt"
+        ],
+        "title": "AadhaarOut"
+      },
+      "AadhaarQrIn": {
+        "properties": {
+          "qr_text": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Qr Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "qr_text"
+        ],
+        "title": "AadhaarQrIn"
+      },
       "Action": {
         "properties": {
           "step": {
@@ -8487,6 +10823,183 @@
           "type"
         ],
         "title": "Action"
+      },
+      "AdOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "title": "Listing Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "vendor_name": {
+            "type": "string",
+            "title": "Vendor Name"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "price_paise": {
+            "type": "integer",
+            "title": "Price Paise"
+          },
+          "mrp_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mrp Paise"
+          },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "enquiry_only": {
+            "type": "boolean",
+            "title": "Enquiry Only"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "placements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Placements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "listing_id",
+          "kind",
+          "title",
+          "brand",
+          "vendor_name",
+          "image_url",
+          "price_paise",
+          "mrp_paise",
+          "discount_percent",
+          "unit",
+          "enquiry_only",
+          "tag",
+          "headline",
+          "placements"
+        ],
+        "title": "AdOut",
+        "description": "A vendor's paid promotion shown as an ad in the farmer app, in the farmer's language."
+      },
+      "AdTeluguIn": {
+        "properties": {
+          "vendor_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          }
+        },
+        "type": "object",
+        "title": "AdTeluguIn",
+        "description": "The vendor's own Telugu for the ad. Empty boxes are translated automatically."
       },
       "Address": {
         "properties": {
@@ -8969,6 +11482,363 @@
         ],
         "title": "AdminOrderOut"
       },
+      "AdminPromotionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "title": "Listing Id"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "pack_label": {
+            "type": "string",
+            "title": "Pack Label"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "tag_name": {
+            "type": "string",
+            "title": "Tag Name"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "telugu": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Telugu"
+          },
+          "telugu_typed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Telugu Typed"
+          },
+          "mrp_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mrp Paise"
+          },
+          "price_paise": {
+            "type": "integer",
+            "title": "Price Paise"
+          },
+          "offer_price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Price Paise"
+          },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
+          },
+          "placement": {
+            "type": "string",
+            "title": "Placement"
+          },
+          "placement_name": {
+            "type": "string",
+            "title": "Placement Name"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "district_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "District Codes"
+          },
+          "district_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "District Names"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "rate_paise": {
+            "type": "integer",
+            "title": "Rate Paise"
+          },
+          "subtotal_paise": {
+            "type": "integer",
+            "title": "Subtotal Paise"
+          },
+          "discount_paise": {
+            "type": "integer",
+            "title": "Discount Paise"
+          },
+          "gst_paise": {
+            "type": "integer",
+            "title": "Gst Paise"
+          },
+          "total_paise": {
+            "type": "integer",
+            "title": "Total Paise"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "showing_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showing Reason"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed Reason"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "vendor_id": {
+            "type": "string",
+            "title": "Vendor Id"
+          },
+          "vendor_name": {
+            "type": "string",
+            "title": "Vendor Name"
+          },
+          "vendor_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Phone"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "removed_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "listing_id",
+          "product_name",
+          "brand",
+          "kind",
+          "image_url",
+          "pack_label",
+          "tag",
+          "tag_name",
+          "headline",
+          "telugu",
+          "telugu_typed",
+          "mrp_paise",
+          "price_paise",
+          "offer_price_paise",
+          "discount_percent",
+          "placement",
+          "placement_name",
+          "plan",
+          "plan_name",
+          "quantity",
+          "days",
+          "district_codes",
+          "district_names",
+          "start_date",
+          "rate_paise",
+          "subtotal_paise",
+          "discount_paise",
+          "gst_paise",
+          "total_paise",
+          "status",
+          "starts_at",
+          "ends_at",
+          "paid_at",
+          "showing_reason",
+          "removed_at",
+          "removed_reason",
+          "payment",
+          "created_at",
+          "vendor_id",
+          "vendor_name",
+          "vendor_phone",
+          "created_by_name",
+          "removed_by_name"
+        ],
+        "title": "AdminPromotionOut"
+      },
       "AdminVendorOut": {
         "properties": {
           "id": {
@@ -8986,6 +11856,10 @@
           "editable": {
             "type": "boolean",
             "title": "Editable"
+          },
+          "areas_editable": {
+            "type": "boolean",
+            "title": "Areas Editable"
           },
           "trade_name": {
             "type": "string",
@@ -9247,6 +12121,7 @@
           "kind",
           "status",
           "editable",
+          "areas_editable",
           "trade_name",
           "legal_name",
           "business_type",
@@ -9907,6 +12782,81 @@
         ],
         "title": "Body_add_image_api_v1_erp_catalog_listings__listing_id__images_post"
       },
+      "Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of one side of the Aadhaar card"
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "front",
+              "back"
+            ],
+            "title": "Side"
+          },
+          "corners": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corners",
+            "description": "The card's 4 corners as JSON, if the admin adjusted them"
+          },
+          "ocr_lines": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Lines",
+            "description": "The phone's own reading (ML Kit), as JSON lines"
+          },
+          "ocr_width": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20000,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Width"
+          },
+          "ocr_height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20000,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "side"
+        ],
+        "title": "Body_capture_aadhaar_side_api_v1_erp_admin_id_verify_aadhaar_capture_post"
+      },
       "Body_create_diagnosis_api_v1_diagnoses_post": {
         "properties": {
           "image": {
@@ -9955,6 +12905,49 @@
           "image"
         ],
         "title": "Body_create_diagnosis_api_v1_diagnoses_post"
+      },
+      "Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo with an Aadhaar card in it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_find_card_corners_api_v1_erp_admin_id_verify_aadhaar_corners_post"
+      },
+      "Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the front of the Aadhaar card"
+          },
+          "qr_last4": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Last4",
+            "description": "Last 4 digits from the QR, to cross-check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_read_aadhaar_front_api_v1_erp_admin_id_verify_aadhaar_front_post"
       },
       "Body_send_voice_message_api_v1_assistant_voice_post": {
         "properties": {
@@ -10014,6 +13007,52 @@
         ],
         "title": "Body_upload_api_v1_erp_documents_post"
       },
+      "Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post": {
+        "properties": {
+          "file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File",
+            "description": "Photo of the card's QR side, or of the e-Aadhaar"
+          },
+          "qr_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Text",
+            "description": "The QR contents, if already scanned"
+          }
+        },
+        "type": "object",
+        "title": "Body_verify_aadhaar_api_v1_erp_admin_id_verify_aadhaar_post"
+      },
+      "Body_verify_pan_api_v1_erp_admin_id_verify_pan_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Photo of the front of the PAN card"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_verify_pan_api_v1_erp_admin_id_verify_pan_post"
+      },
       "BookingIn": {
         "properties": {
           "offering_id": {
@@ -10027,8 +13066,8 @@
           },
           "quantity": {
             "type": "integer",
-            "maximum": 1000.0,
-            "minimum": 1.0,
+            "maximum": 1000,
+            "minimum": 1,
             "title": "Quantity"
           },
           "field_id": {
@@ -10204,8 +13243,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 10000.0,
-                "minimum": 1.0
+                "maximum": 10000,
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -10233,6 +13272,29 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
           }
         },
         "type": "object",
@@ -10242,6 +13304,29 @@
           "status"
         ],
         "title": "CapabilityOut"
+      },
+      "CaptureQualityOut": {
+        "properties": {
+          "brightness": {
+            "type": "number",
+            "title": "Brightness"
+          },
+          "sharpness": {
+            "type": "number",
+            "title": "Sharpness"
+          },
+          "glare": {
+            "type": "number",
+            "title": "Glare"
+          }
+        },
+        "type": "object",
+        "required": [
+          "brightness",
+          "sharpness",
+          "glare"
+        ],
+        "title": "CaptureQualityOut"
       },
       "CartLineOut": {
         "properties": {
@@ -10310,8 +13395,8 @@
         "properties": {
           "quantity": {
             "type": "integer",
-            "maximum": 100.0,
-            "minimum": 0.0,
+            "maximum": 100,
+            "minimum": 0,
             "title": "Quantity"
           }
         },
@@ -10428,6 +13513,37 @@
           "updated"
         ],
         "title": "ContentLoadOut"
+      },
+      "CornersOut": {
+        "properties": {
+          "corners": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Corners"
+          },
+          "found": {
+            "type": "boolean",
+            "title": "Found"
+          }
+        },
+        "type": "object",
+        "required": [
+          "corners",
+          "found"
+        ],
+        "title": "CornersOut"
       },
       "CropOut": {
         "properties": {
@@ -11064,8 +14180,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 10000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11110,8 +14226,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 90.0,
-                "minimum": -90.0
+                "maximum": 90,
+                "minimum": -90
               },
               {
                 "type": "null"
@@ -11123,8 +14239,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 180.0,
-                "minimum": -180.0
+                "maximum": 180,
+                "minimum": -180
               },
               {
                 "type": "null"
@@ -11212,8 +14328,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 90.0,
-                "minimum": -90.0
+                "maximum": 90,
+                "minimum": -90
               },
               {
                 "type": "null"
@@ -11225,8 +14341,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 180.0,
-                "minimum": -180.0
+                "maximum": 180,
+                "minimum": -180
               },
               {
                 "type": "null"
@@ -11312,8 +14428,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 10000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11361,8 +14477,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 90.0,
-                "minimum": -90.0
+                "maximum": 90,
+                "minimum": -90
               },
               {
                 "type": "null"
@@ -11374,8 +14490,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 180.0,
-                "minimum": -180.0
+                "maximum": 180,
+                "minimum": -180
               },
               {
                 "type": "null"
@@ -11527,8 +14643,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 1000000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11549,8 +14665,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 1000000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11565,8 +14681,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000000.0,
-                "minimum": 0.0
+                "maximum": 10000000,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -11747,8 +14863,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 1000000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11779,8 +14895,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 1000000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 1000000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "string"
@@ -11795,8 +14911,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000000.0,
-                "minimum": 0.0
+                "maximum": 10000000,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -11963,6 +15079,502 @@
           "alerts"
         ],
         "title": "HomeWeather"
+      },
+      "IdRecordIn": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "father_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Father Name"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 15
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "pincode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pincode"
+          },
+          "aadhaar_last4": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Last4"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "qr_receipt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Receipt"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "qr_mismatch": {
+            "type": "boolean",
+            "title": "Qr Mismatch",
+            "default": false
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "aadhaar_front",
+                "aadhaar_back",
+                "pan",
+                "typed"
+              ]
+            },
+            "type": "object",
+            "title": "Sources"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent",
+            "description": "The person agreed to their details being saved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "consent"
+        ],
+        "title": "IdRecordIn"
+      },
+      "IdRecordOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "aadhaar_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Last4"
+          },
+          "aadhaar_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Check"
+          },
+          "pan_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan Masked"
+          },
+          "qr_mismatch": {
+            "type": "boolean",
+            "title": "Qr Mismatch"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "father_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Father Name"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "District"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "pincode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pincode"
+          },
+          "aadhaar_signed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Signed By"
+          },
+          "pan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "field_sources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Field Sources"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "consent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Consent At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "dob",
+          "aadhaar_last4",
+          "aadhaar_check",
+          "pan_masked",
+          "qr_mismatch",
+          "created_by",
+          "created_at",
+          "father_name",
+          "gender",
+          "address",
+          "district",
+          "state",
+          "pincode",
+          "aadhaar_signed_by",
+          "pan",
+          "photo",
+          "field_sources",
+          "notes",
+          "consent_at"
+        ],
+        "title": "IdRecordOut"
+      },
+      "IdRecordSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "dob": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dob"
+          },
+          "aadhaar_last4": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Last4"
+          },
+          "aadhaar_check": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aadhaar Check"
+          },
+          "pan_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pan Masked"
+          },
+          "qr_mismatch": {
+            "type": "boolean",
+            "title": "Qr Mismatch"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "dob",
+          "aadhaar_last4",
+          "aadhaar_check",
+          "pan_masked",
+          "qr_mismatch",
+          "created_by",
+          "created_at"
+        ],
+        "title": "IdRecordSummary"
       },
       "ImageOut": {
         "properties": {
@@ -12183,6 +15795,11 @@
               }
             ],
             "title": "Review Reason"
+          },
+          "is_renewal": {
+            "type": "boolean",
+            "title": "Is Renewal",
+            "default": false
           }
         },
         "type": "object",
@@ -12595,8 +16212,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 90.0,
-                "minimum": -90.0
+                "maximum": 90,
+                "minimum": -90
               },
               {
                 "type": "null"
@@ -12608,8 +16225,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 180.0,
-                "minimum": -180.0
+                "maximum": 180,
+                "minimum": -180
               },
               {
                 "type": "null"
@@ -12854,6 +16471,11 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "email_verified": {
+            "type": "boolean",
+            "title": "Email Verified",
+            "default": true
           }
         },
         "type": "object",
@@ -13382,6 +17004,157 @@
         ],
         "title": "OtpVerify"
       },
+      "PanCheckIn": {
+        "properties": {
+          "pan": {
+            "type": "string",
+            "title": "Pan"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pan"
+        ],
+        "title": "PanCheckIn"
+      },
+      "PanCheckOut": {
+        "properties": {
+          "valid_format": {
+            "type": "boolean",
+            "title": "Valid Format"
+          },
+          "holder_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Type"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid_format",
+          "holder_type",
+          "warnings"
+        ],
+        "title": "PanCheckOut"
+      },
+      "PanFieldOut": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "check": {
+            "type": "boolean",
+            "title": "Check"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "confidence",
+          "check",
+          "note"
+        ],
+        "title": "PanFieldOut"
+      },
+      "PanOut": {
+        "properties": {
+          "pan": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "father_name": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "dob": {
+            "$ref": "#/components/schemas/PanFieldOut"
+          },
+          "holder_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Type"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pan",
+          "name",
+          "father_name",
+          "dob",
+          "holder_type",
+          "warnings",
+          "lines"
+        ],
+        "title": "PanOut"
+      },
       "PasswordChangeIn": {
         "properties": {
           "current_password": {
@@ -13403,6 +17176,97 @@
           "new_password"
         ],
         "title": "PasswordChangeIn"
+      },
+      "PayIn": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "upi",
+              "card",
+              "netbanking"
+            ],
+            "title": "Method"
+          },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id"
+          },
+          "card_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Number"
+          },
+          "card_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Name"
+          },
+          "card_expiry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 7
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Expiry"
+          },
+          "card_cvv": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Cvv"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "title": "PayIn",
+        "description": "Payment details from the checkout. Demo: any details succeed; only masked ones are kept."
       },
       "PaymentInfo": {
         "properties": {
@@ -13443,6 +17307,94 @@
         "title": "PaymentInfo",
         "description": "What the app passes to Razorpay Checkout."
       },
+      "PaymentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "receipt_no": {
+            "type": "string",
+            "title": "Receipt No"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "title": "Amount Paise"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "method_name": {
+            "type": "string",
+            "title": "Method Name"
+          },
+          "method_detail": {
+            "type": "string",
+            "title": "Method Detail"
+          },
+          "gateway": {
+            "type": "string",
+            "title": "Gateway"
+          },
+          "gateway_order_id": {
+            "type": "string",
+            "title": "Gateway Order Id"
+          },
+          "gateway_payment_id": {
+            "type": "string",
+            "title": "Gateway Payment Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "paid_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid By Name"
+          },
+          "paid_by_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid By Email"
+          },
+          "paid_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Paid At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "receipt_no",
+          "amount_paise",
+          "method",
+          "method_name",
+          "method_detail",
+          "gateway",
+          "gateway_order_id",
+          "gateway_payment_id",
+          "status",
+          "paid_by_name",
+          "paid_by_email",
+          "paid_at"
+        ],
+        "title": "PaymentOut"
+      },
       "PlaceOrderIn": {
         "properties": {
           "address": {
@@ -13464,6 +17416,36 @@
         ],
         "title": "PlaceOrderIn"
       },
+      "PlaceOut": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "name_te": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Te"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "name_te"
+        ],
+        "title": "PlaceOut"
+      },
       "PlanIn": {
         "properties": {
           "crop_code": {
@@ -13481,8 +17463,8 @@
           },
           "year": {
             "type": "integer",
-            "maximum": 2100.0,
-            "minimum": 2000.0,
+            "maximum": 2100,
+            "minimum": 2000,
             "title": "Year"
           },
           "sowing_date": {
@@ -13738,8 +17720,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 2100.0,
-                "minimum": 2000.0
+                "maximum": 2100,
+                "minimum": 2000
               },
               {
                 "type": "null"
@@ -14076,6 +18058,431 @@
         "title": "ProfileIn",
         "description": "Business details. Every field may be empty while the application is a draft; Submit checks completeness."
       },
+      "PromotionIn": {
+        "properties": {
+          "listing_id": {
+            "type": "string",
+            "maxLength": 36,
+            "title": "Listing Id"
+          },
+          "variant_id": {
+            "type": "string",
+            "maxLength": 36,
+            "title": "Variant Id"
+          },
+          "tag": {
+            "type": "string",
+            "enum": [
+              "offer",
+              "new",
+              "none"
+            ],
+            "title": "Tag",
+            "default": "none"
+          },
+          "offer_price_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000000,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Price Paise"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "top_banner",
+              "home_feed",
+              "both"
+            ],
+            "title": "Placement"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Plan"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Quantity"
+          },
+          "district_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "District Codes"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "telugu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdTeluguIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "listing_id",
+          "variant_id",
+          "placement",
+          "plan",
+          "quantity",
+          "district_codes"
+        ],
+        "title": "PromotionIn"
+      },
+      "PromotionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "listing_id": {
+            "type": "string",
+            "title": "Listing Id"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "pack_label": {
+            "type": "string",
+            "title": "Pack Label"
+          },
+          "tag": {
+            "type": "string",
+            "title": "Tag"
+          },
+          "tag_name": {
+            "type": "string",
+            "title": "Tag Name"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "telugu": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Telugu"
+          },
+          "telugu_typed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Telugu Typed"
+          },
+          "mrp_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mrp Paise"
+          },
+          "price_paise": {
+            "type": "integer",
+            "title": "Price Paise"
+          },
+          "offer_price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Price Paise"
+          },
+          "discount_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Percent"
+          },
+          "placement": {
+            "type": "string",
+            "title": "Placement"
+          },
+          "placement_name": {
+            "type": "string",
+            "title": "Placement Name"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "district_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "District Codes"
+          },
+          "district_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "District Names"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "rate_paise": {
+            "type": "integer",
+            "title": "Rate Paise"
+          },
+          "subtotal_paise": {
+            "type": "integer",
+            "title": "Subtotal Paise"
+          },
+          "discount_paise": {
+            "type": "integer",
+            "title": "Discount Paise"
+          },
+          "gst_paise": {
+            "type": "integer",
+            "title": "Gst Paise"
+          },
+          "total_paise": {
+            "type": "integer",
+            "title": "Total Paise"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "starts_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "showing_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showing Reason"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "removed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed Reason"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "listing_id",
+          "product_name",
+          "brand",
+          "kind",
+          "image_url",
+          "pack_label",
+          "tag",
+          "tag_name",
+          "headline",
+          "telugu",
+          "telugu_typed",
+          "mrp_paise",
+          "price_paise",
+          "offer_price_paise",
+          "discount_percent",
+          "placement",
+          "placement_name",
+          "plan",
+          "plan_name",
+          "quantity",
+          "days",
+          "district_codes",
+          "district_names",
+          "start_date",
+          "rate_paise",
+          "subtotal_paise",
+          "discount_paise",
+          "gst_paise",
+          "total_paise",
+          "status",
+          "starts_at",
+          "ends_at",
+          "paid_at",
+          "showing_reason",
+          "removed_at",
+          "removed_reason",
+          "payment",
+          "created_at"
+        ],
+        "title": "PromotionOut"
+      },
       "ProviderOut": {
         "properties": {
           "id": {
@@ -14172,6 +18579,172 @@
         ],
         "title": "ProviderOut"
       },
+      "QuoteIn": {
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "top_banner",
+              "home_feed",
+              "both"
+            ],
+            "title": "Placement"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
+            "title": "Plan"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 90,
+            "minimum": 1,
+            "title": "Quantity"
+          },
+          "districts": {
+            "type": "integer",
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Districts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement",
+          "plan",
+          "quantity",
+          "districts"
+        ],
+        "title": "QuoteIn"
+      },
+      "QuoteOut": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "rate_paise": {
+            "type": "integer",
+            "title": "Rate Paise"
+          },
+          "subtotal_paise": {
+            "type": "integer",
+            "title": "Subtotal Paise"
+          },
+          "discount_paise": {
+            "type": "integer",
+            "title": "Discount Paise"
+          },
+          "gst_paise": {
+            "type": "integer",
+            "title": "Gst Paise"
+          },
+          "total_paise": {
+            "type": "integer",
+            "title": "Total Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "rate_paise",
+          "subtotal_paise",
+          "discount_paise",
+          "gst_paise",
+          "total_paise"
+        ],
+        "title": "QuoteOut"
+      },
+      "RateIn": {
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "top_banner",
+              "home_feed"
+            ],
+            "title": "Placement"
+          },
+          "daily_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Daily Paise"
+          },
+          "weekly_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Weekly Paise"
+          },
+          "monthly_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Monthly Paise"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement",
+          "daily_paise",
+          "weekly_paise",
+          "monthly_paise"
+        ],
+        "title": "RateIn"
+      },
+      "RateOut": {
+        "properties": {
+          "placement": {
+            "type": "string",
+            "enum": [
+              "top_banner",
+              "home_feed"
+            ],
+            "title": "Placement"
+          },
+          "daily_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Daily Paise"
+          },
+          "weekly_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Weekly Paise"
+          },
+          "monthly_paise": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 100,
+            "title": "Monthly Paise"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement",
+          "daily_paise",
+          "weekly_paise",
+          "monthly_paise",
+          "name",
+          "description"
+        ],
+        "title": "RateOut"
+      },
       "ReasonIn": {
         "properties": {
           "reason": {
@@ -14229,6 +18802,18 @@
               }
             ],
             "title": "Captcha Token"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           }
         },
         "type": "object",
@@ -14240,21 +18825,6 @@
           "trade_name"
         ],
         "title": "RegisterIn"
-      },
-      "RemoveIn": {
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 2000,
-            "minLength": 10,
-            "title": "Reason"
-          }
-        },
-        "type": "object",
-        "required": [
-          "reason"
-        ],
-        "title": "RemoveIn"
       },
       "RenewalApproveIn": {
         "properties": {
@@ -14372,8 +18942,8 @@
           },
           "workers_needed": {
             "type": "integer",
-            "maximum": 500.0,
-            "minimum": 1.0,
+            "maximum": 500,
+            "minimum": 1,
             "title": "Workers Needed"
           },
           "start_date": {
@@ -14383,16 +18953,16 @@
           },
           "days": {
             "type": "integer",
-            "maximum": 60.0,
-            "minimum": 1.0,
+            "maximum": 60,
+            "minimum": 1,
             "title": "Days"
           },
           "wage_per_day": {
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000.0,
-                "exclusiveMinimum": 0.0
+                "maximum": 10000,
+                "exclusiveMinimum": 0
               },
               {
                 "type": "null"
@@ -14971,6 +19541,59 @@
         ],
         "title": "SpeakOut"
       },
+      "SummaryOut": {
+        "properties": {
+          "revenue_paise": {
+            "type": "integer",
+            "title": "Revenue Paise"
+          },
+          "gst_paise": {
+            "type": "integer",
+            "title": "Gst Paise"
+          },
+          "revenue_this_month_paise": {
+            "type": "integer",
+            "title": "Revenue This Month Paise"
+          },
+          "paid_count": {
+            "type": "integer",
+            "title": "Paid Count"
+          },
+          "live_count": {
+            "type": "integer",
+            "title": "Live Count"
+          },
+          "scheduled_count": {
+            "type": "integer",
+            "title": "Scheduled Count"
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count"
+          },
+          "removed_count": {
+            "type": "integer",
+            "title": "Removed Count"
+          },
+          "vendors_count": {
+            "type": "integer",
+            "title": "Vendors Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revenue_paise",
+          "gst_paise",
+          "revenue_this_month_paise",
+          "paid_count",
+          "live_count",
+          "scheduled_count",
+          "pending_count",
+          "removed_count",
+          "vendors_count"
+        ],
+        "title": "SummaryOut"
+      },
       "TaskIn": {
         "properties": {
           "category": {
@@ -15015,8 +19638,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000000.0,
-                "minimum": 0.0
+                "maximum": 10000000,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -15160,8 +19783,8 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 10000000.0,
-                "minimum": 0.0
+                "maximum": 10000000,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -15664,8 +20287,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 10000000000.0,
-                "minimum": 1.0
+                "maximum": 10000000000,
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -15675,16 +20298,16 @@
           },
           "price_paise": {
             "type": "integer",
-            "maximum": 10000000000.0,
-            "minimum": 1.0,
+            "maximum": 10000000000,
+            "minimum": 1,
             "title": "Price Paise"
           },
           "stock_qty": {
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 10000000.0,
-                "minimum": 0.0
+                "maximum": 10000000,
+                "minimum": 0
               },
               {
                 "type": "null"
@@ -15696,8 +20319,8 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 100000.0,
-                "minimum": 1.0
+                "maximum": 100000,
+                "minimum": 1
               },
               {
                 "type": "null"
@@ -15819,6 +20442,10 @@
           "editable": {
             "type": "boolean",
             "title": "Editable"
+          },
+          "areas_editable": {
+            "type": "boolean",
+            "title": "Areas Editable"
           },
           "trade_name": {
             "type": "string",
@@ -16048,6 +20675,7 @@
           "kind",
           "status",
           "editable",
+          "areas_editable",
           "trade_name",
           "legal_name",
           "business_type",
@@ -16266,6 +20894,21 @@
         ],
         "title": "WeatherAlert"
       },
+      "app__modules__catalog__schemas__RemoveIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RemoveIn"
+      },
       "app__modules__iam__schemas__LoginOut": {
         "properties": {
           "stage": {
@@ -16319,6 +20962,21 @@
         ],
         "title": "RefreshIn"
       },
+      "app__modules__promotions__schemas__RemoveIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RemoveIn"
+      },
       "app__schemas__auth__LoginOut": {
         "properties": {
           "access_token": {
@@ -16368,6 +21026,344 @@
           "refresh_token"
         ],
         "title": "RefreshIn"
+      },
+      "StockIn": {
+        "properties": {
+          "stock": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "maxProperties": 10,
+            "minProperties": 1,
+            "title": "Stock"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stock"
+        ],
+        "title": "StockIn",
+        "description": "New stock counts by variant id. Stock alone never sends a listing back for Annadata's approval."
+      },
+      "OfferingRequestIn": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Codes"
+          },
+          "labour_team_size": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000,
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labour Team Size"
+          },
+          "licences": {
+            "items": {
+              "$ref": "#/components/schemas/RenewalIn"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Licences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "OfferingRequestIn",
+        "description": "An approved vendor asking to sell more, with each licence that needs (a copy is required)."
+      },
+      "OfferingRequestRow": {
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "title": "Vendor Id"
+          },
+          "vendor_name": {
+            "type": "string",
+            "title": "Vendor Name"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested At"
+          },
+          "licences": {
+            "items": {
+              "$ref": "#/components/schemas/RequestLicence"
+            },
+            "type": "array",
+            "title": "Licences"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor_id",
+          "vendor_name",
+          "code",
+          "name",
+          "requested_at",
+          "licences"
+        ],
+        "title": "OfferingRequestRow"
+      },
+      "RequestLicence": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "licence_type": {
+            "type": "string",
+            "title": "Licence Type"
+          },
+          "licence_name": {
+            "type": "string",
+            "title": "Licence Name"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "issuing_authority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuing Authority"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Valid Until"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "licence_type",
+          "licence_name",
+          "number",
+          "issuing_authority",
+          "valid_from",
+          "valid_until",
+          "document_id"
+        ],
+        "title": "RequestLicence"
+      },
+      "OfferingApproveIn": {
+        "properties": {
+          "documents_checked": {
+            "type": "boolean",
+            "title": "Documents Checked",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "OfferingApproveIn"
+      },
+      "OfferingRejectIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "OfferingRejectIn"
+      },
+      "GoogleIn": {
+        "properties": {
+          "credential": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 20,
+            "title": "Credential"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "business",
+                  "individual"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "trade_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "credential"
+        ],
+        "title": "GoogleIn",
+        "description": "'Continue with Google'. A new vendor sends their business details with the same credential."
+      },
+      "SignedIn": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "done",
+              "mfa",
+              "mfa_setup",
+              "register"
+            ],
+            "title": "Stage"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mfa_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mfa Token"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "SignedIn",
+        "description": "After sign-up or Google: logged in (done), the authenticator code is needed (mfa / mfa_setup), or — Google\nonly — a new person whose business details the form must ask for first (register)."
+      },
+      "VerifyEmailIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "VerifyEmailIn"
       }
     },
     "securitySchemes": {

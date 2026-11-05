@@ -118,34 +118,34 @@ export default function AdminListingsPage() {
                     <p className="font-medium">{l.name.en}</p>
                     {l.visible_to_farmers ? <Badge tone="success">Visible</Badge> : <Badge tone={l.removed ? "danger" : "warning"}>{l.removed ? "Taken down" : "Hidden"}</Badge>}
                   </div>
-                  <p className="text-xs text-muted">
+                  <p className="text-micro text-muted">
                     <Link href={`/admin/vendors/${l.vendor_id}`} className="hover:underline">{l.vendor_name}</Link>
                     {" · "}
                     {KIND_LABELS[l.kind]} · {l.item_type_name ?? l.category_name}
                     {l.brand && ` · ${l.brand}`}
                   </p>
                   <p className="mt-0.5 text-sm">
-                    {l.enquiry_only ? "Enquiry only" : priceRange(l)} <span className="text-xs text-muted">{UNIT_LABELS[l.variants[0]?.unit] ?? ""}</span>
+                    {l.enquiry_only ? "Enquiry only" : priceRange(l)} <span className="text-micro text-muted">{UNIT_LABELS[l.variants[0]?.unit] ?? ""}</span>
                   </p>
                   {Object.keys(l.attributes).length > 0 && (
-                    <p className="mt-0.5 text-xs text-muted">
+                    <p className="mt-0.5 text-micro text-muted">
                       {Object.entries(l.attributes).map(([k, v]) => `${k.replaceAll("_", " ")}: ${v}`).join(" · ")}
                     </p>
                   )}
-                  {l.hidden_reason && !l.visible_to_farmers && <p className="mt-1 text-xs text-muted">{l.hidden_reason}</p>}
+                  {l.hidden_reason && !l.visible_to_farmers && <p className="mt-1 text-micro text-muted">{l.hidden_reason}</p>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   {l.removed ? (
-                    <Button variant="secondary" className="h-8 text-xs" onClick={() => act(l, "restore")}>
+                    <Button variant="secondary" className="h-8 text-micro" onClick={() => act(l, "restore")}>
                       <RotateCcw className="size-3.5" /> Restore
                     </Button>
                   ) : (
-                    <Button variant="secondary" className="h-8 text-xs text-danger" onClick={() => setTarget(l)}>
+                    <Button variant="secondary" className="h-8 text-micro text-danger" onClick={() => setTarget(l)}>
                       <ShieldAlert className="size-3.5" /> Take down
                     </Button>
                   )}
                   {l.approval_status === "pending" && (
-                    <Button className="h-8 text-xs" onClick={() => act(l, "approve")}>
+                    <Button className="h-8 text-micro" onClick={() => act(l, "approve")}>
                       Approve
                     </Button>
                   )}

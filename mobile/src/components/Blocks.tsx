@@ -13,7 +13,7 @@ export function Hero({ icon: Icon, style, children }: { icon?: LucideIcon; style
         {
           alignItems: 'center',
           gap: theme.spacing.xs,
-          paddingVertical: theme.spacing.lg,
+          paddingVertical: theme.spacing.md,
           paddingHorizontal: theme.spacing.md,
           borderRadius: theme.radius.xl,
           borderWidth: 1,
@@ -26,15 +26,15 @@ export function Hero({ icon: Icon, style, children }: { icon?: LucideIcon; style
       {Icon ? (
         <View
           style={{
-            width: 72,
-            height: 72,
+            width: 56,
+            height: 56,
             borderRadius: theme.radius.full,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: theme.color.surface.base,
           }}
         >
-          <Icon size={38} color={theme.color.surface.brandDeep} strokeWidth={1.75} />
+          <Icon size={30} color={theme.color.surface.brandDeep} strokeWidth={1.75} />
         </View>
       ) : null}
       {children}
@@ -66,8 +66,11 @@ export function Pill({ icon: Icon, children }: { icon?: LucideIcon; children: Re
   );
 }
 
-/** "1 / 3" plus a three-segment bar for the onboarding steps. */
-export function StepProgress({ step, total = 3 }: { step: number; total?: number }) {
+/** Onboarding steps: Profile, Verify phone, Farm location, Crop. */
+export const ONBOARDING_STEPS = 4;
+
+/** "1 / 4" plus a segmented bar for the onboarding steps. */
+export function StepProgress({ step, total = ONBOARDING_STEPS }: { step: number; total?: number }) {
   return (
     <View style={{ gap: theme.spacing.xs }} accessibilityLabel={`${step} / ${total}`}>
       <Text variant="caption" color={theme.color.text.muted}>

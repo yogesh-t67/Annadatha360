@@ -242,3 +242,59 @@ export interface HomeOut {
   primary_crop_price: MarketPrice | null;
   fields_count: number;
 }
+
+/** A vendor's listing shown as a banner ad on Home (GET /ads), already in the farmer's language. */
+/** A vendor's paid promotion (GET /ads). */
+export interface AdOut {
+  /** The promotion. */
+  id: string;
+  listing_id: string;
+  kind: 'product' | 'rental' | 'service' | 'labour';
+  title: string;
+  brand: string | null;
+  vendor_name: string;
+  /** Path on the API host, e.g. /api/v1/media/catalog/…; null when the vendor added no photo. */
+  image_url: string | null;
+  /** The offer price when there is one. */
+  price_paise: number;
+  mrp_paise: number | null;
+  discount_percent: number | null;
+  /** The pack or rate: "10 kg bag", "Per acre". */
+  unit: string;
+  enquiry_only: boolean;
+  tag: 'offer' | 'new' | 'none';
+  /** The vendor's short line, e.g. "Kharif special". */
+  headline: string | null;
+  /** Where it was paid to show. */
+  placements: ('top_banner' | 'home_feed')[];
+}
+
+/** A tapped ad's page (GET /ads/{id}): the product in full and who sells it. */
+export interface AdPageOut extends AdOut {
+  /** Every photo, paths on the API host. */
+  images: string[];
+  /** Category details; labels are English ("Variety / hybrid name"). */
+  details: { label: string; value: string }[];
+  /** Crops it is meant for; empty = any crop. */
+  crop_codes: string[];
+  /** Every pack or rate on the listing; `advertised` is the one the ad is for (at the offer price). */
+  packs: { label: string; price_paise: number; mrp_paise: number | null; in_stock: boolean; advertised: boolean }[];
+  seller: {
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    /** English district name. */
+    district: string | null;
+    state: 'AP' | 'TG' | null;
+    pincode: string | null;
+  };
+}
+
+/** A mandal or village (GET /places/…), with its Local Government Directory code. */
+export interface PlaceOut {
+  code: number;
+  name: string;
+  /** Not every place has a Telugu name in the directory; show `name` then. */
+  name_te: string | null;
+}

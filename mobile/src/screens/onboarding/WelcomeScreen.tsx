@@ -61,6 +61,7 @@ export function WelcomeScreen() {
       </Text>
 
       <Button label={t('common.getStarted')} trailingIcon={ArrowRight} onPress={() => navigation.navigate('Language')} />
+      {__DEV__ ? <Button label="Admin login" variant="soft" onPress={() => navigation.navigate('IdScanTest')} /> : null}
     </ScreenContainer>
   );
 }

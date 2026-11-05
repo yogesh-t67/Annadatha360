@@ -22,9 +22,9 @@ export function ScreenContainer({ showBack = false, contentStyle, children }: Sc
         contentContainerStyle={[
           {
             paddingHorizontal: theme.spacing.md,
-            paddingTop: theme.spacing.md,
-            paddingBottom: theme.spacing.xl,
-            gap: theme.spacing.md,
+            paddingTop: theme.spacing.sm,
+            paddingBottom: theme.spacing.lg,
+            gap: theme.spacing.sm,
           },
           contentStyle,
         ]}

@@ -102,8 +102,11 @@ for (const [k, v] of Object.entries(strip(tokens.fontSize))) {
   out(`text-${k}`, `${v / 16}rem`);
   if (lh[k]) out(`text-${k}--line-height`, `${lh[k] / 16}rem`);
 }
-lines.push("", "  /* Spacing named like the app (the Tailwind 4px grid already matches: xs=2, md=4, lg=6 …) */");
-for (const [k, v] of Object.entries(strip(tokens.spacing))) out(`spacing-${k}`, `${v}px`);
+// Spacing is NOT put in Tailwind's --spacing-* namespace: names like md/sm/xs there take over max-w-md, max-w-sm…
+// (max-w-md would become 16px instead of 28rem). Use Tailwind's 4px grid in classes (md=4, lg=6 …); these
+// variables are for plain CSS: var(--space-md).
+lines.push("", "  /* Spacing named like the app, for plain CSS. In classes use the Tailwind grid: xs=2, md=4, lg=6 … */");
+for (const [k, v] of Object.entries(strip(tokens.spacing))) out(`space-${k}`, `${v}px`);
 const font = strip(tokens.font);
 lines.push(
   "",

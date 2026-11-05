@@ -81,7 +81,7 @@ export function DocumentField({
           onChange={(e) => pick(e.target.files?.[0])}
         />
       </div>
-      <p className="text-xs text-muted">PDF or photo (JPG, PNG), up to 10 MB.</p>
+      <p className="text-micro text-muted">PDF or photo (JPG, PNG), up to 10 MB.</p>
       {(problem || error) && <p className="text-sm text-danger">{problem || error}</p>}
     </div>
   );

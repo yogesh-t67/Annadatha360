@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, Globe, MapPin } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -10,6 +10,9 @@ import { useFarmStore } from '../store/farmStore';
 import { Text } from './primitives';
 
 const LOGO = require('../../assets/logo.jpg');
+
+/** The header has a fixed row of space; past this, the phone's font-size setting would push the brand name out. */
+const HEADER_MAX_FONT_SCALE = 1.2;
 
 /**
  * Brand bar shown on every screen: optional back arrow, logo, FarmersAgriMart name with the farmer's place
@@ -22,6 +25,9 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
   const { onboarded, district, region } = useFarmStore();
   // The place the farmer chose during onboarding: "District, State". Before that it's only a default, so hide it.
   const location = onboarded ? `${t(`districts.${district}`)}, ${t(`states.${region}`)}` : '';
+  // Narrow phones (or a large system font) leave too little room for the brand name: shorten the language label.
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / Math.min(fontScale, HEADER_MAX_FONT_SCALE) < 400;
 
   return (
     <View
@@ -71,10 +77,14 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
 
       <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
         {/* The brand name is always Latin letters, so keep its line tight even in the Telugu app. */}
+        {/* Shrinks to fit instead of being cut to "FarmersAgri…" on narrow screens. */}
         <Text
           variant="title"
           color={theme.color.surface.brandDeep}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+          maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}
           style={{ lineHeight: theme.typography.title.lineHeight }}
         >
           {t('common.brandName')}
@@ -82,7 +92,13 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
         {location ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
             <MapPin size={16} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
-            <Text variant="caption" color={theme.color.text.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+            <Text
+              variant="caption"
+              color={theme.color.text.muted}
+              numberOfLines={1}
+              maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}
+              style={{ flexShrink: 1 }}
+            >
               {location}
             </Text>
           </View>
@@ -97,8 +113,9 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.spacing.xs,
+          flexShrink: 0,
           minHeight: theme.touchTarget.minimum,
-          paddingHorizontal: theme.spacing.sm,
+          paddingHorizontal: compact ? theme.spacing.xs + 2 : theme.spacing.sm,
           borderRadius: theme.radius.full,
           borderWidth: 1,
           borderColor: theme.color.border.brand,
@@ -106,8 +123,14 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
         })}
       >
         <Globe size={theme.iconSize.inline} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
-        <Text variant="bodyStrong" weight="bold" color={theme.color.surface.brandDeep}>
-          {t(`languageName.${other}`)}
+        <Text
+          variant="bodyStrong"
+          weight="bold"
+          color={theme.color.surface.brandDeep}
+          numberOfLines={1}
+          maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}
+        >
+          {compact ? t(`languageShort.${other}`) : t(`languageName.${other}`)}
         </Text>
       </Pressable>
     </View>

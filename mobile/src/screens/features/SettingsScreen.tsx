@@ -15,6 +15,7 @@ import { Button, Card, Text } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { SelectField } from '../../components/SelectField';
 import { LanguageCode, setStoredLanguage, supportedLanguages } from '../../i18n';
+import { LIVE_FEATURES } from '../../data/features';
 import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 
@@ -40,7 +41,7 @@ function ToggleRow({
           accessibilityLabel={label}
           value={value}
           onValueChange={onChange}
-          trackColor={{ false: theme.color.border.strong, true: theme.color.surface.brand }}
+          trackColor={{ false: theme.color.border.input, true: theme.color.surface.brand }}
           thumbColor={theme.color.surface.base}
         />
       </View>
@@ -158,7 +159,9 @@ export function SettingsScreen() {
       />
       <ToggleRow icon={Mic} label={t('settings.voice')} value={voiceEnabled} onChange={setVoiceEnabled} />
       <VoicePicker />
-      <ToggleRow icon={Bell} label={t('settings.notifications')} value={notificationsEnabled} onChange={setNotificationsEnabled} />
+      {LIVE_FEATURES.notifications ? (
+        <ToggleRow icon={Bell} label={t('settings.notifications')} value={notificationsEnabled} onChange={setNotificationsEnabled} />
+      ) : null}
       <Button label={t('settings.editProfile')} variant="secondary" icon={UserRound} onPress={() => navigation.navigate('FarmerProfile')} />
       <Button label={t('settings.manageFarm')} variant="secondary" icon={Sprout} onPress={() => tab('FarmTab')} />
       <Button

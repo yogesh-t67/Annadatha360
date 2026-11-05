@@ -8,6 +8,7 @@ export const color = {
   gray200: "#DCE0D6",
   gray300: "#B9C0B0",
   gray400: "#8A9480",
+  gray500: "#6B7563",
   gray600: "#5B6652",
   gray700: "#424B3B",
   gray800: "#2B3226",
@@ -21,6 +22,7 @@ export const color = {
   green700: "#145C2F",
   amber50: "#FDF3E2",
   amber200: "#EFD9AE",
+  amber300: "#F5B841",
   amber500: "#C97F0A",
   amber700: "#8A5607",
   amber800: "#7A4C06",
@@ -87,9 +89,9 @@ export const semanticColor = {
     primary: "#171C14",
     secondary: "#424B3B",
     muted: "#5B6652",
-    tertiary: "#8A9480",
+    tertiary: "#6B7563",
     inverse: "#FFFFFF",
-    inverseMuted: "#CFE8D2",
+    inverseMuted: "#EBF5EC",
     link: "#145C2F",
     disabled: "#B9C0B0"
   },
@@ -111,6 +113,7 @@ export const semanticColor = {
     default: "#DCE0D6",
     strong: "#B9C0B0",
     focus: "#1F7A3F",
+    input: "#8A9480",
     brand: "#CFE8D2"
   },
   interactive: {
@@ -120,8 +123,8 @@ export const semanticColor = {
     primaryLip: "#145C2F",
     primaryBgDisabled: "#DCE0D6",
     primaryText: "#FFFFFF",
-    primaryTextDisabled: "#8A9480",
-    secondaryBorder: "#CFE8D2",
+    primaryTextDisabled: "#5B6652",
+    secondaryBorder: "#2F8F4E",
     secondaryText: "#145C2F",
     softBg: "#EBF5EC",
     ghostText: "#145C2F"

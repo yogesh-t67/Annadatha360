@@ -11,6 +11,8 @@ from app.modules.iam.models import new_public_id
 # draft → submitted → under_review → approved | rejected (→ edit → submitted again); approved → suspended → approved
 VENDOR_STATUSES = ("draft", "submitted", "under_review", "approved", "rejected", "suspended")
 EDITABLE_STATUSES = ("draft", "rejected")
+# Districts can also change after approval: vendors start or stop serving an area without a new review.
+AREAS_EDITABLE_STATUSES = (*EDITABLE_STATUSES, "approved")
 
 
 class Vendor(TimestampMixin, Base):
@@ -74,6 +76,11 @@ class VendorCapability(Base):
     vendor_id: Mapped[int] = mapped_column(ForeignKey("vendors.id", ondelete="CASCADE"), index=True)
     code: Mapped[str] = mapped_column(String(30))
     status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | approved | rejected
+    # Set when an approved vendor asks to sell this later (a pending row on an approved vendor is such a request).
+    requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("erp_users.id", ondelete="SET NULL"))
+    review_reason: Mapped[str | None] = mapped_column(Text)  # why Annadata said no
 
 
 class VendorServiceArea(Base):

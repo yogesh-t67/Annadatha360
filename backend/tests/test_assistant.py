@@ -295,7 +295,7 @@ def test_context_has_weather_for_other_districts(client, farmer, claude):
     assert "Weather in every district" in system
     assert "- Kakinada (AP): 16 Oct clear 24.0-33.0°C 0.0mm 10%" in system
     assert "- Khammam (TG):" in system
-    assert system.count("(AP): ") + system.count("(TG): ") >= 62
+    assert system.count("(AP): ") + system.count("(TG): ") >= 61  # 28 + 33
 
 
 def test_validation(client, farmer, claude):
