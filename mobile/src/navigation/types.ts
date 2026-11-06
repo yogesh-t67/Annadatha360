@@ -25,10 +25,6 @@ export type FeatureStackParamList = {
   Settings: undefined;
   /** A tapped banner ad: the product and the seller's contact details. `id` is the promotion. */
   AdDetail: { id: string };
-  /** The farmer's own page (header badge): details, address, farms, settings, logout. */
-  Profile: undefined;
-  ProfilePersonal: undefined;
-  ProfileAddress: undefined;
 };
 /** Feature screens that open without parameters (what `open()` and the Services list can go to). */
 export type FeatureScreen = {

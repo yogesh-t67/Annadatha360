@@ -434,6 +434,7 @@
     "schemes": "Government Schemes",
     "expert": "Expert Help",
     "alerts": "Alerts",
+    "settings": "Settings",
     "subtitle": "Help for your crop, all in one place",
     "askTitle": "Ask by voice",
     "askHint": "Speak in Telugu or English and ask anything",
@@ -447,14 +448,15 @@
       "schemes": "PM-Kisan, crop insurance, Kisan credit card",
       "expert": "Talk to a farming expert",
       "alerts": "Pest, weather and price alerts"
-    },
-    "profile": "My profile & settings"
+    }
   },
   "settings": {
     "title": "Settings",
     "language": "Language",
     "voice": "Read answers aloud",
     "notifications": "Notifications (demo)",
+    "editProfile": "Edit Profile",
+    "manageFarm": "Manage Farm",
     "version": "Annadata 360 v{{version}}",
     "logout": "Log out",
     "logoutTitle": "Log out of Annadata 360?",
@@ -467,35 +469,6 @@
     "voiceHint": "Tap a voice to hear it. Your phone’s voices are used; more can be added in Google speech settings.",
     "noVoices": "No voices found for this language on this phone. Install it in Settings → Google text-to-speech.",
     "naturalMaleVoice": "Natural male voice (online)"
-  },
-  "profile": {
-    "title": "My profile",
-    "noName": "Add your name",
-    "complete": "Profile {{percent}}% complete",
-    "missing": {
-      "name": "Add your name",
-      "phone": "Verify your phone number",
-      "address": "Add your mandal and village",
-      "farms": "Add the area of each farm"
-    },
-    "personal": "Personal details",
-    "address": "Address",
-    "addressHint": "Weather, market prices and offers near you are shown for this place.",
-    "farms": "My farms ({{count}})",
-    "manage": "Manage",
-    "settings": "App settings",
-    "settingsHint": "Language, read aloud, assistant voice",
-    "phone": "Phone number",
-    "phoneHint": "Your phone number is your login. To change it, verify the new number with the code we send.",
-    "verified": "Verified",
-    "notVerified": "Not verified",
-    "verifyPhone": "Verify",
-    "addPhone": "Add phone",
-    "changePhone": "Change number",
-    "nameTe": "Name in Telugu",
-    "nameTeHint": "Leave it empty to use the spelling shown.",
-    "notAdded": "Not added",
-    "save": "Save"
   },
   "verifyPhone": {
     "title": "Verify your phone",
