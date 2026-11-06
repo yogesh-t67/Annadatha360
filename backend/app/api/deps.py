@@ -40,6 +40,30 @@ def get_current_farmer(
 CurrentFarmer = Annotated[Farmer, Depends(get_current_farmer)]
 
 
+def get_optional_farmer(
+    db: DbSession,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    x_app_language: Annotated[str | None, Header()] = None,
+) -> Farmer | None:
+    """The signed-in farmer, or None for anyone else (no token, or one that expired): for public endpoints that
+    only use the account when there is one."""
+    if credentials is None or decode_access_token(credentials.credentials) is None:
+        return None
+    return get_current_farmer(db, credentials, x_app_language)
+
+
+OptionalFarmer = Annotated[Farmer | None, Depends(get_optional_farmer)]
+
+
+def app_language(x_app_language: Annotated[str | None, Header()] = None) -> str:
+    """The language the app's screen is showing (X-App-Language), English when missing or unknown."""
+    lang = (x_app_language or "").strip().lower()
+    return lang if lang in APP_LANGUAGES else "en"
+
+
+AppLanguage = Annotated[str, Depends(app_language)]
+
+
 def ensure_crop_exists(db: Session, code: str | None) -> None:
     if code is not None and db.get(Crop, code) is None:
         raise AppError(422, "unknown_crop", f"Unknown crop code: {code}")

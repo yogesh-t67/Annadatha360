@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 
+import { OfferingRequestsQueue } from "@/components/offering-requests-admin";
 import { Alert, Badge, Card, PageTitle, SelectField, Spinner } from "@/components/ui";
 import { fetcher, type Schemas } from "@/lib/api";
 import { STATE_NAMES, STATUS_LABELS, type VendorOptions } from "@/lib/vendor";
@@ -42,6 +43,7 @@ export default function VendorsPage() {
   return (
     <>
       <PageTitle title="Vendors" subtitle="Applications to review, and every vendor on Annadata 360" />
+      <OfferingRequestsQueue />
 
       <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 border-b border-line">
         {TABS.map((t) => (
@@ -56,7 +58,7 @@ export default function VendorsPage() {
             )}
           >
             {t.label}
-            {counts && <span className="rounded-full bg-canvas px-1.5 text-xs">{count(t.statuses)}</span>}
+            {counts && <span className="rounded-full bg-canvas px-1.5 text-micro">{count(t.statuses)}</span>}
           </button>
         ))}
       </div>
@@ -117,10 +119,10 @@ export default function VendorsPage() {
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-muted">{v.capabilities.map(capName).join(", ") || "No offerings yet"}</p>
+                      <p className="mt-0.5 truncate text-micro text-muted">{v.capabilities.map(capName).join(", ") || "No offerings yet"}</p>
                     </div>
                     {waited !== null && (tab === "queue" || tab === "rejected") && (
-                      <span className={clsx("shrink-0 text-xs", waited >= 3 ? "font-medium text-warning" : "text-muted")}>
+                      <span className={clsx("shrink-0 text-micro", waited >= 3 ? "font-medium text-warning" : "text-muted")}>
                         {waited === 0 ? "today" : `${waited} day${waited === 1 ? "" : "s"} ago`}
                       </span>
                     )}

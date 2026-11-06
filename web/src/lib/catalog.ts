@@ -37,6 +37,34 @@ export const KIND_LABELS: Record<string, string> = {
   labour: "Labour",
 };
 
+/** Stock at or below this counts as "running low". */
+export const LOW_STOCK = 10;
+
+/**
+ * Where a listing stands for the vendor, which decides their next step:
+ * live (farmers see it), fix (taken down, or a licence or approval problem), review (Annadata is checking it),
+ * paused (hidden by the vendor). Mirrors hidden_reason() in the backend's catalog service.
+ */
+export type ListingState = "live" | "fix" | "review" | "paused";
+
+export function listingState(l: Listing): ListingState {
+  if (l.visible_to_farmers) return "live";
+  if (l.removed) return "fix";
+  if (l.approval_status !== "live") return "review";
+  if (!l.active) return "paused";
+  return "fix";
+}
+
+export const LISTING_STATE: Record<ListingState, { label: string; tone: "success" | "danger" | "info" | "neutral" }> = {
+  live: { label: "Live", tone: "success" },
+  fix: { label: "Needs fixing", tone: "danger" },
+  review: { label: "Awaiting check", tone: "info" },
+  paused: { label: "Paused", tone: "neutral" },
+};
+
+/** Pack sizes of a product with no stock left (services have no stock). */
+export const outOfStock = (l: Listing) => (l.kind === "product" ? l.variants.filter((v) => v.stock_qty === 0) : []);
+
 /** "₹990 – ₹2,400" for a listing's pack sizes or rates. */
 export function priceRange(listing: Listing): string {
   const prices = listing.variants.map((v) => v.price_paise);

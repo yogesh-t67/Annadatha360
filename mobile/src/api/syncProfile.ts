@@ -4,7 +4,7 @@ import i18n from '../i18n';
 import { farmName, useFarmStore } from '../store/farmStore';
 import type { Farm, FarmProfile } from '../store/farmStore';
 import { getDistrict, STATE_CODE } from '../data/farm';
-import type { StageKey } from '../data/farm';
+import type { DistrictKey, StageKey } from '../data/farm';
 import { ApiError } from './client';
 import { createField, deleteField, updateField, updateMe } from './endpoints';
 import type { GrowthStage, Language } from './types';
@@ -18,6 +18,11 @@ const STAGE: Record<StageKey, GrowthStage> = {
   flowering: 'flowering',
   harvest: 'maturity',
 };
+
+/** A district as the backend knows it: state code + English name (what /farmers/me, /ads and /places take). */
+export function serverDistrict(key: DistrictKey): { state: 'AP' | 'TG'; district: string } {
+  return { state: STATE_CODE[getDistrict(key)?.state ?? 'ap'], district: i18n.getFixedT('en')(`districts.${key}`) };
+}
 
 /**
  * Push the profile to the backend: farmer profile + one field per farm.
@@ -34,8 +39,8 @@ export async function syncProfile(profile: FarmProfile, language: string): Promi
     preferred_language: (language === 'te' ? 'te' : 'en') as Language,
     primary_crop_code: profile.crop,
     location: {
-      state: STATE_CODE[d?.state ?? profile.region],
-      district: en(`districts.${profile.district}`),
+      ...serverDistrict(profile.district),
+      mandal: profile.mandal.trim() || null,
       village: profile.village.trim() || null,
       latitude,
       longitude,

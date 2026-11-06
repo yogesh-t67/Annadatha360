@@ -1,17 +1,20 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Request, Response, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
 from app.modules.audit.service import client_ip, record
 from app.modules.documents.models import ErpDocument
+from app.modules.iam import service as iam_service
 from app.modules.iam.deps import CurrentPrincipal, Principal, require
 from app.modules.iam.permissions import P
-from app.modules.iam.router import Email
+from app.modules.iam.router import Email, open_session, send_verification
+from app.modules.iam.schemas import SessionOut
 from app.modules.vendors import review, rules, service
-from app.modules.vendors.models import EDITABLE_STATUSES, Vendor
+from app.modules.vendors.models import AREAS_EDITABLE_STATUSES, EDITABLE_STATUSES, Vendor
 from app.modules.vendors.schemas import (
     AreaOut,
     BankIn,
@@ -19,6 +22,7 @@ from app.modules.vendors.schemas import (
     CapabilitiesIn,
     CapabilityOut,
     DocumentRef,
+    GoogleIn,
     LicenceIn,
     LicenceOut,
     ProfileIn,
@@ -28,6 +32,7 @@ from app.modules.vendors.schemas import (
 )
 from app.modules.vendors.verification import KycVerifier, Lookups, get_kyc_verifier, get_lookups
 from app.services.captcha import Captcha, get_captcha
+from app.services.google_auth import GoogleVerifier, get_google
 
 router = APIRouter(prefix="/erp", tags=["erp-vendor"])
 
@@ -51,6 +56,7 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
         kind=vendor.kind,
         status=vendor.status,
         editable=vendor.status in EDITABLE_STATUSES,
+        areas_editable=vendor.status in AREAS_EDITABLE_STATUSES,
         trade_name=vendor.trade_name,
         legal_name=vendor.legal_name,
         business_type=vendor.business_type,
@@ -68,7 +74,13 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
         contact_email=vendor.contact_email,
         labour_team_size=vendor.labour_team_size,
         capabilities=[
-            CapabilityOut(code=c.code, name=rules.CAPABILITIES[c.code].name, status=c.status)
+            CapabilityOut(
+                code=c.code,
+                name=rules.CAPABILITIES[c.code].name,
+                status=c.status,
+                requested_at=c.requested_at,
+                review_reason=c.review_reason,
+            )
             for c in vendor.capabilities
         ],
         service_areas=[
@@ -105,6 +117,7 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
                 status=lic.status,
                 days_left=(lic.valid_until - today).days,
                 review_reason=lic.review_reason,
+                is_renewal=lic.renews_id is not None,
             )
             for lic in vendor.licences
         ],
@@ -139,12 +152,46 @@ def vendor_options():
     }
 
 
-@router.post("/vendors/register", status_code=status.HTTP_202_ACCEPTED)
+class SignedIn(BaseModel):
+    """After sign-up or Google: logged in (done), the authenticator code is needed (mfa / mfa_setup), or — Google
+    only — a new person whose business details the form must ask for first (register)."""
+
+    stage: Literal["done", "mfa", "mfa_setup", "register"]
+    session: SessionOut | None = None
+    mfa_token: str | None = None
+    email: str | None = None  # register: from Google, shown on the form
+    full_name: str | None = None
+
+
+def _signed_in(db, user, request: Request, mail, method: str, mfa_setup: bool) -> SignedIn:
+    if user.totp_enabled_at is not None:
+        db.commit()
+        return SignedIn(stage="mfa", mfa_token=iam_service.create_mfa_token(user))
+    if mfa_setup:
+        db.commit()
+        return SignedIn(stage="mfa_setup", mfa_token=iam_service.create_mfa_token(user))
+    return SignedIn(stage="done", session=open_session(db, user, request, method, mail))
+
+
+@router.post("/vendors/register", status_code=status.HTTP_202_ACCEPTED, response_model=SignedIn | dict)
 def register(
-    body: RegisterIn, db: DbSession, request: Request, mail: Email, captcha: Annotated[Captcha, Depends(get_captcha)]
+    body: RegisterIn,
+    db: DbSession,
+    request: Request,
+    response: Response,
+    mail: Email,
+    captcha: Annotated[Captcha, Depends(get_captcha)],
 ):
-    """Always the same answer, so the form can't be used to find out which emails have accounts."""
+    """With a password: the account is ready and the vendor is logged in (201). Without (older flow): always the
+    same answer and an email link to set the password, so the form can't be used to find out which emails exist."""
     captcha.verify(body.captcha_token, client_ip(request))
+    if body.password is not None:
+        user = service.register_with_password(db, body, client_ip(request))
+        record(db, "erp.vendor.register", "erp_user", user.id, actor_id=user.id, request=request, kind=body.kind)
+        response.status_code = status.HTTP_201_CREATED
+        out = _signed_in(db, user, request, mail, "password", get_settings().erp_mfa_required)
+        send_verification(db, user, mail)  # they can start the application now; Submit waits for the email check
+        return out
     created = service.register(db, body, client_ip(request))
     if created is None:
         db.commit()
@@ -166,6 +213,27 @@ def register(
             f"(link works once, for {hours} hours):\n{link}",
         )
     return {"message": "Check your email for a link to continue."}
+
+
+@router.post("/auth/google", response_model=SignedIn)
+def google_sign_in(
+    body: GoogleIn,
+    db: DbSession,
+    request: Request,
+    mail: Email,
+    google: Annotated[GoogleVerifier, Depends(get_google)],
+):
+    """'Continue with Google' for vendors: logs in, or signs up a new vendor (send the business details too).
+    Google has already confirmed the email, so no email link and no authenticator set-up are needed."""
+    person = google.verify(body.credential)
+    iam_service.count_public_request(db, person.email, client_ip(request), "google")
+    user, created = service.google_account(db, person, body)
+    if user is None:
+        db.commit()
+        return SignedIn(stage="register", email=person.email, full_name=person.name)
+    if created:
+        record(db, "erp.vendor.register", "erp_user", user.id, actor_id=user.id, request=request, method="google")
+    return _signed_in(db, user, request, mail, "google", mfa_setup=False)
 
 
 # ---------- My application ----------
@@ -192,7 +260,8 @@ def put_capabilities(body: CapabilitiesIn, principal: Editor, db: DbSession, req
 
 @router.put("/vendor/service-areas", response_model=VendorOut)
 def put_service_areas(body: ServiceAreasIn, principal: Editor, db: DbSession, request: Request):
-    vendor = service.editable_vendor(db, principal)
+    """Also after approval. A district taken off is taken off the vendor's listings too."""
+    vendor = service.areas_vendor(db, principal)
     service.update_service_areas(db, principal, vendor, body.district_codes)
     return saved(db, principal, vendor, request, "erp.vendor.areas.update", count=len(set(body.district_codes)))
 

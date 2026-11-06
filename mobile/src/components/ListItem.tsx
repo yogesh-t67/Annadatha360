@@ -38,7 +38,7 @@ export function ListItem({
         ...theme.elevation.level1,
       })}
     >
-      <IconChip icon={icon} tint={tint} />
+      <IconChip icon={icon} tint={tint} size={40} />
       <Text variant="label" weight="bold" style={{ flex: 1 }}>
         {label}
       </Text>

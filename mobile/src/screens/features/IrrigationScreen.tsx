@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   CircleCheck,
   CloudRain,
@@ -14,6 +13,7 @@ import {
   Square,
   Sunrise,
   Volume2,
+  WifiOff,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -31,9 +31,9 @@ import { irrigationAdvice, SoilState, usefulRain, Verdict } from '../../data/irr
 import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getWeatherForecast } from '../../api/endpoints';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import type { DayForecast } from '../../api/types';
-import { speak, stopSpeaking } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 
 const VERDICT_STYLE: Record<Verdict, { icon: LucideIcon; fg: string; bg: string; border: string }> = {
   water: { icon: Droplets, fg: theme.color.status.infoText, bg: theme.color.tint.water.bg, border: theme.color.tint.water.border },
@@ -44,23 +44,17 @@ const VERDICT_STYLE: Record<Verdict, { icon: LucideIcon; fg: string; bg: string;
 };
 
 export function IrrigationScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { navigation, ask } = useAppNavigation();
   const crop = useFarmStore((s) => s.crop);
   const stage = useFarmStore((s) => s.stage);
   const district = useFarmStore((s) => s.district);
   const [soil, setSoil] = useState<SoilState>('unknown');
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const { signedIn, needsVerify, offline, checking, retry, attempt } = useSession();
   const [days, setDays] = useState<DayForecast[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-      return () => stopSpeaking();
-    }, []),
-  );
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
 
   useEffect(() => {
     if (!signedIn) return;
@@ -70,7 +64,7 @@ export function IrrigationScreen() {
       .then((f) => setDays(f.days))
       .catch(() => setDays(null)) // advice still works from the soil alone
       .finally(() => setLoading(false));
-  }, [signedIn, district]);
+  }, [signedIn, district, attempt]);
 
   const advice = irrigationAdvice(soil, crop, stage, days);
   const style = VERDICT_STYLE[advice.verdict];
@@ -84,13 +78,7 @@ export function IrrigationScreen() {
   ].filter(Boolean);
 
   function listen() {
-    if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
-      return;
-    }
-    setSpeaking(true);
-    speak(lines.join('. '), i18n.language, () => setSpeaking(false));
+    voice.toggle(lines.join('. '));
   }
 
   return (
@@ -99,7 +87,7 @@ export function IrrigationScreen() {
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-          <CropImage code={crop} size={72} />
+          <CropImage code={crop} size={56} />
           <View style={{ flex: 1 }}>
             <Text variant="label" weight="bold">{t(`crops.${crop}`)}</Text>
             <Text variant="body" color={theme.color.text.muted}>
@@ -110,7 +98,9 @@ export function IrrigationScreen() {
       </Card>
 
       {/* Rain in the next 3 days */}
-      {signedIn === false ? (
+      {offline ? (
+        <Notice icon={WifiOff} message={t('errors.network')} onRetry={retry} retrying={checking} />
+      ) : needsVerify ? (
         <Card tone="soft">
           <Text variant="body">{t('irrigation.signInForRain')}</Text>
           <Button
@@ -180,7 +170,7 @@ export function IrrigationScreen() {
         accessibilityLiveRegion="polite"
         style={{
           gap: theme.spacing.sm,
-          padding: theme.spacing.md,
+          padding: theme.spacing.sm,
           borderRadius: theme.radius.lg,
           borderWidth: 2,
           borderColor: style.border,

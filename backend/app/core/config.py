@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     # --- Bot check on vendor sign-up (Cloudflare Turnstile); empty = off (laptop only) ---
     turnstile_secret_key: str = ""
 
+    # --- "Continue with Google" for vendors (free). The OAuth client ID from Google Cloud; empty = button hidden ---
+    google_client_id: str = ""
+
     # --- Vendor checks ---
     kyc_provider: str = "manual"  # paid GSTIN/PAN/bank verification; "manual" = Super Admin checks by hand
     ifsc_lookup_url: str = "https://ifsc.razorpay.com"  # free
@@ -124,7 +127,16 @@ class Settings(BaseSettings):
     media_max_mb: int = 5
 
     # --- Email ---
-    email_provider: str = "console"  # "console" (dev: log only); a real provider is added before launch
+    email_provider: str = "console"  # "console" (dev: log only) | "resend" | "smtp"
+    resend_api_key: str = ""
+    # Without your own domain verified in Resend, only onboarding@resend.dev works (and only to your own address).
+    email_from: str = "Annadata 360 <onboarding@resend.dev>"
+    erp_email_verify_ttl_hours: int = 24
+    # EMAIL_PROVIDER=smtp: e.g. Gmail (smtp.gmail.com, 587, the Gmail address, a 16-letter app password)
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
 
     cors_origins: list[str] = ["*"]
 

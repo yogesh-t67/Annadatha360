@@ -6,7 +6,7 @@ import { Check, ChevronDown, Search, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { resolveFontFamily, theme } from '../theme';
-import { Text } from './primitives';
+import { FieldError, FieldLabel, Text } from './primitives';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -48,6 +48,10 @@ export interface SelectFieldProps<T extends string> {
   noResultsText?: string;
   /** Shown while `value` is null. */
   placeholder?: string;
+  /** Adds a red * after the label. */
+  required?: boolean;
+  /** Shown in red under the field, and the border turns red. */
+  error?: string | null;
 }
 
 /** Dropdown that opens a bottom sheet of large, easy-to-tap rows. */
@@ -60,6 +64,8 @@ export function SelectField<T extends string>({
   searchPlaceholder,
   noResultsText,
   placeholder,
+  required,
+  error,
 }: SelectFieldProps<T>) {
   const { t, i18n } = useTranslation();
   const [open, setOpenState] = useState(false);
@@ -79,22 +85,24 @@ export function SelectField<T extends string>({
 
   return (
     <View style={{ gap: theme.spacing.xs }}>
-      <Text variant="bodyStrong" color={theme.color.text.secondary}>
-        {label}
-      </Text>
+      <FieldLabel label={label} required={required} />
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${current?.label ?? placeholder ?? ''}`}
+        accessibilityLabel={[`${label}: ${current?.label ?? placeholder ?? ''}`, required ? t('common.required') : null, error]
+          .filter(Boolean)
+          .join(', ')}
         onPress={() => setOpen(true)}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.spacing.xs,
-          height: theme.touchTarget.field,
+          // Minimum, so a long Telugu village name or larger text wraps onto a second line instead of clipping.
+          minHeight: theme.touchTarget.field,
+          paddingVertical: theme.spacing.xxs,
           paddingHorizontal: theme.spacing.md,
           borderRadius: theme.radius.md,
-          borderWidth: 1.5,
-          borderColor: open ? theme.color.border.focus : theme.color.border.default,
+          borderWidth: error ? 2 : 1.5,
+          borderColor: error ? theme.color.status.dangerText : open ? theme.color.border.focus : theme.color.border.input,
           backgroundColor: pressed ? theme.color.surface.sunken : theme.color.surface.base,
         })}
       >
@@ -109,6 +117,7 @@ export function SelectField<T extends string>({
         </Text>
         <ChevronDown size={22} color={theme.color.surface.brand} strokeWidth={2.5} />
       </Pressable>
+      <FieldError error={error} />
 
       <Modal
         visible={open}
@@ -151,7 +160,7 @@ export function SelectField<T extends string>({
                 gap: theme.spacing.xs,
                 marginHorizontal: theme.spacing.md,
                 marginBottom: theme.spacing.sm,
-                height: theme.touchTarget.field,
+                minHeight: theme.touchTarget.field,
                 paddingHorizontal: theme.spacing.sm,
                 borderRadius: theme.radius.md,
                 borderWidth: 1.5,

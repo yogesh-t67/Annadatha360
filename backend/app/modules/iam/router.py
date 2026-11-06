@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.deps import DbSession
@@ -44,6 +45,7 @@ def me_out(user: ErpUser) -> MeOut:
         user_type=user.user_type,
         roles=user.role_codes,
         permissions=sorted(service.user_permissions(user)),
+        email_verified=user.email_verified_at is not None,
     )
 
 
@@ -62,7 +64,7 @@ def user_out(user: ErpUser) -> UserOut:
     )
 
 
-def _open_session(db, user: ErpUser, request: Request, method: str, mail: EmailSender) -> SessionOut:
+def open_session(db, user: ErpUser, request: Request, method: str, mail: EmailSender) -> SessionOut:
     ip = client_ip(request)
     # Alert on a new address, but not on the very first login (every address is new then).
     alert = user.last_login_at is not None and service.is_new_ip(db, user, ip)
@@ -92,7 +94,7 @@ def login(body: LoginIn, db: DbSession, request: Request, mail: Email):
         return LoginOut(stage="mfa_setup", mfa_token=service.create_mfa_token(user))
     # Authenticator not required (testing): the password alone opens a session.
     service.note_attempt(db, user.email, client_ip(request), "mfa", True)  # a complete login clears the lockout count
-    return LoginOut(stage="done", session=_open_session(db, user, request, "password", mail))
+    return LoginOut(stage="done", session=open_session(db, user, request, "password", mail))
 
 
 @router.post("/auth/mfa/setup", response_model=MfaSetupOut)
@@ -107,7 +109,7 @@ def mfa_activate(body: MfaCodeIn, db: DbSession, request: Request, mail: Email):
     user = service.user_from_mfa_token(db, body.mfa_token)
     codes = service.activate_totp(db, user, body.code, client_ip(request))
     record(db, "erp.mfa.enable", "erp_user", user.id, actor_id=user.id, request=request)
-    out = _open_session(db, user, request, "totp", mail)
+    out = open_session(db, user, request, "totp", mail)
     return MfaActivatedOut(**out.model_dump(), backup_codes=codes)
 
 
@@ -123,7 +125,7 @@ def mfa_verify(body: MfaCodeIn, db: DbSession, request: Request, mail: Email):
                 "Annadata 360: backup codes running out",
                 f"You have {left} backup codes left. Ask a Super Admin to reset your authenticator app.",
             )
-    return _open_session(db, user, request, method, mail)
+    return open_session(db, user, request, method, mail)
 
 
 @router.post("/auth/refresh", response_model=SessionOut)
@@ -162,6 +164,44 @@ def accept_invite(body: InviteAcceptIn, db: DbSession, request: Request):
     user = service.accept_invite(db, body.token, body.password)
     record(db, "erp.invite.accept", "erp_user", user.id, actor_id=user.id, request=request)
     db.commit()
+
+
+class VerifyEmailIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+@router.post("/auth/verify-email")
+def verify_email(body: VerifyEmailIn, db: DbSession, request: Request):
+    """The link from the "verify your email" message. Works without being logged in (it may open on a phone)."""
+    user = service.verify_email(db, body.token)
+    record(db, "erp.email.verify", "erp_user", user.id, actor_id=user.id, request=request)
+    db.commit()
+    return {"email": user.email}
+
+
+def send_verification(db, user: ErpUser, mail: EmailSender) -> None:
+    """Emails a fresh "verify your email" link. Commits, so the link works as soon as the email arrives."""
+    link = service.email_verification_link(db, user)
+    db.commit()
+    hours = get_settings().erp_email_verify_ttl_hours
+    mail.send(
+        user.email,
+        "Verify your email for Annadata 360",
+        f"Hello {user.full_name},\n\nPlease confirm this is your email address. The link works once, for {hours} hours:"
+        f"\n{link}\n\nYou need a verified email to submit your vendor application. If you didn't sign up, ignore this.",
+    )
+
+
+@router.post("/auth/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
+def resend_verification(principal: CurrentPrincipal, db: DbSession, request: Request, mail: Email):
+    user = principal.user
+    if user.email_verified_at is not None:
+        raise AppError(409, "already_verified", "Your email is already verified")
+    service.count_public_request(
+        db, user.email, client_ip(request), "verify"
+    )  # max 10 characters (erp_login_attempts.stage)
+    send_verification(db, user, mail)
+    return {"message": f"We sent a new link to {user.email}."}
 
 
 @router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)

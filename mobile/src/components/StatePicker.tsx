@@ -37,7 +37,7 @@ export function StatePicker({
               onPress={() => onChange(r)}
               style={({ pressed }) => ({
                 flex: 1,
-                minHeight: 72,
+                minHeight: theme.touchTarget.field,
                 justifyContent: 'center',
                 paddingHorizontal: theme.spacing.md,
                 paddingVertical: theme.spacing.sm,

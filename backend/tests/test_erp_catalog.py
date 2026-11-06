@@ -178,6 +178,25 @@ def test_approval_can_be_switched_on(client, shop, monkeypatch):
     assert res.json()["visible_to_farmers"]
 
 
+def test_stock_update_keeps_listing_live(client, shop, monkeypatch):
+    vendor, admin = shop
+    listing = client.post(CAT, headers=headers(vendor), json=SEED).json()
+    monkeypatch.setattr(get_settings(), "catalog_requires_approval", True)
+    small, large = (v["id"] for v in listing["variants"])
+    res = client.post(f"{CAT}/{listing['id']}/stock", headers=headers(vendor), json={"stock": {small: 0, large: 75}})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert [v["stock_qty"] for v in out["variants"]] == [0, 75]
+    assert out["approval_status"] == "live" and out["visible_to_farmers"]  # stock alone needs no re-approval
+
+    bad = client.post(f"{CAT}/{listing['id']}/stock", headers=headers(vendor), json={"stock": {"nope": 1}})
+    assert bad.status_code == 422 and "stock.nope" in bad.json()["error"]["details"]
+    drone = client.post(CAT, headers=headers(vendor), json=DRONE).json()
+    rate = drone["variants"][0]["id"]
+    res = client.post(f"{CAT}/{drone['id']}/stock", headers=headers(vendor), json={"stock": {rate: 5}})
+    assert res.status_code == 422
+
+
 def test_suspended_vendor_listings_disappear(client, shop):
     vendor, admin = shop
     listing = client.post(CAT, headers=headers(vendor), json=SEED).json()

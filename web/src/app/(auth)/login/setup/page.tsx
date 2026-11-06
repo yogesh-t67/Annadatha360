@@ -51,7 +51,7 @@ function SetupFlow() {
     const text = `Annadata 360 backup codes (each works once)\n\n${backupCodes.join("\n")}\n`;
     return (
       <Card>
-        <h1 className="text-xl font-semibold">Save your backup codes</h1>
+        <h1>Save your backup codes</h1>
         <p className="mt-1 text-sm text-muted">
           If you lose your phone, each of these codes lets you log in once. Keep them somewhere safe, not on the same
           phone. They won&apos;t be shown again.
@@ -98,7 +98,7 @@ function SetupFlow() {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Set up your authenticator app</h1>
+      <h1>Set up your authenticator app</h1>
       <p className="mt-1 text-sm text-muted">Every login needs a code from your phone. This keeps your account safe even if someone learns your password.</p>
       {error && !setup && (
         <div className="mt-5 space-y-3">

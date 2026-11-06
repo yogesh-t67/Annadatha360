@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect } from '@react-navigation/native';
 
 import {
   Banknote,
@@ -21,6 +20,7 @@ import {
   TriangleAlert,
   UserCheck,
   Volume2,
+  WifiOff,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
@@ -32,9 +32,9 @@ import { Notice } from '../../components/Notice';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getScheme, getSchemes } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import type { SchemeDetail, SchemeSummary } from '../../api/types';
-import { speak, stopSpeaking } from '../../voice/speech';
+import { useScreenVoice } from '../../voice/useScreenVoice';
 
 const CATEGORY_STYLE: Record<SchemeSummary['category'], { icon: LucideIcon; tint: Tint }> = {
   income_support: { icon: Banknote, tint: 'leaf' },
@@ -70,21 +70,17 @@ function Section({ icon: Icon, title, items }: { icon: LucideIcon; title: string
 
 /** Expandable: benefits, who can apply, documents, how to apply, official links, read aloud. */
 function SchemeDetails({ slug }: { slug: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<SchemeDetail | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
-
-  useEffect(() => () => stopSpeaking(), []);
+  const voice = useScreenVoice();
+  const speaking = voice.speaking;
 
   function toggle() {
     const next = !open;
     setOpen(next);
-    if (!next) {
-      stopSpeaking();
-      setSpeaking(false);
-    }
+    if (!next) voice.stop();
     if (next && !detail) {
       setErrorKey(null);
       getScheme(slug)
@@ -95,15 +91,13 @@ function SchemeDetails({ slug }: { slug: string }) {
 
   function listen(d: SchemeDetail) {
     if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
+      voice.stop();
       return;
     }
     const text = [d.name, d.benefits ?? d.summary, t('schemes.eligibility'), ...d.eligibility, t('schemes.howToApply'), ...d.steps]
       .filter(Boolean)
       .join('. ');
-    setSpeaking(true);
-    speak(text, i18n.language, () => setSpeaking(false));
+    voice.say(text);
   }
 
   const Chevron = open ? ChevronUp : ChevronDown;
@@ -128,7 +122,7 @@ function SchemeDetails({ slug }: { slug: string }) {
         ) : !detail ? (
           <ActivityIndicator color={theme.color.surface.brand} />
         ) : (
-          <View style={{ gap: theme.spacing.md }}>
+          <View style={{ gap: theme.spacing.sm }}>
             {detail.benefits ? <Section icon={Gift} title={t('schemes.benefits')} items={[detail.benefits]} /> : null}
             <Section icon={UserCheck} title={t('schemes.eligibility')} items={detail.eligibility} />
             <Section icon={FileText} title={t('schemes.documents')} items={detail.documents} />
@@ -167,13 +161,7 @@ export function GovernmentSchemesScreen() {
   const [schemes, setSchemes] = useState<SchemeSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-    }, []),
-  );
+  const { signedIn, needsVerify, offline, checking, retry, attempt } = useSession();
 
   useEffect(() => {
     if (signedIn !== true) {
@@ -186,13 +174,15 @@ export function GovernmentSchemesScreen() {
       .then(setSchemes)
       .catch((e) => setErrorKey(errorMessageKey(e)))
       .finally(() => setLoading(false));
-  }, [signedIn, i18n.language]); // reload in the new language when the farmer switches
+  }, [signedIn, i18n.language, attempt]); // reload in the new language when the farmer switches
 
   return (
     <ScreenContainer showBack>
       <Text variant="h1">{t('schemes.title')}</Text>
 
-      {signedIn === false ? (
+      {offline ? (
+        <Notice icon={WifiOff} message={t('errors.network')} onRetry={retry} retrying={checking} />
+      ) : needsVerify ? (
         <Card tone="soft">
           <Text variant="body">{t('voice.signInNeeded')}</Text>
           <Button
@@ -207,7 +197,7 @@ export function GovernmentSchemesScreen() {
           <ActivityIndicator color={theme.color.surface.brand} />
         </Card>
       ) : errorKey ? (
-        <Notice icon={TriangleAlert} message={t(errorKey)} />
+        <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={retry} retrying={loading} />
       ) : !schemes || schemes.length === 0 ? (
         <Notice icon={FileText} message={t('schemes.none')} />
       ) : (

@@ -446,7 +446,7 @@ def _new_link_token(db: Session, user: ErpUser, purpose: str, ttl: timedelta) ->
     return token
 
 
-LINK_USER_STATUS = {"invite": "invited", "reset": "active"}  # who each kind of link is for
+LINK_USER_STATUS = {"invite": "invited", "reset": "active", "verify": "active"}  # who each kind of link is for
 
 
 def _find_link_token(db: Session, token: str, purpose: str) -> tuple[ErpUserToken, ErpUser] | None:
@@ -489,6 +489,22 @@ def invite_link(token: str) -> str:
     return _link("accept-invite", token)
 
 
+def email_verification_link(db: Session, user: ErpUser) -> str:
+    """A fresh "verify your email" link (an earlier one stops working)."""
+    token = _new_link_token(db, user, "verify", timedelta(hours=get_settings().erp_email_verify_ttl_hours))
+    return _link("verify-email", token)
+
+
+def verify_email(db: Session, token: str) -> ErpUser:
+    user = _use_link_token(db, token, "verify", "active")
+    if user is None:
+        raise AppError(
+            400, "invalid_verify_link", "This link has expired or was already used. Send a new one from the portal."
+        )
+    user.email_verified_at = user.email_verified_at or utcnow()
+    return user
+
+
 def accept_invite(db: Session, token: str, password: str) -> ErpUser:
     user = _use_link_token(db, token, "invite", "invited")
     if user is None:
@@ -496,6 +512,7 @@ def accept_invite(db: Session, token: str, password: str) -> ErpUser:
     check_password_policy(password, user.email)
     _set_password(user, password)
     user.status = "active"
+    user.email_verified_at = user.email_verified_at or utcnow()  # they opened the emailed link
     return user
 
 
@@ -561,5 +578,6 @@ def reset_password(db: Session, token: str, password: str) -> ErpUser:
         raise AppError(400, "invalid_reset_link", "This link has expired or was already used. Ask for a new one.")
     check_password_policy(password, user.email)
     _set_password(user, password)
+    user.email_verified_at = user.email_verified_at or utcnow()  # they opened the emailed link
     revoke_all_sessions(db, user, "password_reset")
     return user

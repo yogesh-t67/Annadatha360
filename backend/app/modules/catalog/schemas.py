@@ -26,6 +26,12 @@ class VariantIn(BaseModel):
     daily_capacity: int | None = Field(default=None, ge=1, le=10**5)
 
 
+class StockIn(BaseModel):
+    """New stock counts by variant id. Stock alone never sends a listing back for Annadata's approval."""
+
+    stock: dict[str, int] = Field(min_length=1, max_length=10)
+
+
 class ListingIn(BaseModel):
     category: str = Field(max_length=30)  # one of the vendor's approved offerings
     item_type: str | None = Field(default=None, max_length=30)  # rental / services / labour
@@ -91,3 +97,56 @@ class AdminListingOut(ListingOut):
 
 class RemoveIn(BaseModel):
     reason: str = Field(min_length=10, max_length=2000)  # emailed to the vendor
+
+
+class AdOut(BaseModel):
+    """A vendor's paid promotion shown as an ad in the farmer app, in the farmer's language."""
+
+    id: str  # the promotion
+    listing_id: str
+    kind: str  # product | rental | service | labour
+    title: str
+    brand: str | None
+    vendor_name: str
+    image_url: str | None  # relative to the API host, e.g. /api/v1/media/catalog/…
+    price_paise: int  # the offer price when there is one
+    mrp_paise: int | None
+    discount_percent: int | None
+    unit: str  # the pack or rate: "10 kg bag", "Per acre"
+    enquiry_only: bool
+    tag: str  # offer | new | none
+    headline: str | None  # the vendor's short line, e.g. "Kharif special"
+    placements: list[str]  # where to show it: top_banner, home_feed
+
+
+class AdPackOut(BaseModel):
+    label: str  # "25 kg bag", "Per acre"
+    price_paise: int
+    mrp_paise: int | None
+    in_stock: bool
+    advertised: bool  # the pack the ad is for
+
+
+class AdDetailOut(BaseModel):
+    label: str  # English, e.g. "Variety"
+    value: str
+
+
+class AdSellerOut(BaseModel):
+    name: str
+    phone: str | None
+    email: str | None
+    address: str | None
+    district: str | None  # English district name
+    state: str | None  # AP | TG
+    pincode: str | None
+
+
+class AdPageOut(AdOut):
+    """What the farmer sees after tapping an ad: the product in full and who sells it, with their contact details."""
+
+    images: list[str]  # every photo, relative to the API host
+    details: list[AdDetailOut]  # category details (variety, technical name, grade…)
+    crop_codes: list[str]  # crops it's meant for; [] = any
+    packs: list[AdPackOut]  # every pack or rate on the listing
+    seller: AdSellerOut

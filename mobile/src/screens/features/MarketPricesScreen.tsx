@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect } from '@react-navigation/native';
 
-import { Minus, Smartphone, TrendingDown, TrendingUp, TriangleAlert } from 'lucide-react-native';
+import { Minus, Smartphone, TrendingDown, TrendingUp, TriangleAlert, WifiOff } from 'lucide-react-native';
 
 import { theme } from '../../theme';
 import { Button, Card, Text } from '../../components/primitives';
@@ -27,7 +26,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getMarketPrices } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import type { MarketPrice } from '../../api/types';
 
 const ALL = 'all';
@@ -86,13 +85,7 @@ export function MarketPricesScreen() {
   const [asOf, setAsOf] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-    }, []),
-  );
+  const { signedIn, needsVerify, offline, checking, retry, attempt } = useSession();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,7 +111,7 @@ export function MarketPricesScreen() {
   useEffect(() => {
     if (signedIn) load();
     else if (signedIn === false) setLoading(false);
-  }, [signedIn, load]);
+  }, [signedIn, load, attempt]);
 
   return (
     <ScreenContainer showBack>
@@ -141,7 +134,9 @@ export function MarketPricesScreen() {
         onChange={setMarket}
       />
 
-      {signedIn === false ? (
+      {offline ? (
+        <Notice icon={WifiOff} message={t('errors.network')} onRetry={retry} retrying={checking} />
+      ) : needsVerify ? (
         <Card tone="soft">
           <Text variant="body">{t('voice.signInNeeded')}</Text>
           <Button
@@ -156,11 +151,11 @@ export function MarketPricesScreen() {
           <ActivityIndicator color={theme.color.surface.brand} />
         </Card>
       ) : errorKey ? (
-        <Notice icon={TriangleAlert} message={t(errorKey)} />
+        <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={retry} retrying={loading} />
       ) : !prices || prices.length === 0 ? (
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-            <CropImage code={crop} size={72} />
+            <CropImage code={crop} size={56} />
             <Text variant="label" weight="bold" style={{ flex: 1 }}>
               {`${t(`crops.${crop}`)} · ${marketLabel}`}
             </Text>

@@ -10,6 +10,8 @@ export function useAppNavigation() {
     navigation,
     open: (screen: FeatureScreen) => navigation.navigate(screen),
     tab: (tab: keyof MainTabParamList) => navigation.navigate(tab),
+    /** A banner ad's own page (product + seller). */
+    openAd: (id: string) => navigation.navigate('AdDetail', { id }),
     ask: (question?: string) => navigation.navigate('AskTab', { screen: 'Voice', params: { question } }),
     /** Open Ask and start listening right away. */
     talk: () => navigation.navigate('AskTab', { screen: 'Voice', params: { listen: Date.now() } }),

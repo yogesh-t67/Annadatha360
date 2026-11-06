@@ -69,7 +69,7 @@ export default function AdminLicencesPage() {
             )}
           >
             {t.label}
-            {summary && <span className="rounded-full bg-canvas px-1.5 text-xs">{summary[t.count]}</span>}
+            {summary && <span className="rounded-full bg-canvas px-1.5 text-micro">{summary[t.count]}</span>}
           </button>
         ))}
       </div>
@@ -110,16 +110,16 @@ export default function AdminLicencesPage() {
                 </div>
                 <div className="flex gap-2">
                   {r.document_id && can(me, "kyc.documents.view") && (
-                    <Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => viewDocument(r.document_id!).catch(() => setProblem("Couldn't open the file."))}>
+                    <Button variant="ghost" className="h-8 px-2 text-micro" onClick={() => viewDocument(r.document_id!).catch(() => setProblem("Couldn't open the file."))}>
                       <FileText className="size-3.5" /> View copy
                     </Button>
                   )}
                   {r.status === "pending_review" && reviewer && (
                     <>
-                      <Button variant="secondary" className="h-8 text-xs" onClick={() => setTarget({ row: r, action: "reject" })}>
+                      <Button variant="secondary" className="h-8 text-micro" onClick={() => setTarget({ row: r, action: "reject" })}>
                         Reject
                       </Button>
-                      <Button className="h-8 text-xs" onClick={() => setTarget({ row: r, action: "approve" })}>
+                      <Button className="h-8 text-micro" onClick={() => setTarget({ row: r, action: "approve" })}>
                         Approve
                       </Button>
                     </>

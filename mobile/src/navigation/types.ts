@@ -8,6 +8,8 @@ export type RootStackParamList = {
   VerifyPhone: { returnTo?: 'back' } | undefined;
   FarmLocation: undefined;
   CropSelection: undefined;
+  /** Development builds only: admin Aadhaar/PAN scanning test (screens/admin). */
+  IdScanTest: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
 
@@ -21,8 +23,13 @@ export type FeatureStackParamList = {
   Expert: undefined;
   Alerts: undefined;
   Settings: undefined;
+  /** A tapped banner ad: the product and the seller's contact details. `id` is the promotion. */
+  AdDetail: { id: string };
 };
-export type FeatureScreen = keyof FeatureStackParamList;
+/** Feature screens that open without parameters (what `open()` and the Services list can go to). */
+export type FeatureScreen = {
+  [K in keyof FeatureStackParamList]: undefined extends FeatureStackParamList[K] ? K : never;
+}[keyof FeatureStackParamList];
 
 export type HomeStackParamList = { Home: undefined } & FeatureStackParamList;
 /** `listen`: a fresh timestamp asks the Voice screen to start recording immediately (tap on Home's avatar). */

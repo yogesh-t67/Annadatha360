@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect } from '@react-navigation/native';
 import {
   ArrowRight,
   Droplet,
@@ -11,6 +10,7 @@ import {
   Thermometer,
   TriangleAlert,
   Umbrella,
+  WifiOff,
   Wind,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
@@ -25,7 +25,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getWeatherForecast } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { hasSession } from '../../api/tokens';
+import { useSession } from '../../api/useSession';
 import { CONDITION_ICON } from '../../data/weatherIcons';
 import { getDistrict } from '../../data/districts';
 import type { ForecastOut } from '../../api/types';
@@ -38,17 +38,11 @@ export function WeatherScreen() {
   const [forecast, setForecast] = useState<ForecastOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      hasSession().then(setSignedIn);
-    }, []),
-  );
+  const { signedIn, needsVerify, offline, checking, retry, attempt } = useSession();
 
   useEffect(() => {
     if (signedIn !== true) {
-      if (signedIn === false) setLoading(false);
+      if (signedIn === false) setLoading(false); // offline or not verified: shown below instead
       return;
     }
     setLoading(true);
@@ -59,7 +53,7 @@ export function WeatherScreen() {
       .then(setForecast)
       .catch((e) => setErrorKey(errorMessageKey(e)))
       .finally(() => setLoading(false));
-  }, [signedIn, district]);
+  }, [signedIn, district, attempt]);
 
   const today = forecast?.days[0];
   const TodayIcon = today ? CONDITION_ICON[today.condition] : Thermometer;
@@ -69,7 +63,9 @@ export function WeatherScreen() {
       <Text variant="h1">{t('weather.title')}</Text>
       <Pill icon={MapPin}>{t(`districts.${district}`)}</Pill>
 
-      {signedIn === false ? (
+      {offline ? (
+        <Notice icon={WifiOff} message={t('errors.network')} onRetry={retry} retrying={checking} />
+      ) : needsVerify ? (
         <Card tone="soft">
           <Text variant="body">{t('voice.signInNeeded')}</Text>
           <Button
@@ -84,7 +80,7 @@ export function WeatherScreen() {
           <ActivityIndicator color={theme.color.surface.brand} />
         </Card>
       ) : errorKey ? (
-        <Notice icon={TriangleAlert} message={t(errorKey)} />
+        <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={retry} retrying={loading} />
       ) : !today ? (
         <Notice icon={MapPin} message={t('weather.locationNeeded')} />
       ) : (
@@ -145,17 +141,17 @@ export function WeatherScreen() {
           ) : null}
 
           <SectionTitle>{t('weather.sevenDay')}</SectionTitle>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
             {forecast?.days.map((d, i) => {
               const DayIcon = CONDITION_ICON[d.condition];
               return (
                 <View
                   key={d.date}
                   style={{
-                    width: '30%',
+                    width: '31%',
+                    flexGrow: 1,
                     alignItems: 'center',
-                    gap: theme.spacing.xxs,
-                    paddingVertical: theme.spacing.sm,
+                    paddingVertical: theme.spacing.xs,
                     borderRadius: theme.radius.lg,
                     borderWidth: 1,
                     borderColor: theme.color.border.default,
@@ -163,14 +159,17 @@ export function WeatherScreen() {
                     ...theme.elevation.level1,
                   }}
                 >
-                  <DayIcon size={28} color={theme.color.surface.brandDeep} strokeWidth={1.75} />
-                  <Text variant="body" color={theme.color.text.muted}>
+                  <Text variant="caption" color={theme.color.text.muted}>
                     {i === 0 ? t('weather.today') : t('weather.day', { n: i + 1 })}
                   </Text>
-                  <Text variant="h2">{d.temp_max_c != null ? `${Math.round(d.temp_max_c)}°` : '—'}</Text>
-                  {d.temp_min_c != null ? (
-                    <Text variant="body" color={theme.color.text.muted}>{`${Math.round(d.temp_min_c)}°`}</Text>
-                  ) : null}
+                  <DayIcon size={24} color={theme.color.surface.brandDeep} strokeWidth={1.75} />
+                  {/* High and low on one line */}
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.xxs }}>
+                    <Text variant="label" weight="bold">{d.temp_max_c != null ? `${Math.round(d.temp_max_c)}°` : '—'}</Text>
+                    {d.temp_min_c != null ? (
+                      <Text variant="body" color={theme.color.text.muted}>{`${Math.round(d.temp_min_c)}°`}</Text>
+                    ) : null}
+                  </View>
                 </View>
               );
             })}

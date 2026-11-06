@@ -1,18 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Image, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react-native';
 
 import { theme } from '../theme';
-import type { Ad } from '../data/ads';
+import type { LucideIcon } from 'lucide-react-native';
+import type { Tint } from '../theme';
 import { Text } from './primitives';
 import { TINT_ICON_COLOR } from './IconChip';
 
+/** Product photo on the right of each ad: big, so the farmer sees the product at a glance. */
+const THUMB = 112;
 /**
- * Fixed, so every ad is the same size in both languages whatever its text length: padding + 2-line title +
- * 1-line body + call-to-action line at the app's line heights (same in Telugu and English).
+ * Minimum, not fixed: the photo plus the card's top and bottom padding. Cards grow when a 2-line title or larger
+ * text needs more room, and the carousel row stretches every card to the tallest one.
  */
-const CARD_HEIGHT = 156;
+const CARD_MIN_HEIGHT = THUMB + 2 * 12;
+
+/** What one ad card shows: a vendor's paid promotion (GET /ads, see data/ads.ts). */
+export interface BannerAd {
+  id: string;
+  title: string;
+  body: string;
+  tint: Tint;
+  /** Shown when there's no photo. */
+  icon: LucideIcon;
+  imageUri?: string;
+  /** Bottom line, in the accent colour: a call to action, or a price. */
+  cta: string;
+  /** Price before discount, struck through after the cta. */
+  strike?: string;
+  /** Tapping it; no chevron when absent. */
+  onPress?: () => void;
+}
 const AUTO_ADVANCE_MS = 5000;
 
 /**
@@ -20,7 +40,7 @@ const AUTO_ADVANCE_MS = 5000;
  * every few seconds (paused while the farmer is touching it). Must be a direct child of ScreenContainer:
  * it reaches past the screen's side padding so a swipe can start from the very edge.
  */
-export function AdCarousel({ ads, onPress }: { ads: Ad[]; onPress: (ad: Ad) => void }) {
+export function AdCarousel({ ads }: { ads: BannerAd[] }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const gutter = theme.spacing.md; // ScreenContainer's side padding
@@ -65,7 +85,7 @@ export function AdCarousel({ ads, onPress }: { ads: Ad[]; onPress: (ad: Ad) => v
         contentContainerStyle={{ paddingHorizontal: gutter, gap }}
       >
         {ads.map((ad) => (
-          <AdCard key={ad.id} ad={ad} width={cardWidth} onPress={() => onPress(ad)} />
+          <AdCard key={ad.id} ad={ad} width={cardWidth} />
         ))}
       </ScrollView>
 
@@ -91,39 +111,55 @@ export function AdCarousel({ ads, onPress }: { ads: Ad[]; onPress: (ad: Ad) => v
   );
 }
 
-function AdCard({ ad, width, onPress }: { ad: Ad; width: number; onPress: () => void }) {
+/** The same ad cards stacked one below another, full width, under a heading (bottom of Home). */
+export function AdList({ ads, title }: { ads: BannerAd[]; title: string }) {
+  if (ads.length === 0) return null;
+  return (
+    <View style={{ gap: theme.spacing.sm }}>
+      <Text variant="h2">{title}</Text>
+      {ads.map((ad) => (
+        <AdCard key={ad.id} ad={ad} />
+      ))}
+    </View>
+  );
+}
+
+/** Without a width it fills its parent (AdList); the carousel gives each card the screen's width. */
+function AdCard({ ad, width }: { ad: BannerAd; width?: number }) {
   const { t } = useTranslation();
   const accent = TINT_ICON_COLOR[ad.tint];
-  const title = t(`ads.items.${ad.id}.title`);
 
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t('ads.sponsored')}. ${title}. ${t(`ads.items.${ad.id}.body`)}`}
-      onPress={onPress}
+      accessibilityRole={ad.onPress ? 'button' : undefined}
+      accessibilityLabel={`${t('ads.sponsored')}. ${ad.title}. ${ad.body}. ${ad.cta}`}
+      onPress={ad.onPress}
+      disabled={!ad.onPress}
       style={({ pressed }) => [
         {
           width,
-          height: CARD_HEIGHT,
+          minHeight: CARD_MIN_HEIGHT,
           flexDirection: 'row',
           alignItems: 'center',
           gap: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.md,
+          paddingLeft: theme.spacing.md,
+          paddingRight: theme.spacing.sm,
           paddingVertical: theme.spacing.sm,
           borderRadius: theme.radius.lg,
           borderWidth: 1,
           borderColor: theme.color.tint[ad.tint].border,
           backgroundColor: theme.color.tint[ad.tint].bg,
         },
-        pressed && { transform: [{ scale: 0.98 }] },
+        pressed && ad.onPress && { transform: [{ scale: 0.98 }] },
       ]}
     >
       {/* "Ad" label sits in the corner so it doesn't take a line of the card's height. */}
       <View
         style={{
           position: 'absolute',
-          top: theme.spacing.xs,
-          right: theme.spacing.sm,
+          top: theme.spacing.sm + 4,
+          right: theme.spacing.sm + 4,
+          zIndex: 1,
           paddingHorizontal: theme.spacing.xs,
           borderRadius: theme.radius.full,
           backgroundColor: theme.color.surface.base,
@@ -135,29 +171,39 @@ function AdCard({ ad, width, onPress }: { ad: Ad; width: number; onPress: () => 
       </View>
       <View style={{ flex: 1, gap: theme.spacing.xxs }}>
         <Text variant="label" weight="bold" numberOfLines={2}>
-          {title}
+          {ad.title}
         </Text>
         <Text variant="caption" color={theme.color.text.muted} numberOfLines={1}>
-          {t(`ads.items.${ad.id}.body`)}
+          {ad.body}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
           <Text variant="bodyStrong" weight="bold" color={accent}>
-            {t(`ads.items.${ad.id}.cta`)}
+            {ad.cta}
           </Text>
-          <ChevronRight size={theme.iconSize.inline} color={accent} strokeWidth={2.5} />
+          {ad.strike ? (
+            <Text variant="caption" color={theme.color.text.muted} style={{ textDecorationLine: 'line-through' }}>
+              {ad.strike}
+            </Text>
+          ) : null}
+          {ad.onPress ? <ChevronRight size={theme.iconSize.inline} color={accent} strokeWidth={2.5} /> : null}
         </View>
       </View>
       <View
         style={{
-          width: 64,
-          height: 64,
-          borderRadius: theme.radius.xl,
+          width: THUMB,
+          height: THUMB,
+          borderRadius: theme.radius.md,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: theme.color.surface.base,
+          overflow: 'hidden',
         }}
       >
-        <ad.icon size={theme.iconSize.hero} color={accent} strokeWidth={1.75} />
+        {ad.imageUri ? (
+          <Image source={{ uri: ad.imageUri }} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB }} />
+        ) : (
+          <ad.icon size={48} color={accent} strokeWidth={1.75} />
+        )}
       </View>
     </Pressable>
   );

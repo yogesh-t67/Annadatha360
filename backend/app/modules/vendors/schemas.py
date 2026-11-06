@@ -23,6 +23,17 @@ class RegisterIn(BaseModel):
     kind: VendorKind
     trade_name: str = Field(min_length=2, max_length=160)  # shop / business name farmers will see
     captcha_token: str | None = Field(default=None, max_length=4000)  # from the Turnstile widget
+    # Given: the account is ready at once and the vendor is logged in. Not given: an email link sets it (older flow).
+    password: str | None = Field(default=None, max_length=200)
+
+
+class GoogleIn(BaseModel):
+    """'Continue with Google'. A new vendor sends their business details with the same credential."""
+
+    credential: str = Field(min_length=20, max_length=4096)  # the ID token from Google Identity Services
+    kind: VendorKind | None = None
+    trade_name: str | None = Field(default=None, min_length=2, max_length=160)
+    phone: PhoneNumber | None = None
 
 
 class ProfileIn(BaseModel):
@@ -80,7 +91,9 @@ class DocumentRef(BaseModel):
 class CapabilityOut(BaseModel):
     code: str
     name: str
-    status: str
+    status: str  # pending | approved | rejected
+    requested_at: datetime | None = None  # asked for after approval (pending: Annadata is checking it)
+    review_reason: str | None = None  # why Annadata said no to a request
 
 
 class AreaOut(BaseModel):
@@ -112,6 +125,7 @@ class LicenceOut(BaseModel):
     status: str  # valid | pending_review (renewal being checked) | rejected | superseded
     days_left: int  # negative once expired
     review_reason: str | None  # why a renewal was refused
+    is_renewal: bool = False  # false for a licence sent with a request to sell something new
 
 
 class MissingItem(BaseModel):
@@ -124,6 +138,7 @@ class VendorOut(BaseModel):
     kind: str
     status: str
     editable: bool
+    areas_editable: bool  # districts can change also after approval
     trade_name: str
     legal_name: str | None
     business_type: str | None
@@ -151,3 +166,11 @@ class VendorOut(BaseModel):
 
 class RenewalIn(LicenceIn):
     document_id: DocumentId  # a renewal must come with the new copy
+
+
+class OfferingRequestIn(BaseModel):
+    """An approved vendor asking to sell more, with each licence that needs (a copy is required)."""
+
+    codes: list[str] = Field(min_length=1, max_length=20)
+    labour_team_size: int | None = Field(default=None, ge=1, le=10000)
+    licences: list[RenewalIn] = Field(default_factory=list, max_length=10)
