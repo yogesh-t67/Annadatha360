@@ -3,7 +3,8 @@
 import clsx from "clsx";
 import { FileText } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import useSWR from "swr";
 
 import { can, useMe } from "@/components/app-shell";
@@ -23,10 +24,11 @@ const TABS = [
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-export default function AdminLicencesPage() {
+function AdminLicencesPage() {
   const me = useMe();
   const reviewer = can(me, "vendors.review");
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("pending");
+  const asked = useSearchParams().get("show");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(TABS.find((t) => t.key === asked)?.key ?? "pending");
   const { data: summary, mutate: refreshSummary } = useSWR<Summary>("/admin/licences/summary", fetcher);
   const { data: rows, error, mutate } = useSWR<Row[]>(`/admin/licences?show=${tab}`, fetcher, { keepPreviousData: true });
   const [target, setTarget] = useState<{ row: Row; action: "approve" | "reject" } | null>(null);
@@ -160,5 +162,14 @@ export default function AdminLicencesPage() {
         </div>
       </Dialog>
     </>
+  );
+}
+
+/** useSearchParams needs a Suspense boundary; the dashboard links here with ?show=… */
+export default function Page() {
+  return (
+    <Suspense>
+      <AdminLicencesPage />
+    </Suspense>
   );
 }

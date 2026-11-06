@@ -2,7 +2,8 @@
 
 import { ImageOff, RotateCcw, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import useSWR from "swr";
 
 import { Dialog } from "@/components/dialog";
@@ -12,10 +13,11 @@ import { type AdminListing, KIND_LABELS, priceRange, UNIT_LABELS } from "@/lib/c
 import { mediaUrl, type VendorOptions } from "@/lib/vendor";
 
 /** Every vendor listing; take down anything wrong or misleading (no approval queue by default). */
-export default function AdminListingsPage() {
+function AdminListingsPage() {
   const [category, setCategory] = useState("");
   const [district, setDistrict] = useState("");
-  const [show, setShow] = useState<"all" | "removed" | "pending">("all");
+  const asked = useSearchParams().get("show");
+  const [show, setShow] = useState<"all" | "removed" | "pending">(asked === "pending" || asked === "removed" ? asked : "all");
   const params = new URLSearchParams({ limit: "200" });
   if (category) params.set("category", category);
   if (district) params.set("district", district);
@@ -178,5 +180,14 @@ export default function AdminListingsPage() {
         </div>
       </Dialog>
     </>
+  );
+}
+
+/** useSearchParams needs a Suspense boundary; the dashboard links here with ?show=… */
+export default function Page() {
+  return (
+    <Suspense>
+      <AdminListingsPage />
+    </Suspense>
   );
 }

@@ -5,6 +5,7 @@ import useSWRInfinite from "swr/infinite";
 
 import { Alert, Button, Card, PageTitle, SelectField, Spinner } from "@/components/ui";
 import { fetcher, type Schemas } from "@/lib/api";
+import { ACTION_LABELS } from "@/lib/audit";
 
 type Entry = Schemas["AuditEntry"];
 
@@ -20,40 +21,6 @@ const AREAS = [
   { value: "erp.password", label: "Passwords" },
   { value: "", label: "Everything (including the farmer app admin)" },
 ];
-
-/** Plain-language names for audit actions; anything unknown is shown as recorded. */
-const ACTION_LABELS: Record<string, string> = {
-  "erp.login": "Logged in",
-  "erp.logout": "Logged out",
-  "erp.logout_all": "Logged out everywhere",
-  "erp.mfa.enable": "Set up authenticator",
-  "erp.invite.accept": "Accepted invite",
-  "erp.password.change": "Changed password",
-  "erp.password.reset_request": "Asked for a password reset",
-  "erp.password.reset": "Reset password",
-  "erp.session.end": "Ended a session",
-  "erp.user.invite": "Invited a staff user",
-  "erp.user.create_super_admin": "Super Admin created (server command)",
-  "erp.user.disable": "Disabled a user",
-  "erp.user.enable": "Enabled a user",
-  "erp.user.reset_mfa": "Reset a user's authenticator",
-  "erp.user.resend_invite": "Sent an invite again",
-  "erp.vendor.register": "Vendor signed up",
-  "erp.vendor.submit": "Vendor submitted application",
-  "erp.vendor.start_review": "Started review",
-  "erp.vendor.approve": "Approved vendor",
-  "erp.vendor.reject": "Asked vendor for changes",
-  "erp.vendor.suspend": "Suspended vendor",
-  "erp.vendor.reinstate": "Reinstated vendor",
-  "erp.vendor.note": "Added internal note",
-  "erp.document.upload": "Uploaded a document",
-  "erp.document.view": "Opened a document",
-  "erp.document.delete": "Deleted a document",
-  "erp.catalog.remove": "Took down a listing",
-  "erp.catalog.restore": "Restored a listing",
-  "erp.licence.approve": "Approved licence renewal",
-  "erp.licence.reject": "Rejected licence renewal",
-};
 
 export default function AuditPage() {
   const [area, setArea] = useState("erp.");
