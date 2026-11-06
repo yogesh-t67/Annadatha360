@@ -2,12 +2,14 @@ import React from 'react';
 import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, Globe, MapPin } from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 
 import { theme } from '../theme';
 import { LanguageCode, setStoredLanguage } from '../i18n';
 import { useFarmStore } from '../store/farmStore';
+import { useAppNavigation } from '../navigation/useAppNavigation';
 import { Text } from './primitives';
+import { ProfileInitials } from './ProfileInitials';
 
 const LOGO = require('../../assets/logo.jpg');
 
@@ -16,11 +18,14 @@ const HEADER_MAX_FONT_SCALE = 1.2;
 
 /**
  * Brand bar shown on every screen: optional back arrow, logo, FarmersAgriMart name with the farmer's place
- * under it (once onboarding is done), and a one-tap Telugu/English switch.
+ * under it (once onboarding is done), a one-tap Telugu/English switch, and the farmer's initials, which open
+ * their profile.
  */
 export function AppHeader({ showBack = false }: { showBack?: boolean }) {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
+  const { open } = useAppNavigation();
+  const onProfile = useRoute().name.startsWith('Profile');
   const other: LanguageCode = i18n.language === 'te' ? 'en' : 'te';
   const { onboarded, district, region } = useFarmStore();
   // The place the farmer chose during onboarding: "District, State". Before that it's only a default, so hide it.
@@ -133,6 +138,20 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
           {compact ? t(`languageShort.${other}`) : t(`languageName.${other}`)}
         </Text>
       </Pressable>
+
+      {onboarded ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.title')}
+          // Already on the profile (or one of its edit pages): nothing to open.
+          disabled={onProfile}
+          onPress={() => open('Profile')}
+          hitSlop={4}
+          style={({ pressed }) => ({ flexShrink: 0, borderRadius: theme.radius.full, opacity: pressed ? 0.75 : 1 })}
+        >
+          <ProfileInitials size={theme.touchTarget.minimum} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

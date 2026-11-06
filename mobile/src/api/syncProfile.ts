@@ -7,6 +7,7 @@ import { getDistrict, STATE_CODE } from '../data/farm';
 import type { DistrictKey, StageKey } from '../data/farm';
 import { ApiError } from './client';
 import { createField, deleteField, updateField, updateMe } from './endpoints';
+import { hasSession } from './tokens';
 import type { GrowthStage, Language } from './types';
 
 /** Server field id saved by app versions with a single farm; adopted by the first farm, then cleared. */
@@ -79,6 +80,13 @@ async function syncFarm(farm: Farm, name: string, latitude: number | null, longi
   }
   const created = await createField(field);
   setFarmServerId(farm.id, created.id);
+}
+
+/** Best effort: keep the backend (AI context, prices, weather) in step after a change. Never blocks. */
+export function syncProfileInBackground(language: string): void {
+  hasSession()
+    .then((signedIn) => (signedIn ? syncProfile(useFarmStore.getState(), language) : undefined))
+    .catch((e) => console.warn('Profile sync failed', e));
 }
 
 /** Best effort: remove a deleted farm's field on the backend too. */

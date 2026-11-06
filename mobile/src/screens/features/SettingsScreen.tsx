@@ -1,23 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import Constants from 'expo-constants';
-import { Bell, Check, LogOut, Mic, Sprout, UserRound, Volume2 } from 'lucide-react-native';
+import { Bell, Check, Mic, Volume2 } from 'lucide-react-native';
 
 import { AppVoice, speak, stopSpeaking, voicesFor } from '../../voice/speech';
 
-import type { NavigationProp, ParamListBase } from '@react-navigation/native';
-
-import { signOut } from '../../api/signOut';
-
 import { theme } from '../../theme';
-import { Button, Card, Text } from '../../components/primitives';
+import { Card, Text } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { SelectField } from '../../components/SelectField';
 import { LanguageCode, setStoredLanguage, supportedLanguages } from '../../i18n';
 import { LIVE_FEATURES } from '../../data/features';
 import { useFarmStore } from '../../store/farmStore';
-import { useAppNavigation } from '../../navigation/useAppNavigation';
 
 function ToggleRow({
   icon: Icon,
@@ -139,14 +133,13 @@ function VoicePicker() {
   );
 }
 
+/** App preferences: language, read-aloud and the assistant's voice. Opened from the farmer's profile. */
 export function SettingsScreen() {
   const { t, i18n } = useTranslation();
-  const { navigation, tab } = useAppNavigation();
   const voiceEnabled = useFarmStore((s) => s.voiceEnabled);
   const notificationsEnabled = useFarmStore((s) => s.notificationsEnabled);
   const setVoiceEnabled = useFarmStore((s) => s.setVoiceEnabled);
   const setNotificationsEnabled = useFarmStore((s) => s.setNotificationsEnabled);
-  const [signingOut, setSigningOut] = useState(false);
 
   return (
     <ScreenContainer showBack>
@@ -162,34 +155,6 @@ export function SettingsScreen() {
       {LIVE_FEATURES.notifications ? (
         <ToggleRow icon={Bell} label={t('settings.notifications')} value={notificationsEnabled} onChange={setNotificationsEnabled} />
       ) : null}
-      <Button label={t('settings.editProfile')} variant="secondary" icon={UserRound} onPress={() => navigation.navigate('FarmerProfile')} />
-      <Button label={t('settings.manageFarm')} variant="secondary" icon={Sprout} onPress={() => tab('FarmTab')} />
-      <Button
-        label={t('settings.logout')}
-        variant="secondary"
-        icon={LogOut}
-        loading={signingOut}
-        onPress={() =>
-          Alert.alert(t('settings.logoutTitle'), t('settings.logoutBody'), [
-            { text: t('settings.cancel'), style: 'cancel' },
-            {
-              text: t('settings.logout'),
-              style: 'destructive',
-              onPress: async () => {
-                setSigningOut(true);
-                await signOut().catch((e) => console.warn('Sign out failed', e));
-                // Reset the whole app (not just this tab) back to the first screen.
-                let root: NavigationProp<ParamListBase> = navigation;
-                while (root.getParent()) root = root.getParent()!;
-                root.reset({ index: 0, routes: [{ name: 'Welcome' }] });
-              },
-            },
-          ])
-        }
-      />
-      <Text variant="caption" align="center" color={theme.color.text.muted}>
-        {t('settings.version', { version: Constants.expoConfig?.version ?? '1.0.0' })}
-      </Text>
     </ScreenContainer>
   );
 }
