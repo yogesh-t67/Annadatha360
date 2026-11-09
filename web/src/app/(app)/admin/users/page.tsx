@@ -166,7 +166,7 @@ export default function UsersPage() {
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value })}
             options={[
-              { value: "ops", label: "Operations: vendors and listings, no KYC documents" },
+              { value: "ops", label: "Operations: vendors and products, no KYC documents" },
               { value: "super_admin", label: "Super Admin: everything" },
             ]}
           />

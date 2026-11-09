@@ -23,7 +23,7 @@ def selling_vendor(db: Session, principal: Principal) -> Vendor:
     if vendor is None or vendor.deleted_at is not None:
         raise AppError(403, "not_a_vendor", "This account doesn't belong to a vendor")
     if vendor.status != "approved":
-        raise AppError(403, "vendor_not_approved", "You can add listings once Annadata approves your application")
+        raise AppError(403, "vendor_not_approved", "You can add products once Annadata approves your application")
     return vendor
 
 
@@ -169,11 +169,11 @@ def is_visible(vendor: Vendor, listing: CatalogListing) -> bool:
 
 def remove(listing: CatalogListing, actor_id: int, reason: str) -> None:
     if listing.removed_at is not None:
-        raise AppError(409, "already_removed", "This listing is already taken down")
+        raise AppError(409, "already_removed", "This product is already taken down")
     listing.removed_at, listing.removed_reason, listing.removed_by_id = utcnow(), reason, actor_id
 
 
 def restore(listing: CatalogListing) -> None:
     if listing.removed_at is None:
-        raise AppError(409, "not_removed", "This listing is not taken down")
+        raise AppError(409, "not_removed", "This product is not taken down")
     listing.removed_at = listing.removed_reason = listing.removed_by_id = None

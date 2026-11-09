@@ -175,10 +175,10 @@ def create(db: Session, principal: Principal, vendor: Vendor, body: PromotionIn)
     listing = catalog_service.get_own_listing(db, vendor, body.listing_id)
     reason = catalog_service.hidden_reason(vendor, listing)
     if reason:
-        raise AppError(422, "listing_not_visible", f"Farmers can't see this listing yet: {reason}")
+        raise AppError(422, "listing_not_visible", f"Farmers can't see this product yet: {reason}")
     variant = next((v for v in listing.variants if v.public_id == body.variant_id), None)
     if variant is None:
-        raise AppError(422, "variant_not_found", "Choose one of this listing's packs or rates", {"field": "variant_id"})
+        raise AppError(422, "variant_not_found", "Choose one of this product's packs or rates", {"field": "variant_id"})
 
     offer = None
     if body.tag == "offer":
@@ -196,7 +196,7 @@ def create(db: Session, principal: Principal, vendor: Vendor, body: PromotionIn)
     outside = [c for c in codes if c not in allowed]
     if outside:
         raise AppError(
-            422, "district_not_offered", "This listing isn't offered in some of these districts", {"districts": outside}
+            422, "district_not_offered", "This product isn't offered in some of these districts", {"districts": outside}
         )
 
     _, unit_days, max_quantity = rules.PLANS[body.plan]

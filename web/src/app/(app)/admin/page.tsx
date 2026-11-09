@@ -129,8 +129,8 @@ export default function AdminHome() {
     ...(pendingListings ?? []).map((l) => ({
       key: `listing-${l.id}`,
       icon: Package,
-      kind: "Listing to approve",
-      title: l.name.en ?? Object.values(l.name)[0] ?? "Listing",
+      kind: "Product to approve",
+      title: l.name.en ?? Object.values(l.name)[0] ?? "Product",
       detail: `${l.vendor_name} · ${l.category_name}`,
       since: l.created_at,
       href: "/admin/listings?show=pending",
@@ -190,7 +190,7 @@ export default function AdminHome() {
                 </span>
                 <div>
                   <p className="font-semibold text-brand-800">Nothing is waiting for you.</p>
-                  <p className="text-sm text-muted">New seller applications, offering requests, licence renewals and listings to approve will show up here.</p>
+                  <p className="text-sm text-muted">New seller applications, offering requests, licence renewals and products to approve will show up here.</p>
                 </div>
               </div>
             ) : (
@@ -240,7 +240,7 @@ export default function AdminHome() {
                           <span className="block truncate text-micro text-muted">{l.licence_name}</span>
                         </span>
                         <Badge tone={l.days_left <= 0 ? "danger" : l.days_left <= 7 ? "warning" : "neutral"}>
-                          {l.days_left <= 0 ? "Expired · listings hidden" : `${plural(l.days_left, "day")} left`}
+                          {l.days_left <= 0 ? "Expired · products hidden" : `${plural(l.days_left, "day")} left`}
                         </Badge>
                       </Link>
                     </li>
