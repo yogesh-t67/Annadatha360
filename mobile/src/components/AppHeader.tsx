@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, Globe, MapPin } from 'lucide-react-native';
+import { ChevronLeft, Globe, MapPin, Menu } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import { theme } from '../theme';
 import { LanguageCode, setStoredLanguage } from '../i18n';
 import { useFarmStore } from '../store/farmStore';
 import { Text } from './primitives';
+import { ProfileInitials } from './ProfileInitials';
+import { ProfileMenu } from './ProfileMenu';
 
 const LOGO = require('../../assets/logo.jpg');
 
@@ -16,11 +18,13 @@ const HEADER_MAX_FONT_SCALE = 1.2;
 
 /**
  * Brand bar shown on every screen: optional back arrow, logo, FarmersAgriMart name with the farmer's place
- * under it (once onboarding is done), and a one-tap Telugu/English switch.
+ * under it (once onboarding is done), a one-tap Telugu/English switch, and the farmer's initials, which open
+ * their menu (profile, farms, settings, logout).
  */
 export function AppHeader({ showBack = false }: { showBack?: boolean }) {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
+  const [menuOpen, setMenuOpen] = useState(false);
   const other: LanguageCode = i18n.language === 'te' ? 'en' : 'te';
   const { onboarded, district, region } = useFarmStore();
   // The place the farmer chose during onboarding: "District, State". Before that it's only a default, so hide it.
@@ -133,6 +137,38 @@ export function AppHeader({ showBack = false }: { showBack?: boolean }) {
           {compact ? t(`languageShort.${other}`) : t(`languageName.${other}`)}
         </Text>
       </Pressable>
+
+      {onboarded ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('menu.open')}
+          onPress={() => setMenuOpen(true)}
+          hitSlop={4}
+          style={({ pressed }) => ({ flexShrink: 0, borderRadius: theme.radius.full, opacity: pressed ? 0.75 : 1 })}
+        >
+          <ProfileInitials size={theme.touchTarget.minimum} />
+          {/* Small menu mark on the badge, so it reads as "tap for more", not just a picture. */}
+          <View
+            style={{
+              position: 'absolute',
+              right: -3,
+              bottom: -3,
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: theme.color.surface.base,
+              borderWidth: 1.5,
+              borderColor: theme.color.surface.brandMid,
+            }}
+          >
+            <Menu size={12} color={theme.color.surface.brandDeep} strokeWidth={3} />
+          </View>
+        </Pressable>
+      ) : null}
+      {/* Mounted only while open: it asks the server about the phone each time it opens. */}
+      {menuOpen ? <ProfileMenu open onClose={() => setMenuOpen(false)} /> : null}
     </View>
   );
 }

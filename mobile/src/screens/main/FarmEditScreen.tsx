@@ -13,8 +13,7 @@ import type { CropKey, StageKey } from '../../data/farm';
 import { farmName, useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import type { FarmStackParamList } from '../../navigation/types';
-import { hasSession } from '../../api/tokens';
-import { deleteFarmOnServer, syncProfile } from '../../api/syncProfile';
+import { deleteFarmOnServer, syncProfileInBackground } from '../../api/syncProfile';
 
 const ACRES_STEP = 0.5;
 
@@ -23,13 +22,6 @@ interface Draft {
   crop: CropKey | null;
   acres: string;
   stage: StageKey | null;
-}
-
-/** Best effort: keep the backend (AI context, prices, weather) in step. Never blocks. */
-function syncInBackground(language: string) {
-  hasSession()
-    .then((signedIn) => (signedIn ? syncProfile(useFarmStore.getState(), language) : undefined))
-    .catch((e) => console.warn('Profile sync failed', e));
 }
 
 /** Add a farm (no farmId) or edit one. A new farm starts empty, so it can't be mistaken for an existing one. */
@@ -55,7 +47,7 @@ export function FarmEditScreen() {
     const details = { name: draft.name.trim(), crop: draft.crop, acres: draft.acres, stage: draft.stage };
     if (farm) updateFarm(farm.id, details);
     else addFarm(details); // the new farm becomes the selected one
-    syncInBackground(i18n.language);
+    syncProfileInBackground(i18n.language);
     navigation.goBack();
   }
 

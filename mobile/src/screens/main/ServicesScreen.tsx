@@ -5,11 +5,11 @@ import {
   Bell,
   Camera,
   ChevronRight,
+  CircleUserRound,
   CloudSun,
   Droplet,
   Landmark,
   Mic,
-  Settings,
   TrendingUp,
   UserRound,
 } from 'lucide-react-native';
@@ -37,7 +37,8 @@ const farmHelp: Service[] = [
 
 /**
  * Every service, grouped: the voice assistant as the feature card on top, farm help as two-column tiles with a
- * one-line hint (so a first-time farmer knows what each does), government schemes, and Settings as a small row.
+ * one-line hint (so a first-time farmer knows what each does), government schemes, and My profile & settings as
+ * a small row.
  */
 export function ServicesScreen() {
   const { t } = useTranslation();
@@ -107,8 +108,8 @@ export function ServicesScreen() {
       {/* Housekeeping: a plain row, so it doesn't compete with farming help */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('services.settings')}
-        onPress={() => open('Settings')}
+        accessibilityLabel={t('services.profile')}
+        onPress={() => open('Profile')}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
@@ -122,9 +123,9 @@ export function ServicesScreen() {
           backgroundColor: pressed ? theme.color.surface.sunken : theme.color.surface.base,
         })}
       >
-        <Settings size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2} />
+        <CircleUserRound size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2} />
         <Text variant="bodyStrong" style={{ flex: 1 }}>
-          {t('services.settings')}
+          {t('services.profile')}
         </Text>
         <ChevronRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
       </Pressable>
