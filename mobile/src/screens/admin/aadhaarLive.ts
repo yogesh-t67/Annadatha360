@@ -107,6 +107,26 @@ export function readBack(lines: LiveLine[]): BackSeen {
 
 export const backComplete = (s: BackSeen) => s.address && s.pincode;
 
+// --- Another card in front of the camera? ---------------------------------------------------------------------
+
+// Same signs as the server (idverify/aadhaar_capture.py, other_card), which makes the final call.
+const AADHAAR_SIGNS = /A{1,2}D{1,2}H{1,2}A{1,2}R|आधार|UIDAI|UNIQUE\s*IDENTIFICATION|विशिष्ट\s*पहचान|\bVID\b|HELP@|\b1947\b|[X*]{4}\s?[X*]{4}\s?\d{4}/;
+const OTHER_CARDS: [string, RegExp][] = [
+  ['PAN card', /INCOME\s*TAX|PERMANENT\s*ACCOUNT|आयकर/],
+  ['voter ID', /ELECTION\s*COMMISSION|ELECTOR|\bEPIC\b|निर्वाचन/],
+  ['driving licence', /DRIVING\s*LICEN|TRANSPORT\s*DEP|LICENCE\s*NO|\bDL\s*NO/],
+  ['passport', /PASSPORT|REPUBLIC\s*OF\s*INDIA|P<IND/],
+  ['ration card', /RATION|CIVIL\s*SUPPLIES/],
+  ['bank card', /DEBIT|CREDIT\s*CARD|VALID\s*THRU|RUPAY|MASTERCARD|\bVISA\b/],
+];
+
+/** When the camera clearly sees another kind of card (and nothing of an Aadhaar), what it is: "PAN card". */
+export function otherCard(lines: LiveLine[]): string | null {
+  const text = lines.map((l) => l.text.toUpperCase()).join('\n');
+  if (AADHAAR_SIGNS.test(text) || findNumber(lines)) return null;
+  return OTHER_CARDS.find(([, signs]) => signs.test(text))?.[0] ?? null;
+}
+
 // --- ML Kit result → lines ------------------------------------------------------------------------------------
 
 type MlKitResult = {

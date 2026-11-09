@@ -58,7 +58,7 @@ function AdminListingsPage() {
 
   return (
     <>
-      <PageTitle title="Listings" subtitle="All products and services vendors have listed. Take down anything wrong or misleading." />
+      <PageTitle title="Products" subtitle="All products and services vendors have listed. Take down anything wrong or misleading." />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <SelectField
           label="Show"

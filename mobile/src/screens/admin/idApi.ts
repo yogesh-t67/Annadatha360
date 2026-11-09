@@ -32,6 +32,10 @@ export type CaptureOut = {
   /** Per detail, how the phone's and the server's readings compared: both | one | differ | none. */
   readers: Record<string, string>;
   lines: string[];
+  /** Another card was photographed: every detail is empty and no lines come back. */
+  not_aadhaar: boolean;
+  /** What it looks like instead ("PAN card"), when that's clear. */
+  looks_like: string | null;
 };
 
 export class ServerError extends Error {}

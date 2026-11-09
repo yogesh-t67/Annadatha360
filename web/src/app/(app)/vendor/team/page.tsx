@@ -59,7 +59,7 @@ export default function TeamPage() {
     <>
       <PageTitle
         title="Team"
-        subtitle="Staff can add and edit listings. They can't see KYC documents, bank details or this page."
+        subtitle="Staff can add and edit products. They can't see KYC documents, bank details or this page."
         actions={
           <Button onClick={() => setInviting(true)}>
             <UserPlus className="size-4" /> Invite staff
