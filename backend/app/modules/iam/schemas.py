@@ -115,7 +115,7 @@ class UserInviteIn(BaseModel):
     email: Email
     full_name: str = Field(min_length=2, max_length=120)
     phone: PhoneNumber | None = None
-    role: Literal["super_admin", "ops"]
+    role: Literal["super_admin", "ops", "ads"]
 
 
 class UserInvitedOut(UserOut):

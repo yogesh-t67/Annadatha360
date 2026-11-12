@@ -24,7 +24,7 @@ import { can, useMe } from "@/components/app-shell";
 import { Badge, ButtonLink, Skeleton } from "@/components/ui";
 import { fetcher, type Schemas } from "@/lib/api";
 import { ACTION_LABELS, ROUTINE_ACTIONS } from "@/lib/audit";
-import { inr, type PromotionSummary } from "@/lib/promotions";
+import { type AdminPromotion, inr, type PromotionSummary } from "@/lib/promotions";
 import { type VendorOptions } from "@/lib/vendor";
 
 type VendorRow = Schemas["VendorSummary"];
@@ -92,11 +92,13 @@ export default function AdminHome() {
   const { data: expired } = useSWR<LicenceRow[]>(vendors ? "/admin/licences?show=expired" : null, fetcher);
   const { data: pendingListings } = useSWR<ListingRow[]>(listings ? "/admin/catalog/listings?pending=true&limit=50" : null, fetcher);
   const { data: promo } = useSWR<PromotionSummary>(promotions ? "/admin/promotions/summary" : null, fetcher);
+  const approver = can(me, "promotions.approve");
+  const { data: adsToApprove } = useSWR<AdminPromotion[]>(approver ? "/admin/promotions?state=in_review&limit=50" : null, fetcher);
   const { data: activity } = useSWR<AuditRow[]>(audit ? "/audit?action=erp.&limit=50" : null, fetcher);
   const { data: options } = useSWR<VendorOptions>(vendors ? "/vendor-options" : null, fetcher, { revalidateOnFocus: false });
   const capName = (code: string) => options?.capabilities.find((c) => c.code === code)?.name ?? code;
 
-  const sources = [vendors && applications, vendors && offerings, vendors && renewals, listings && pendingListings];
+  const sources = [vendors && applications, vendors && offerings, vendors && renewals, listings && pendingListings, approver && adsToApprove];
   const queueLoading = sources.some((s) => s === undefined);
   const decisions: Decision[] = [
     ...(applications ?? []).map((v) => ({
@@ -129,12 +131,24 @@ export default function AdminHome() {
     ...(pendingListings ?? []).map((l) => ({
       key: `listing-${l.id}`,
       icon: Package,
-      kind: "Listing to approve",
-      title: l.name.en ?? Object.values(l.name)[0] ?? "Listing",
+      kind: "Product to approve",
+      title: l.name.en ?? Object.values(l.name)[0] ?? "Product",
       detail: `${l.vendor_name} · ${l.category_name}`,
       since: l.created_at,
       href: "/admin/listings?show=pending",
     })),
+    // Ads someone else made: the maker can't approve their own
+    ...(adsToApprove ?? [])
+      .filter((p) => !(promo?.two_person_approval !== false && p.created_by_user_id === me.id))
+      .map((p) => ({
+        key: `ad-${p.id}`,
+        icon: Megaphone,
+        kind: p.complimentary_reason ? "Free ad to approve" : "Ad to approve",
+        title: p.product_name,
+        detail: `${p.vendor_name} · ${p.placement_name} · ${p.district_names.join(", ")}`,
+        since: p.created_at,
+        href: "/admin/promotions?state=in_review",
+      })),
   ].sort((a, b) => (a.since ?? "9").localeCompare(b.since ?? "9"));
   const oldest = decisions.find((d) => d.since);
 
@@ -190,7 +204,7 @@ export default function AdminHome() {
                 </span>
                 <div>
                   <p className="font-semibold text-brand-800">Nothing is waiting for you.</p>
-                  <p className="text-sm text-muted">New seller applications, offering requests, licence renewals and listings to approve will show up here.</p>
+                  <p className="text-sm text-muted">New seller applications, offering requests, licence renewals and products to approve will show up here.</p>
                 </div>
               </div>
             ) : (
@@ -240,7 +254,7 @@ export default function AdminHome() {
                           <span className="block truncate text-micro text-muted">{l.licence_name}</span>
                         </span>
                         <Badge tone={l.days_left <= 0 ? "danger" : l.days_left <= 7 ? "warning" : "neutral"}>
-                          {l.days_left <= 0 ? "Expired · listings hidden" : `${plural(l.days_left, "day")} left`}
+                          {l.days_left <= 0 ? "Expired · products hidden" : `${plural(l.days_left, "day")} left`}
                         </Badge>
                       </Link>
                     </li>

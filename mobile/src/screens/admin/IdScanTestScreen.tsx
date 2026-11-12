@@ -8,7 +8,7 @@
  * number is shown here and never saved. "Save record" keeps everything else (server: idverify/records.py).
  */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, IdCard, LogIn, Save, Trash2 } from 'lucide-react-native';
 
@@ -271,14 +271,13 @@ const SAVED_FIELDS: [FormKey, string][] = [
 ];
 
 function SaveRecord({ token, form, onSaved }: { token: string; form: Form; onSaved: () => void }) {
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function save() {
     setBusy(true);
     setResult(null);
-    const body: Record<string, unknown> = { consent: true };
+    const body: Record<string, unknown> = { consent: true }; // the server still records when the details were saved
     const sources: Record<string, string> = {};
     for (const [key, name] of SAVED_FIELDS) {
       const value = form[key].value.trim();
@@ -292,7 +291,6 @@ function SaveRecord({ token, form, onSaved }: { token: string; form: Form; onSav
     try {
       const saved = await call<{ full_name: string }>('/admin/id-verify/records', token, body);
       setResult({ ok: true, text: `✅ Saved: ${saved.full_name}. The full Aadhaar number was not saved.` });
-      setConsent(false);
       onSaved();
     } catch (e) {
       setResult({ ok: false, text: errorText(e) });
@@ -303,19 +301,7 @@ function SaveRecord({ token, form, onSaved }: { token: string; form: Form; onSav
 
   return (
     <View style={{ gap: theme.spacing.sm, paddingTop: theme.spacing.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-        <Switch
-          accessibilityLabel="The person agreed to save their details"
-          value={consent}
-          onValueChange={setConsent}
-          trackColor={{ false: theme.color.border.strong, true: theme.color.surface.brand }}
-          thumbColor={theme.color.surface.base}
-        />
-        <Text variant="body" style={{ flex: 1 }}>
-          The person agreed to their ID details being saved.
-        </Text>
-      </View>
-      <Button label="Save record" icon={Save} loading={busy} disabled={!consent || !form.name.value.trim()} onPress={save} />
+      <Button label="Save record" icon={Save} loading={busy} disabled={!form.name.value.trim()} onPress={save} />
       <Text variant="caption" color={theme.color.text.muted}>
         Saves everything above except the full Aadhaar number (only its last 4 digits).
       </Text>

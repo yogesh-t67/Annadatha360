@@ -35,7 +35,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; permission?: str
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/vendors", label: "Vendors", icon: Store, permission: "vendors.view" },
-  { href: "/admin/listings", label: "Listings", icon: Package, permission: "catalog.review" },
+  { href: "/admin/listings", label: "Products", icon: Package, permission: "catalog.review" },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
   { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
@@ -49,7 +49,7 @@ function vendorNav(approved: boolean, counts: { listings: number; licences: numb
   return [
     [
       { href: "/vendor", label: "Overview", short: "Home", icon: LayoutDashboard },
-      { href: "/vendor/listings", label: "Listings", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
+      { href: "/vendor/listings", label: "Products", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
       { href: "/vendor/promote", label: "Promote", icon: Megaphone, permission: "vendor.promote", count: counts.promote },
       { href: "/vendor/licences", label: "Licences", icon: BadgeCheck, permission: "vendor.profile.edit", count: counts.licences },
     ],

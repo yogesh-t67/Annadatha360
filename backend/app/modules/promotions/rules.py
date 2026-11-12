@@ -32,7 +32,19 @@ DEFAULT_RATES: dict[str, dict[str, int]] = {
 }
 
 TAGS = {"offer": "Offer", "new": "New arrival", "none": "Regular"}
-PAYMENT_METHODS = {"upi": "UPI", "card": "Card", "netbanking": "Net banking"}
+MAX_EDIT_AHEAD_DAYS = 180  # an admin can move a paid ad's last day up to this far out (e.g. to give paused days back)
+
+# Online (vendor checkout), then collected offline by Annadata's team, then a free ad (₹0)
+PAYMENT_METHODS = {
+    "upi": "UPI",
+    "card": "Card",
+    "netbanking": "Net banking",
+    "cash": "Cash",
+    "bank": "Bank transfer",
+    "cheque": "Cheque",
+    "free": "Free ad",
+}
+FREE = "free"
 
 
 def placements_of(choice: str) -> list[str]:

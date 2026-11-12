@@ -214,7 +214,7 @@ def add_image(
     vendor = service.selling_vendor(db, principal)
     listing = service.get_own_listing(db, vendor, listing_id)
     if len(listing.image_keys or []) >= rules.MAX_IMAGES:
-        raise AppError(422, "too_many_images", f"Up to {rules.MAX_IMAGES} photos per listing")
+        raise AppError(422, "too_many_images", f"Up to {rules.MAX_IMAGES} photos per product")
     key = media.save_image(file.file.read(get_settings().media_max_mb * 1024 * 1024 + 1))
     listing.image_keys = [*(listing.image_keys or []), key]
     return _saved(db, principal, vendor, listing, request, "erp.catalog.image_add")
@@ -337,7 +337,7 @@ def approve_listing(listing_id: str, principal: CatalogAdmin, db: DbSession, req
     """Only used when CATALOG_REQUIRES_APPROVAL is switched on."""
     listing = _admin_listing(db, listing_id)
     if listing.approval_status != "pending":
-        raise AppError(409, "not_pending", "This listing isn't waiting for approval")
+        raise AppError(409, "not_pending", "This product isn't waiting for approval")
     listing.approval_status = "live"
     record(db, "erp.catalog.approve", "catalog_listing", listing.id, actor_id=principal.user.id, request=request)
     db.commit()

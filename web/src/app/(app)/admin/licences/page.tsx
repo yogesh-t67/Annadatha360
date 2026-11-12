@@ -57,7 +57,7 @@ function AdminLicencesPage() {
 
   return (
     <>
-      <PageTitle title="Licences" subtitle="Expired licences hide the listings that need them until a renewal is approved." />
+      <PageTitle title="Licences" subtitle="Expired licences hide the products that need them until a renewal is approved." />
       <div role="tablist" aria-label="Licences" className="mb-4 flex flex-wrap gap-1 border-b border-line">
         {TABS.map((t) => (
           <button

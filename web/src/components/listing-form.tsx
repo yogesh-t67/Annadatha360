@@ -129,7 +129,7 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
             onChange={(e) => changeCategory(e.target.value)}
             options={options.categories.map((c) => ({ value: c.code, label: c.name }))}
             disabled={!!listing}
-            hint={listing ? "The category can't be changed. Create a new listing instead." : undefined}
+            hint={listing ? "The category can't be changed. Create a new product instead." : undefined}
           />
           {!product && cat && (
             <SelectField
@@ -258,10 +258,10 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
 
       <div className="flex gap-3">
         <Button type="submit" loading={busy}>
-          {listing ? "Save changes" : "Create listing"}
+          {listing ? "Save changes" : "Add product"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => router.push("/vendor/listings")}>
-          {listing ? "Back to listings" : "Cancel"}
+          {listing ? "Back to products" : "Cancel"}
         </Button>
       </div>
     </form>

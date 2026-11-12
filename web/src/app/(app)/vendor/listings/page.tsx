@@ -43,7 +43,7 @@ function NotApprovedYet() {
   return (
     <EmptyState
       icon={Package}
-      title="Listings open once you're approved"
+      title="Products open once you're approved"
       action={
         ready ? (
           <ButtonLink href="/vendor/application?step=submit">Submit your application</ButtonLink>
@@ -215,7 +215,7 @@ function StockDialog({ listing, onClose, onSaved }: { listing: Listing | null; o
 
 function LoadingRows() {
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Loading listings">
+    <div className="space-y-2" aria-busy="true" aria-label="Loading products">
       {[0, 1, 2, 3, 4].map((i) => (
         <Skeleton key={i} className="h-[4.5rem] rounded-sm" />
       ))}
@@ -245,7 +245,7 @@ function Listings() {
   if (optionsError instanceof ApiError && (optionsError.code === "vendor_not_approved" || optionsError.code === "not_a_vendor")) {
     return (
       <>
-        <PageTitle title="Listings" />
+        <PageTitle title="Products" />
         <NotApprovedYet />
       </>
     );
@@ -316,26 +316,26 @@ function Listings() {
   return (
     <>
       <PageTitle
-        title="Listings"
+        title="Products"
         subtitle="Products and services farmers in your districts can see"
         actions={
           canAdd && (
             <ButtonLink href="/vendor/listings/new">
-              <Plus className="size-4" aria-hidden /> Add listing
+              <Plus className="size-4" aria-hidden /> Add product
             </ButtonLink>
           )
         }
       />
       {options?.requires_approval && (
         <div className="mb-4">
-          <Alert kind="info">New and edited listings are checked by Annadata before farmers see them. Stock updates go live at once.</Alert>
+          <Alert kind="info">New and edited products are checked by Annadata before farmers see them. Stock updates go live at once.</Alert>
         </div>
       )}
 
       {rows && all.length > 0 && (
         <div className="mb-4 space-y-4">
           <Tabs
-            label="Show listings"
+            label="Show products"
             value={tab}
             onChange={setTab}
             tabs={[
@@ -375,7 +375,7 @@ function Listings() {
           <Alert kind="error">{problem}</Alert>
         </div>
       )}
-      {(error || optionsError) && <Alert kind="error">{(error ?? optionsError).message ?? "Couldn't load listings."}</Alert>}
+      {(error || optionsError) && <Alert kind="error">{(error ?? optionsError).message ?? "Couldn't load products."}</Alert>}
       {!rows && !error && !optionsError && <LoadingRows />}
 
       {rows && all.length === 0 && (
@@ -385,12 +385,12 @@ function Listings() {
           action={
             canAdd && (
               <ButtonLink href="/vendor/listings/new">
-                <Plus className="size-4" aria-hidden /> Add listing
+                <Plus className="size-4" aria-hidden /> Add product
               </ButtonLink>
             )
           }
         >
-          Farmers in your districts see your listings in the Annadata 360 app, with your prices, pack sizes and photos.
+          Farmers in your districts see your products in the Annadata 360 app, with your prices, pack sizes and photos.
         </EmptyState>
       )}
 
@@ -399,7 +399,7 @@ function Listings() {
           Nothing here{needle || category ? " for this search" : ""}.{" "}
           {tab !== "all" && (
             <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setTab("all")}>
-              Show all listings
+              Show all products
             </button>
           )}
         </p>
@@ -500,7 +500,7 @@ function Listings() {
           setStockFor(null);
         }}
       />
-      <Dialog open={deleting !== null} onClose={() => setDeleting(null)} title="Delete listing?">
+      <Dialog open={deleting !== null} onClose={() => setDeleting(null)} title="Delete product?">
         <p className="text-sm text-muted">
           “{deleting?.name.en}” and its photos will be removed. This can&apos;t be undone. To take it off for a while, use Pause instead.
         </p>
