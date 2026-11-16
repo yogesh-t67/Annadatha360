@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- inline requires break import cycles; see tryGuestLogin in api/tokens.ts */
 import * as SecureStore from 'expo-secure-store';
 
+// Our i18n setup imports nothing from api/, so a plain import here makes no cycle. (`require('i18next').default`
+// is undefined in the app bundle, which broke every guest login.)
+import i18n from '../i18n';
+
 const ACCESS_KEY = 'annadata.accessToken';
 const REFRESH_KEY = 'annadata.refreshToken';
 
@@ -56,7 +60,6 @@ function tryGuestLogin(): Promise<SessionStatus> {
       // import() as a separate download, which crashes (window.location.reload on native) once Metro has
       // disconnected. require() is bundled normally and still runs only when this line is reached.
       const { guestLogin } = require('./endpoints') as typeof import('./endpoints');
-      const i18n = (require('i18next') as typeof import('i18next')).default;
       await guestLogin(i18n.language === 'en' ? 'en' : 'te');
       // Tell the new account the farm details already entered on this phone (crop, district, language).
       const { useFarmStore } = require('../store/farmStore') as typeof import('../store/farmStore');

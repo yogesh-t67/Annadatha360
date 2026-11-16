@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
@@ -14,6 +14,7 @@ from app.modules.catalog.media import LocalMedia, get_media, media_url
 from app.modules.catalog.models import CatalogListing, CatalogListingArea
 from app.modules.catalog.schemas import (
     AdminListingOut,
+    AdminVendorProductsOut,
     ImageOut,
     ListingIn,
     ListingOut,
@@ -214,7 +215,7 @@ def add_image(
     vendor = service.selling_vendor(db, principal)
     listing = service.get_own_listing(db, vendor, listing_id)
     if len(listing.image_keys or []) >= rules.MAX_IMAGES:
-        raise AppError(422, "too_many_images", f"Up to {rules.MAX_IMAGES} photos per listing")
+        raise AppError(422, "too_many_images", f"Up to {rules.MAX_IMAGES} photos per product")
     key = media.save_image(file.file.read(get_settings().media_max_mb * 1024 * 1024 + 1))
     listing.image_keys = [*(listing.image_keys or []), key]
     return _saved(db, principal, vendor, listing, request, "erp.catalog.image_add")
@@ -304,6 +305,49 @@ def admin_listings(
     return [_admin_out(db, r) for r in rows]
 
 
+@router.get("/erp/admin/catalog/vendors", response_model=list[AdminVendorProductsOut])
+def admin_product_vendors(
+    _: CatalogAdmin,
+    db: DbSession,
+    q: Annotated[str | None, Query(max_length=80, description="Part of the vendor's name")] = None,
+    removed: bool | None = None,
+    pending: bool | None = None,
+):
+    """Vendors that have listed anything, with counts, so admins pick a vendor before seeing its products."""
+    is_removed = CatalogListing.removed_at.is_not(None)
+    is_pending = CatalogListing.approval_status == "pending"
+    query = (
+        select(
+            Vendor,
+            func.count(CatalogListing.id),
+            func.count(CatalogListing.id).filter(is_pending),
+            func.count(CatalogListing.id).filter(is_removed),
+        )
+        .join(CatalogListing, CatalogListing.vendor_id == Vendor.id)
+        .where(CatalogListing.deleted_at.is_(None))
+        .group_by(Vendor.id)
+    )
+    if q and q.strip():
+        query = query.where(Vendor.trade_name.ilike(f"%{q.strip()}%"))
+    if removed:
+        query = query.having(func.count(CatalogListing.id).filter(is_removed) > 0)
+    if pending:
+        query = query.having(func.count(CatalogListing.id).filter(is_pending) > 0)
+    rows = db.execute(query.order_by(Vendor.trade_name, Vendor.id)).all()
+    return [
+        AdminVendorProductsOut(
+            vendor_id=v.public_id,
+            vendor_name=v.trade_name,
+            vendor_status=v.status,
+            district_code=v.district_code,
+            total=total,
+            pending=pending_count,
+            removed=removed_count,
+        )
+        for v, total, pending_count, removed_count in rows
+    ]
+
+
 @router.post("/erp/admin/catalog/listings/{listing_id}/remove", response_model=AdminListingOut)
 def remove_listing(
     listing_id: str, body: RemoveIn, principal: CatalogAdmin, db: DbSession, request: Request, mail: Email
@@ -337,7 +381,7 @@ def approve_listing(listing_id: str, principal: CatalogAdmin, db: DbSession, req
     """Only used when CATALOG_REQUIRES_APPROVAL is switched on."""
     listing = _admin_listing(db, listing_id)
     if listing.approval_status != "pending":
-        raise AppError(409, "not_pending", "This listing isn't waiting for approval")
+        raise AppError(409, "not_pending", "This product isn't waiting for approval")
     listing.approval_status = "live"
     record(db, "erp.catalog.approve", "catalog_listing", listing.id, actor_id=principal.user.id, request=request)
     db.commit()

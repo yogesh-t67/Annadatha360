@@ -59,7 +59,7 @@ function RenewDialog({ licence, onClose, onDone }: { licence: Licence | null; on
     <Dialog open={licence !== null} onClose={onClose} title={`Renew: ${licence?.licence_name.split(" (")[0] ?? ""}`}>
       <form onSubmit={submit} className="space-y-4">
         <RequiredNote />
-        <p className="text-sm text-muted">Annadata checks the new copy. Your listings stay as they are until it&apos;s approved.</p>
+        <p className="text-sm text-muted">Annadata checks the new copy. Your products stay as they are until it&apos;s approved.</p>
         {error && <Alert kind="error">{error}</Alert>}
         <Field label="New licence number" required value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} />
         <Field label="Issued by" optional value={f.issuing_authority} onChange={(e) => setF({ ...f, issuing_authority: e.target.value })} />
@@ -202,7 +202,7 @@ export default function VendorLicencesPage() {
 
                 {urgent && (
                   <p className="mt-3 text-micro text-warning">
-                    {l.expired || l.days_left <= 0 ? "Listings that need this licence are hidden from farmers." : "When it expires, listings that need it are hidden from farmers."}
+                    {l.expired || l.days_left <= 0 ? "Products that need this licence are hidden from farmers." : "When it expires, products that need it are hidden from farmers."}
                   </p>
                 )}
                 {l.status === "pending_review" && !l.is_renewal && (

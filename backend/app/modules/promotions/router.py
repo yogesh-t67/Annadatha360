@@ -1,10 +1,11 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import func, or_, select
 
 from app.api.deps import AppLanguage, DbSession, OptionalFarmer
+from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.core.security import utcnow
@@ -19,8 +20,12 @@ from app.modules.iam.router import Email
 from app.modules.promotions import rules, service, translate
 from app.modules.promotions.models import Promotion, PromotionPayment, PromotionRate
 from app.modules.promotions.schemas import (
+    AdEditIn,
+    AdminPromotionIn,
     AdminPromotionOut,
     AdTeluguIn,
+    AdVendorOut,
+    OfflinePaymentIn,
     PayIn,
     PromotionIn,
     PromotionOut,
@@ -41,6 +46,8 @@ Promoter = Annotated[Principal, Depends(require(P.VENDOR_PROMOTE))]
 Viewer = Annotated[Principal, Depends(require(P.PROMOTIONS_VIEW))]
 RateEditor = Annotated[Principal, Depends(require(P.PROMOTIONS_RATES))]
 Remover = Annotated[Principal, Depends(require(P.PROMOTIONS_REMOVE))]
+Manager = Annotated[Principal, Depends(require(P.PROMOTIONS_MANAGE))]
+Approver = Annotated[Principal, Depends(require(P.PROMOTIONS_APPROVE))]
 
 
 def _district_name(code: str) -> str:
@@ -53,7 +60,10 @@ def _district_name(code: str) -> str:
 @router.get("/erp/promotions/options")
 def options(principal: Promoter, db: DbSession):
     """Rate card, plans, and this vendor's listings that can be promoted (with their packs and districts)."""
-    vendor = catalog_service.selling_vendor(db, principal)
+    return _options(db, catalog_service.selling_vendor(db, principal))
+
+
+def _options(db, vendor: Vendor) -> dict:
     listings = db.scalars(
         select(CatalogListing)
         .where(CatalogListing.vendor_id == vendor.id, CatalogListing.deleted_at.is_(None))
@@ -61,6 +71,7 @@ def options(principal: Promoter, db: DbSession):
     ).all()
     rates = service.rates(db)
     return {
+        "vendor_name": vendor.trade_name,
         "placements": [
             {"code": code, "name": name, "description": desc, "rates": rates[code]}
             for code, (name, desc) in rules.PLACEMENTS.items()
@@ -103,6 +114,10 @@ def options(principal: Promoter, db: DbSession):
 
 @router.post("/erp/promotions/quote", response_model=QuoteOut)
 def quote(body: QuoteIn, _: Promoter, db: DbSession):
+    return _quote(db, body)
+
+
+def _quote(db, body: QuoteIn) -> QuoteOut:
     _, _, most = rules.PLANS[body.plan]
     q = rules.quote(service.rates(db), body.placement, body.plan, min(body.quantity, most), body.districts)
     return QuoteOut(**q.__dict__)
@@ -179,26 +194,26 @@ def cancel_promotion(promotion_id: str, principal: Promoter, db: DbSession, requ
 @router.get("/erp/admin/promotions/summary", response_model=SummaryOut)
 def summary(_: Viewer, db: DbSession):
     now = utcnow()
+    count = lambda *where: db.scalar(select(func.count()).select_from(Promotion).where(*where))  # noqa: E731
     month_start = datetime.combine(service.today_ist().replace(day=1), time(), service.IST)
-    paid = db.execute(
-        select(
-            func.count(),
-            func.coalesce(func.sum(Promotion.total_paise), 0),
-            func.coalesce(func.sum(Promotion.gst_paise), 0),
-        ).where(Promotion.status == "paid")
-    ).one()
+    # Money actually collected: a free ad's payment is ₹0, and no GST is owed on it.
+    revenue = db.scalar(select(func.coalesce(func.sum(PromotionPayment.amount_paise), 0)))
+    gst = db.scalar(
+        select(func.coalesce(func.sum(Promotion.gst_paise), 0)).where(
+            Promotion.status == "paid", Promotion.complimentary_reason.is_(None)
+        )
+    )
     this_month = db.scalar(
         select(func.coalesce(func.sum(PromotionPayment.amount_paise), 0)).where(
             PromotionPayment.created_at >= month_start
         )
     )
-    count = lambda *where: db.scalar(select(func.count()).select_from(Promotion).where(*where))  # noqa: E731
-    running = (Promotion.status == "paid", Promotion.removed_at.is_(None))
+    running = (Promotion.status == "paid", Promotion.removed_at.is_(None), Promotion.paused_at.is_(None))
     return SummaryOut(
-        revenue_paise=paid[1],
-        gst_paise=paid[2],
+        revenue_paise=revenue,
+        gst_paise=gst,
         revenue_this_month_paise=this_month,
-        paid_count=paid[0],
+        paid_count=count(Promotion.status == "paid"),
         live_count=count(*running, Promotion.starts_at <= now, Promotion.ends_at > now),
         scheduled_count=count(*running, Promotion.starts_at > now),
         pending_count=count(Promotion.status == "pending_payment", Promotion.removed_at.is_(None)),
@@ -206,6 +221,8 @@ def summary(_: Viewer, db: DbSession):
         vendors_count=db.scalar(
             select(func.count(func.distinct(Promotion.vendor_id))).where(Promotion.status == "paid")
         ),
+        review_count=count(Promotion.status == "in_review"),
+        two_person_approval=get_settings().ads_two_person_approval,
     )
 
 
@@ -214,7 +231,11 @@ def admin_promotions(
     _: Viewer,
     db: DbSession,
     state: Annotated[
-        str | None, Query(pattern="^(live|scheduled|ended|pending_payment|cancelled|removed)$", description="Status")
+        str | None,
+        Query(
+            pattern="^(in_review|rejected|live|paused|scheduled|ended|pending_payment|cancelled|removed)$",
+            description="Status",
+        ),
     ] = None,
     q: Annotated[str | None, Query(max_length=100, description="Vendor name or payment id")] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -225,10 +246,13 @@ def admin_promotions(
     kept = Promotion.removed_at.is_(None)
     if state == "removed":
         query = query.where(Promotion.removed_at.is_not(None))
-    elif state == "live":
-        query = query.where(kept, Promotion.status == "paid", Promotion.starts_at <= now, Promotion.ends_at > now)
-    elif state == "scheduled":
-        query = query.where(kept, Promotion.status == "paid", Promotion.starts_at > now)
+    elif state in ("live", "scheduled", "paused"):
+        running = (kept, Promotion.status == "paid", Promotion.ends_at > now)
+        if state == "paused":
+            query = query.where(*running, Promotion.paused_at.is_not(None))
+        else:
+            started = Promotion.starts_at <= now if state == "live" else Promotion.starts_at > now
+            query = query.where(*running, Promotion.paused_at.is_(None), started)
     elif state == "ended":
         query = query.where(kept, Promotion.status == "paid", Promotion.ends_at <= now)
     elif state:
@@ -248,9 +272,7 @@ def remove_promotion(
 ):
     """Takes an ad out of the farmer app at once. Nothing is deleted: the promotion, its payment and who removed it
     and why stay in the admin list (status "removed"). No automatic refund."""
-    p = db.scalar(select(Promotion).where(Promotion.public_id == promotion_id))
-    if p is None:
-        raise not_found("promotion")
+    p = service.get_any(db, promotion_id)
     if p.removed_at is not None:
         raise AppError(409, "already_removed", "This ad was already removed")
     p.removed_at = utcnow()
@@ -268,6 +290,154 @@ def remove_promotion(
             "Contact Annadata support if you have questions about this or about your payment.",
         )
     return out
+
+
+# ---------- Annadata's team makes and runs the ads ----------
+
+
+@router.get("/erp/admin/promotions/vendors", response_model=list[AdVendorOut])
+def ad_vendors(_: Manager, db: DbSession):
+    """Approved vendors, for choosing whose ad to make."""
+    rows = db.scalars(select(Vendor).where(Vendor.status == "approved").order_by(Vendor.trade_name))
+    return [
+        AdVendorOut(
+            id=v.public_id,
+            name=v.trade_name,
+            phone=v.contact_phone,
+            district=_district_name(v.district_code) if v.district_code else None,
+        )
+        for v in rows
+    ]
+
+
+@router.get("/erp/admin/promotions/options")
+def admin_options(_: Manager, db: DbSession, vendor_id: Annotated[str, Query(max_length=36)]):
+    """The rate card, plans and this vendor's products, as the vendor's own Promote page gets them."""
+    vendor = db.scalar(select(Vendor).where(Vendor.public_id == vendor_id))
+    if vendor is None:
+        raise not_found("vendor")
+    return _options(db, vendor)
+
+
+@router.post("/erp/admin/promotions/quote", response_model=QuoteOut)
+def admin_quote(body: QuoteIn, _: Manager, db: DbSession):
+    return _quote(db, body)
+
+
+@router.post("/erp/admin/promotions", response_model=AdminPromotionOut, status_code=status.HTTP_201_CREATED)
+def admin_create(body: AdminPromotionIn, principal: Manager, db: DbSession, request: Request):
+    """Makes an ad for a vendor, priced from the rate card. It waits for a second admin's approval; a paid ad then
+    waits for the payment to be recorded, a free one starts at once."""
+    p = service.admin_create(db, principal, body)
+    db.flush()
+    record(db, "erp.promotion.admin_create", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/approve", response_model=AdminPromotionOut)
+def approve(promotion_id: str, principal: Approver, db: DbSession, request: Request, mail: Email):
+    p = service.get_any(db, promotion_id)
+    service.approve(db, principal, p)
+    record(db, "erp.promotion.approve", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    db.refresh(p)
+    if p.status == "paid":
+        _tell_vendor_its_on(db, mail, p)
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/reject", response_model=AdminPromotionOut)
+def reject(promotion_id: str, body: RemoveIn, principal: Approver, db: DbSession, request: Request):
+    p = service.get_any(db, promotion_id)
+    service.reject(principal, p, body.reason)
+    record(db, "erp.promotion.reject", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/payment", response_model=AdminPromotionOut)
+def record_payment(
+    promotion_id: str, body: OfflinePaymentIn, principal: Manager, db: DbSession, request: Request, mail: Email
+):
+    """Records money the team collected offline. The ad then runs from its start date."""
+    p = service.get_any(db, promotion_id)
+    service.record_payment(db, principal, p, body)
+    record(db, "erp.promotion.payment", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    db.refresh(p)
+    _tell_vendor_its_on(db, mail, p)
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/pause", response_model=AdminPromotionOut)
+def pause(promotion_id: str, principal: Manager, db: DbSession, request: Request):
+    """Hides the ad from farmers until it's resumed. The last day doesn't move."""
+    p = service.get_any(db, promotion_id)
+    service.pause(p)
+    record(db, "erp.promotion.pause", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/resume", response_model=AdminPromotionOut)
+def resume(promotion_id: str, principal: Manager, db: DbSession, request: Request):
+    p = service.get_any(db, promotion_id)
+    service.resume(p)
+    record(db, "erp.promotion.resume", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.patch("/erp/admin/promotions/{promotion_id}", response_model=AdminPromotionOut)
+def edit(promotion_id: str, body: AdEditIn, principal: Manager, db: DbSession, request: Request):
+    """Headline, offer price, districts, and a paid ad's last day. Only the fields sent change."""
+    p = service.get_any(db, promotion_id)
+    service.edit(db, p, body)
+    changes = body.model_dump(mode="json", exclude_unset=True)
+    record(db, "erp.promotion.edit", "promotion", p.id, actor_id=principal.user.id, request=request, **changes)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.put("/erp/admin/promotions/{promotion_id}/telugu", response_model=AdminPromotionOut)
+def admin_telugu(promotion_id: str, body: AdTeluguIn, principal: Manager, db: DbSession, request: Request):
+    """Corrects the ad's Telugu. A box left empty goes back to the automatic translation."""
+    p = service.get_any(db, promotion_id)
+    listing = db.get(CatalogListing, p.listing_id)
+    translate.fill(db, p, translate.english_of(p, listing, db.get(Vendor, p.vendor_id)), body.model_dump())
+    record(db, "erp.promotion.telugu", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+@router.post("/erp/admin/promotions/{promotion_id}/cancel", response_model=AdminPromotionOut)
+def admin_cancel(promotion_id: str, principal: Manager, db: DbSession, request: Request):
+    """Before it's approved or paid. A running ad is removed instead (kept in the history)."""
+    p = service.get_any(db, promotion_id)
+    if p.status not in ("in_review", "pending_payment"):
+        raise AppError(409, "not_cancellable", "Only an ad that isn't approved or paid yet can be cancelled")
+    p.status = "cancelled"
+    record(db, "erp.promotion.cancel", "promotion", p.id, actor_id=principal.user.id, request=request)
+    db.commit()
+    return service.admin_out(db, p)
+
+
+def _tell_vendor_its_on(db, mail, p: Promotion) -> None:
+    """Emails the vendor's owners when an ad the team made starts (or is scheduled)."""
+    vendor = db.get(Vendor, p.vendor_id)
+    out = service.admin_out(db, p)
+    first = out.starts_at.astimezone(service.IST)
+    last = (out.ends_at - timedelta(seconds=1)).astimezone(service.IST)
+    receipt = f"\nReceipt: {out.payment.receipt_no}" if out.payment and out.payment.amount_paise else ""
+    for email in owner_emails(db, vendor):
+        mail.send(
+            email,
+            "Annadata 360: your ad is on",
+            f"Your ad for '{out.product_name}' shows to farmers in {', '.join(out.district_names)} "
+            f"from {first:%d %b %Y} to {last:%d %b %Y}.{receipt}\n\n"
+            "Contact Annadata if you would like to change it.",
+        )
 
 
 def _rates_out(db) -> list[RateOut]:

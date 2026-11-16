@@ -16,7 +16,7 @@ const AREAS = [
   { value: "erp.user", label: "Staff users" },
   { value: "erp.vendor", label: "Vendors (applications, decisions, team)" },
   { value: "erp.licence", label: "Licence renewals" },
-  { value: "erp.catalog", label: "Listings" },
+  { value: "erp.catalog", label: "Products" },
   { value: "erp.document", label: "Documents (uploads and views)" },
   { value: "erp.password", label: "Passwords" },
   { value: "", label: "Everything (including the farmer app admin)" },

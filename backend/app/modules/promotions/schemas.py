@@ -47,6 +47,41 @@ class PromotionIn(BaseModel):
     telugu: AdTeluguIn | None = None
 
 
+class AdminPromotionIn(PromotionIn):
+    """An ad Annadata's team makes for a vendor. It waits for a second admin's approval."""
+
+    vendor_id: str = Field(max_length=36)
+    complimentary_reason: str | None = Field(default=None, max_length=300)  # set: a free ad (no payment), and why
+
+
+class OfflinePaymentIn(BaseModel):
+    """Money Annadata's team collected for an approved ad."""
+
+    method: Literal["cash", "upi", "bank", "cheque"]
+    reference: str | None = Field(default=None, max_length=60)  # UTR, cheque or receipt number (not needed for cash)
+
+
+class AdEditIn(BaseModel):
+    """Only the fields sent are changed."""
+
+    headline: str | None = Field(default=None, max_length=60)
+    offer_price_paise: int | None = Field(default=None, ge=1, le=10**10)  # an "offer" ad only
+    district_codes: list[str] | None = Field(default=None, min_length=1, max_length=100)
+    end_date: date | None = None  # a paid ad's last day
+
+
+class AdVendorOut(BaseModel):
+    id: str
+    name: str
+    phone: str | None
+    district: str | None
+
+
+class DistrictOut(BaseModel):
+    code: str
+    name: str
+
+
 class PayIn(BaseModel):
     """Payment details from the checkout. Demo: any details succeed; only masked ones are kept."""
 
@@ -107,7 +142,7 @@ class PromotionOut(BaseModel):
     discount_paise: int
     gst_paise: int
     total_paise: int
-    # pending_payment | scheduled | live | ended | cancelled | removed (taken down by Annadata)
+    # in_review | rejected | pending_payment | scheduled | live | paused | ended | cancelled | removed (taken down)
     status: str
     starts_at: datetime | None
     ends_at: datetime | None
@@ -115,6 +150,8 @@ class PromotionOut(BaseModel):
     showing_reason: str | None  # live but not reaching farmers right now, and why (hidden, out of stock…)
     removed_at: datetime | None
     removed_reason: str | None
+    complimentary_reason: str | None  # a free ad, and why
+    paused_at: datetime | None
     payment: PaymentOut | None
     created_at: datetime
 
@@ -124,7 +161,12 @@ class AdminPromotionOut(PromotionOut):
     vendor_name: str
     vendor_phone: str | None
     created_by_name: str | None
+    created_by_user_id: str | None  # the approver must be someone else
     removed_by_name: str | None
+    reviewed_by_name: str | None
+    reviewed_at: datetime | None
+    review_note: str | None  # why it was rejected
+    listing_districts: list[DistrictOut]  # where the product is offered: the districts the ad can be moved to
 
 
 class SummaryOut(BaseModel):
@@ -137,6 +179,8 @@ class SummaryOut(BaseModel):
     pending_count: int
     removed_count: int
     vendors_count: int
+    review_count: int  # made by the team, waiting for approval
+    two_person_approval: bool  # the admin who made an ad can't approve it
 
 
 class RateIn(BaseModel):

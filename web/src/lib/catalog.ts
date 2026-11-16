@@ -5,6 +5,17 @@ import type { Schemas } from "./api";
 export type Listing = Schemas["ListingOut"];
 export type AdminListing = Schemas["AdminListingOut"];
 
+/** One vendor on the admin Products page (GET /erp/admin/catalog/vendors). */
+export type AdminVendorProducts = {
+  vendor_id: string;
+  vendor_name: string;
+  vendor_status: string;
+  district_code: string | null;
+  total: number;
+  pending: number;
+  removed: number;
+};
+
 /** What this vendor may list (GET /erp/catalog/options). */
 export type CatalogOptions = {
   categories: {

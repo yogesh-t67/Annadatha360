@@ -1,17 +1,38 @@
 "use client";
 
-import { Ban, ChevronDown, IndianRupee, Radio, Search, Store, Timer, Trash2, TrendingUp } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Ban, ChevronDown, IndianRupee, Plus, Radio, Search, Store, Timer, Trash2, TrendingUp } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, Suspense, useState } from "react";
 import useSWR from "swr";
 
+import { AdActions } from "@/components/ad-admin-actions";
 import type { Me } from "@/components/app-shell";
 import { Dialog } from "@/components/dialog";
-import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextAreaField } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, PageTitle, SelectField, Spinner, TextAreaField } from "@/components/ui";
 import { api, ApiError, fetcher } from "@/lib/api";
-import { type AdminPromotion, fmtDate, fmtDateTime, inr, type PromotionSummary, type Rate, STATUS } from "@/lib/promotions";
+import {
+  type AdminPromotion,
+  fmtDate,
+  fmtDateTime,
+  inr,
+  type PromotionStatus,
+  type PromotionSummary,
+  type Rate,
+  STATUS,
+} from "@/lib/promotions";
+
+const FILTERS: PromotionStatus[] = ["in_review", "pending_payment", "live", "scheduled", "paused", "ended", "rejected", "cancelled", "removed"];
 
 export default function AdminPromotionsPage() {
-  const [state, setState] = useState("");
+  return (
+    <Suspense>
+      <Promotions />
+    </Suspense>
+  );
+}
+
+function Promotions() {
+  const [state, setState] = useState(useSearchParams().get("state") ?? "");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const params = new URLSearchParams();
@@ -21,6 +42,11 @@ export default function AdminPromotionsPage() {
   const { data: summary, mutate: refreshSummary } = useSWR<PromotionSummary>("/admin/promotions/summary", fetcher);
   const { data: rows, error, mutate } = useSWR<AdminPromotion[]>(`/admin/promotions?${params}`, fetcher, { keepPreviousData: true });
   const canRemove = !!me?.permissions.includes("promotions.remove");
+  const canManage = !!me?.permissions.includes("promotions.manage");
+  const updated = (p: AdminPromotion) => {
+    mutate(rows?.map((r) => (r.id === p.id ? p : r)), { revalidate: true });
+    refreshSummary();
+  };
   const [removing, setRemoving] = useState<AdminPromotion | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,7 +76,31 @@ export default function AdminPromotionsPage() {
 
   return (
     <>
-      <PageTitle title="Promotions" subtitle="Paid ads vendors run in the farmer app: who paid, how much, and for what" />
+      <PageTitle
+        title="Promotions"
+        subtitle="Ads in the farmer app: made by the Annadata team, approved, paid for and running"
+        actions={
+          canManage && (
+            <ButtonLink href="/admin/promotions/new">
+              <Plus className="size-4" aria-hidden /> New ad
+            </ButtonLink>
+          )
+        }
+      />
+
+      {summary && summary.review_count > 0 && state !== "in_review" && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-bg px-4 py-3 text-sm">
+          <span>
+            <span className="font-semibold">
+              {summary.review_count} {summary.review_count === 1 ? "ad is" : "ads are"} waiting for approval.
+            </span>{" "}
+            {summary.two_person_approval ? "Someone other than the person who made each ad approves it." : ""}
+          </span>
+          <Button variant="secondary" className="h-9" onClick={() => setState("in_review")}>
+            Show them
+          </Button>
+        </div>
+      )}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat icon={IndianRupee} label="Total collected" value={summary ? inr(summary.revenue_paise) || "₹0" : "…"} note={summary ? `incl. ${inr(summary.gst_paise) || "₹0"} GST` : ""} />
@@ -77,7 +127,7 @@ export default function AdminPromotionsPage() {
           value={state}
           onChange={(e) => setState(e.target.value)}
           placeholder="All statuses"
-          options={(["live", "scheduled", "ended", "pending_payment", "cancelled", "removed"] as const).map((s) => ({ value: s, label: STATUS[s].label }))}
+          options={FILTERS.map((s) => ({ value: s, label: STATUS[s].label }))}
         />
       </div>
 
@@ -133,6 +183,7 @@ export default function AdminPromotionsPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{inr(p.total_paise)}</td>
                     <td className="px-4 py-3">
                       <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
+                      {p.complimentary_reason && <p className="mt-1 text-micro text-muted">Free ad</p>}
                     </td>
                     <td className="pr-3">
                       <ChevronDown className={`size-4 text-muted transition-transform ${open === p.id ? "rotate-180" : ""}`} />
@@ -149,7 +200,14 @@ export default function AdminPromotionsPage() {
                           <D label="Paid at" value={p.payment ? fmtDateTime(p.payment.paid_at) : "—"} />
                           <D label="Gateway" value={p.payment ? `${p.payment.gateway} · ${p.payment.gateway_order_id}` : "—"} />
                           <D label="Plan" value={`${p.plan_name} × ${p.quantity}`} />
-                          <D label="Created by" value={p.created_by_name ?? "—"} />
+                          <D label="Made by" value={p.created_by_name ?? "—"} />
+                          {p.reviewed_by_name && (
+                            <D
+                              label={p.status === "rejected" ? "Rejected by" : "Approved by"}
+                              value={`${p.reviewed_by_name} · ${fmtDateTime(p.reviewed_at)}`}
+                            />
+                          )}
+                          {p.complimentary_reason && <D label="Free ad because" value={p.complimentary_reason} />}
                           <D
                             label="Price breakdown"
                             value={`${inr(p.subtotal_paise)}${p.discount_paise ? ` − ${inr(p.discount_paise)}` : ""} + ${inr(p.gst_paise)} GST`}
@@ -158,6 +216,12 @@ export default function AdminPromotionsPage() {
                           <D label="MRP / price / offer" value={`${inr(p.mrp_paise) || "—"} / ${inr(p.price_paise)} / ${inr(p.offer_price_paise) || "—"}`} />
                           {p.showing_reason && <D label="Not showing because" value={p.showing_reason} />}
                         </dl>
+                        {p.status === "rejected" && p.review_note && (
+                          <div className="mt-4 rounded-md border border-danger/30 bg-danger-bg px-3 py-2.5 text-sm">
+                            <p className="font-medium text-danger">Rejected by {p.reviewed_by_name ?? "Annadata"}</p>
+                            <p className="mt-0.5 text-ink">Reason: {p.review_note}</p>
+                          </div>
+                        )}
                         {p.status === "removed" ? (
                           <div className="mt-4 rounded-md border border-danger/30 bg-danger-bg px-3 py-2.5 text-sm">
                             <p className="font-medium text-danger">
@@ -166,13 +230,14 @@ export default function AdminPromotionsPage() {
                             <p className="mt-0.5 text-ink">Reason: {p.removed_reason}</p>
                           </div>
                         ) : (
-                          canRemove && (
-                            <div className="mt-4 flex justify-end">
+                          <div className="mt-4 flex flex-wrap justify-end gap-2">
+                            {me && <AdActions p={p} me={me} twoPerson={summary?.two_person_approval ?? true} onChange={updated} />}
+                            {canRemove && ["live", "scheduled", "paused"].includes(p.status) && (
                               <Button variant="danger" className="h-9" onClick={() => setRemoving(p)}>
                                 <Trash2 className="size-4" /> Remove ad
                               </Button>
-                            </div>
-                          )
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
