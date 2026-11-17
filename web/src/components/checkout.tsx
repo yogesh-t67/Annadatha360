@@ -156,7 +156,7 @@ export function Checkout({
               <div className="flex items-center gap-2 [&_span]:!text-white">
                 <Logo showName={false} />
                 <div className="leading-tight">
-                  <p className="text-sm font-semibold">Annadata 360</p>
+                  <p className="text-sm font-semibold">AgriMart</p>
                   <p className="text-micro text-white/70">Promotion · {promotion.product_name}</p>
                 </div>
               </div>

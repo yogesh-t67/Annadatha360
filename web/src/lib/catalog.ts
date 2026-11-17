@@ -5,6 +5,17 @@ import type { Schemas } from "./api";
 export type Listing = Schemas["ListingOut"];
 export type AdminListing = Schemas["AdminListingOut"];
 
+/** One vendor on the admin Products page (GET /erp/admin/catalog/vendors). */
+export type AdminVendorProducts = {
+  vendor_id: string;
+  vendor_name: string;
+  vendor_status: string;
+  district_code: string | null;
+  total: number;
+  pending: number;
+  removed: number;
+};
+
 /** What this vendor may list (GET /erp/catalog/options). */
 export type CatalogOptions = {
   categories: {
@@ -42,7 +53,7 @@ export const LOW_STOCK = 10;
 
 /**
  * Where a listing stands for the vendor, which decides their next step:
- * live (farmers see it), fix (taken down, or a licence or approval problem), review (Annadata is checking it),
+ * live (farmers see it), fix (taken down, or a licence or approval problem), review (AgriMart is checking it),
  * paused (hidden by the vendor). Mirrors hidden_reason() in the backend's catalog service.
  */
 export type ListingState = "live" | "fix" | "review" | "paused";

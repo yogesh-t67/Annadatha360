@@ -45,7 +45,7 @@ export default function PromotePage() {
       <>
         <PageTitle title="Promote" />
         <EmptyState icon={Megaphone} title="Promotions open once you're approved">
-          You can put your products at the top of the farmer app as soon as Annadata approves your application.
+          You can put your products at the top of the farmer app as soon as AgriMart approves your application.
         </EmptyState>
       </>
     );
@@ -94,7 +94,7 @@ export default function PromotePage() {
             </ButtonLink>
           }
         >
-          Put a product in the Top Banner or the Home Feed of the Annadata 360 app. Farmers in the districts you pick see it as soon as you pay.
+          Put a product in the Top Banner or the Home Feed of the AgriMart app. Farmers in the districts you pick see it as soon as you pay.
         </EmptyState>
       )}
       {rows && all.length > 0 && (
@@ -143,7 +143,7 @@ export default function PromotePage() {
                     <MapPin className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{p.district_names.join(", ")}</span>
                   </p>
                   {p.showing_reason && <p className="mt-1 text-micro text-warning">Not showing right now: {p.showing_reason}</p>}
-                  {p.removed_reason && <p className="mt-1 text-micro text-danger">Taken down by Annadata: {p.removed_reason}</p>}
+                  {p.removed_reason && <p className="mt-1 text-micro text-danger">Taken down by AgriMart: {p.removed_reason}</p>}
                 </div>
                 <div className="ml-auto flex items-center gap-3 text-right">
                   <div>

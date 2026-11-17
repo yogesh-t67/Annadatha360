@@ -1,20 +1,25 @@
 /**
  * Guided Aadhaar scan, front then back, read only from what's printed (no QR):
  *
- *   camera → the card is found in the photo → crop (animated; corners can be dragged) → the card is cut out,
- *   straightened and read → every detail checked → anything missing or doubtful: retake, with the reason.
+ *   camera (front) → turn the card over → camera (back) → one "reading" animation → the details, into the form.
+ *
+ * Each photo is sent off the moment it's taken and read in the background while the admin carries on: the server
+ * finds the card in the photo, straightens it and reads it. Nothing waits between the two photos. Only a side that
+ * couldn't be read (or isn't an Aadhaar card at all) comes back to the admin, with the reason and a retake.
  *
  * In our own build (cameraEngine.tsx → visionEngine.tsx) the camera uses the main 1x lens and Google ML Kit reads the
- * card live: a checklist ticks off each detail and the photo is taken by itself once everything is readable. ML Kit
- * then reads the photo too, and the server compares its reading with its own (PaddleOCR), detail by detail.
- * In Expo Go the photo is a tap and only the server reads it.
+ * card live: a checklist ticks off each detail, the photo is taken by itself once everything is readable, and another
+ * kind of card (PAN, voter ID…) is pointed out before any photo is taken. ML Kit then reads the photo too, and the
+ * server compares its reading with its own (PaddleOCR), detail by detail. In Expo Go the photo is a tap and only the
+ * server reads it.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   Crop,
@@ -23,7 +28,6 @@ import {
   Lightbulb,
   Maximize,
   RotateCcw,
-  ScanLine,
   Sun,
   X,
   XCircle,
@@ -33,31 +37,35 @@ import {
 
 import { Button, Text } from '../../components/primitives';
 import { theme } from '../../theme';
-import { backComplete, BackSeen, frontComplete, FrontSeen, LiveLine, readBack, readFront } from './aadhaarLive';
+import { backComplete, BackSeen, frontComplete, FrontSeen, LiveLine, otherCard, readBack, readFront } from './aadhaarLive';
 import { bestEngine, EngineHandle } from './cameraEngine';
 import { CropEditor } from './CropEditor';
 import { CaptureOut, Corners, call, errorText, Field, photoForm } from './idApi';
 
 type Side = 'front' | 'back';
-type Phase = 'intro' | 'camera' | 'finding' | 'crop' | 'reading' | 'result' | 'flip' | 'review';
+type Phase = 'intro' | 'camera' | 'flip' | 'processing' | 'problem' | 'crop' | 'done';
 type Photo = { uri: string; width: number; height: number };
 export type CapturedSide = CaptureOut & { acceptedWithProblems: boolean };
 export type CaptureResult = { front: CapturedSide | null; back: CapturedSide | null };
+
+/** One side being read in the background. */
+type Job = { photo: Photo; status: 'reading' | 'done' | 'failed'; out?: CaptureOut; error?: string; accepted?: boolean };
+type Jobs = Record<Side, Job | null>;
 
 /** ML Kit live reading in our own build; expo-camera in Expo Go (chosen once, when the app starts). */
 const ENGINE = bestEngine();
 const NO_FRONT: FrontSeen = { number: null, name: null, dob: null, gender: null };
 const NO_BACK: BackSeen = { address: false, pincode: false };
+const SIDES: Side[] = ['front', 'back'];
 const CARD_RATIO = 85.6 / 54; // ID-1 card
 const GREEN = theme.color.surface.brandBright;
 const RED = '#E5484D';
 const MAX_TRIES_BEFORE_SKIP = 3;
-const GUESS: Corners = [
-  [0.08, 0.2],
-  [0.92, 0.2],
-  [0.92, 0.8],
-  [0.08, 0.8],
-];
+const FLIP_MS = 1700; // the "turn it over" animation, then straight on to the back
+const DONE_MS = 2400; // the details appearing, then into the form
+const other = (s: Side): Side => (s === 'front' ? 'back' : 'front');
+/** Nothing more to do for this side: read cleanly, or the admin chose to type what's missing. */
+const settled = (j: Job | null) => !!j && j.status === 'done' && (!!j.out?.ok || !!j.accepted);
 
 /** Upright, at most 2400 px: quick to upload, plenty for reading. The phone's reading uses this same file. */
 async function prepare(p: Photo): Promise<Photo> {
@@ -71,6 +79,21 @@ async function prepare(p: Photo): Promise<Photo> {
   }
 }
 
+/** One side read by the server: it finds the card itself, unless the admin has dragged the corners. */
+async function readSide(token: string, side: Side, photo: Photo, corners?: Corners): Promise<CaptureOut> {
+  const form = photoForm(photo.uri);
+  form.append('side', side);
+  if (corners) form.append('corners', JSON.stringify(corners));
+  // Our own build: ML Kit reads the same photo on the phone, so the server can compare two readings.
+  const phone: LiveLine[] | null = ENGINE.readText ? await ENGINE.readText(photo.uri).catch(() => null) : null;
+  if (phone?.length) {
+    form.append('ocr_lines', JSON.stringify(phone));
+    form.append('ocr_width', String(photo.width));
+    form.append('ocr_height', String(photo.height));
+  }
+  return call<CaptureOut>('/admin/id-verify/aadhaar/capture', token, form, 120_000);
+}
+
 function frameFor(view: { w: number; h: number }) {
   const w = Math.min(view.w * 0.88, 560);
   const h = w / CARD_RATIO;
@@ -79,8 +102,8 @@ function frameFor(view: { w: number; h: number }) {
 
 // --- Pieces -----------------------------------------------------------------------------------------------------
 
-/** Card-shaped guide over the camera: dark around it, pulsing corner brackets. */
-function Guide({ view, done }: { view: { w: number; h: number }; done: boolean }) {
+/** Card-shaped guide over the camera: dark around it, pulsing corner brackets (red on the wrong card). */
+function Guide({ view, done, wrong }: { view: { w: number; h: number }; done: boolean; wrong: boolean }) {
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
@@ -93,14 +116,14 @@ function Guide({ view, done }: { view: { w: number; h: number }; done: boolean }
     return () => loop.stop();
   }, [pulse]);
   const f = frameFor(view);
-  const color = done ? GREEN : '#fff';
+  const color = wrong ? RED : done ? GREEN : '#fff';
   const L = Math.min(34, f.w * 0.12);
   const mask = 'rgba(0,0,0,0.55)';
   const corner = (pos: object, borders: object) => (
     <Animated.View
       style={[
         { position: 'absolute', width: L, height: L, borderColor: color, ...pos, ...borders },
-        { opacity: done ? 1 : pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
+        { opacity: done || wrong ? 1 : pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
       ]}
     />
   );
@@ -177,37 +200,24 @@ function CardDrawing({ side, width }: { side: Side; width: number }) {
   );
 }
 
-/** While the server reads: the cropped area of the photo with a scanning line, and the steps ticking along. */
-function Reading({ photo, corners }: { photo: Photo; corners: Corners }) {
-  const [box, setBox] = useState({ w: 0, h: 0 });
+/** One side while it's read: the photo in a card-shaped window with a scanning line, then a tick. */
+function ReadingCard({ label, job }: { label: string; job: Job | null }) {
+  const [w, setW] = useState(0);
   const scan = useRef(new Animated.Value(0)).current;
-  const [step, setStep] = useState(0);
+  const reading = job?.status === 'reading';
   useEffect(() => {
+    if (!reading) return;
     const loop = Animated.loop(Animated.timing(scan, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
     loop.start();
-    const timers = [setTimeout(() => setStep(1), 600), setTimeout(() => setStep(2), 1800)];
-    return () => {
-      loop.stop();
-      timers.forEach(clearTimeout);
-    };
-  }, [scan]);
-  const xs = corners.map((c) => c[0]);
-  const ys = corners.map((c) => c[1]);
-  const crop = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-  const w = box.w;
+    return () => loop.stop();
+  }, [scan, reading]);
   const h = w / CARD_RATIO;
-  // Show only the cropped part of the photo, scaled into a card-shaped window.
-  const sx = crop.w ? w / (crop.w * photo.width) : 1;
-  const sy = crop.h ? h / (crop.h * photo.height) : 1;
-  const steps = ['Straightening the card', 'Reading the printed text', 'Checking every detail'];
+  const image = job?.out?.card_image ?? job?.photo.uri;
   return (
-    <View style={{ gap: theme.spacing.lg }} onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: 0 })}>
-      {w ? (
-        <View style={{ width: w, height: h, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: GREEN, backgroundColor: '#000' }}>
-          <Image
-            source={{ uri: photo.uri }}
-            style={{ position: 'absolute', width: photo.width * sx, height: photo.height * sy, left: -crop.x * photo.width * sx, top: -crop.y * photo.height * sy }}
-          />
+    <View style={{ gap: 8 }} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      <View style={{ width: '100%', height: h || undefined, aspectRatio: CARD_RATIO, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: reading ? 'rgba(255,255,255,0.3)' : GREEN, backgroundColor: '#000' }}>
+        {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : null}
+        {reading && h ? (
           <Animated.View
             style={{
               position: 'absolute',
@@ -222,17 +232,14 @@ function Reading({ photo, corners }: { photo: Photo; corners: Corners }) {
               transform: [{ translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [4, h - 8] }) }],
             }}
           />
-        </View>
-      ) : null}
-      {steps.map((s, i) => (
-        <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: i <= step ? 1 : 0.4 }}>
-          {i < step ? <CheckCircle2 size={20} color={GREEN} /> : <ScanLine size={20} color="#fff" />}
-          <Text variant="body" color="#fff">
-            {s}
-            {i === step ? '…' : ''}
-          </Text>
-        </View>
-      ))}
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {reading ? <ActivityIndicator size="small" color="#fff" /> : <CheckCircle2 size={20} color={GREEN} />}
+        <Text variant="body" color="#fff">
+          {reading ? `Reading the ${label}…` : `${label[0].toUpperCase()}${label.slice(1)} read`}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -252,47 +259,25 @@ const BACK_ROWS: [string, (c: CaptureOut) => Field | null, boolean][] = [
   ['Pincode', (c) => (c.pincode ? { value: c.pincode, confidence: 1, check: false, note: null } : null), true],
 ];
 
-/** The flattened card, then each detail appearing one after the other with a tick (or a cross). */
+/** A side that needs another look: the flattened card and what was (and wasn't) read. Another card shows nothing. */
 function Result({ check }: { check: CaptureOut }) {
   const [showLines, setShowLines] = useState(false);
-  const rows = check.side === 'front' ? FRONT_ROWS : BACK_ROWS;
-  const appear = useRef(rows.map(() => new Animated.Value(0))).current;
-  const card = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.sequence([
-      Animated.spring(card, { toValue: 1, friction: 7, tension: 70, useNativeDriver: true }),
-      Animated.stagger(
-        110,
-        appear.map((v) => Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true })),
-      ),
-    ]).start();
-  }, [appear, card]);
+  const rows = check.not_aadhaar ? [] : check.side === 'front' ? FRONT_ROWS : BACK_ROWS;
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <Animated.Image
-        source={{ uri: check.card_image }}
-        style={{
-          width: '100%',
-          aspectRatio: CARD_RATIO,
-          borderRadius: 12,
-          opacity: card,
-          transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }],
-        }}
-      />
-      {rows.map(([label, get, required], i) => {
+      <View>
+        <Image source={{ uri: check.card_image }} style={{ width: '100%', aspectRatio: CARD_RATIO, borderRadius: 12, opacity: check.not_aadhaar ? 0.45 : 1 }} />
+        {check.not_aadhaar ? (
+          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+            <XCircle size={64} color={RED} />
+          </View>
+        ) : null}
+      </View>
+      {rows.map(([label, get, required]) => {
         const f = get(check);
         const ok = !!f?.value; // scan only: shown as read, nothing verified
         return (
-          <Animated.View
-            key={label}
-            style={{
-              flexDirection: 'row',
-              gap: 10,
-              alignItems: 'flex-start',
-              opacity: appear[i],
-              transform: [{ translateY: appear[i].interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
-            }}
-          >
+          <View key={label} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
             {ok ? (
               <CheckCircle2 size={20} color={f?.check ? '#E8A33D' : GREEN} style={{ marginTop: 2 }} />
             ) : required ? (
@@ -313,15 +298,17 @@ function Result({ check }: { check: CaptureOut }) {
                 </Text>
               ) : null}
             </View>
-          </Animated.View>
+          </View>
         );
       })}
       {/* Everything the reader saw on the card: shows whether a missed detail wasn't read, or was read but not recognised. */}
-      <Pressable accessibilityRole="button" onPress={() => setShowLines(!showLines)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
-        <Text variant="caption" color={GREEN}>
-          {showLines ? 'Hide what was read' : `What was read (${check.lines.length} lines)`}
-        </Text>
-      </Pressable>
+      {check.lines.length ? (
+        <Pressable accessibilityRole="button" onPress={() => setShowLines(!showLines)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+          <Text variant="caption" color={GREEN}>
+            {showLines ? 'Hide what was read' : `What was read (${check.lines.length} lines)`}
+          </Text>
+        </Pressable>
+      ) : null}
       {showLines ? (
         <View style={{ backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, padding: 10, gap: 2 }}>
           {check.lines.map((line, i) => (
@@ -331,6 +318,68 @@ function Result({ check }: { check: CaptureOut }) {
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Both sides read: the two cards drop in, then each detail appears with a tick, then on to the form. */
+function Done({ result }: { result: CaptureResult }) {
+  const f = result.front;
+  const b = result.back;
+  const rows: [string, string | null | undefined][] = [
+    ['Name', f?.name?.value],
+    ['Aadhaar number', f?.number.value ?? b?.number.value],
+    ['Date of birth', f?.dob?.value],
+    ['Gender', f?.gender?.value],
+    ["Father's name / Care of", f?.father_name?.value ?? b?.father_name?.value],
+    ['Address', b?.address?.value],
+    ['Pincode', b?.pincode],
+  ];
+  const cards = useRef(SIDES.map(() => new Animated.Value(0))).current;
+  const appear = useRef(rows.map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    Animated.sequence([
+      Animated.stagger(140, cards.map((v) => Animated.spring(v, { toValue: 1, friction: 7, tension: 70, useNativeDriver: true }))),
+      Animated.stagger(
+        110,
+        appear.map((v) => Animated.timing(v, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true })),
+      ),
+    ]).start();
+  }, [appear, cards]);
+  return (
+    <View style={{ gap: theme.spacing.md }}>
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        {SIDES.map((s, i) => (
+          <Animated.View
+            key={s}
+            style={{ flex: 1, opacity: cards[i], transform: [{ translateY: cards[i].interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }}
+          >
+            {result[s] ? <Image source={{ uri: result[s]!.card_image }} style={{ width: '100%', aspectRatio: CARD_RATIO, borderRadius: 10 }} /> : null}
+          </Animated.View>
+        ))}
+      </View>
+      {rows.map(([label, value], i) => (
+        <Animated.View
+          key={label}
+          style={{
+            flexDirection: 'row',
+            gap: 10,
+            alignItems: 'flex-start',
+            opacity: appear[i],
+            transform: [{ translateX: appear[i].interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
+          }}
+        >
+          {value ? <CheckCircle2 size={20} color={GREEN} style={{ marginTop: 2 }} /> : <View style={{ width: 20 }} />}
+          <View style={{ flex: 1 }}>
+            <Text variant="micro" color="rgba(255,255,255,0.65)">
+              {label.toUpperCase()}
+            </Text>
+            <Text variant="bodyStrong" color="#fff" numberOfLines={2}>
+              {value || '—'}
+            </Text>
+          </View>
+        </Animated.View>
+      ))}
     </View>
   );
 }
@@ -345,40 +394,85 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
   const [view, setView] = useState({ w: 0, h: 0 });
   const [ready, setReady] = useState(false);
   const [torch, setTorch] = useState(false);
-  const [photo, setPhoto] = useState<Photo | null>(null);
-  const [corners, setCorners] = useState<{ points: Corners; found: boolean; chosen: Corners | null }>({ points: GUESS, found: false, chosen: null });
-  const [check, setCheck] = useState<CaptureOut | null>(null);
-  const [problem, setProblem] = useState('');
+  const [jobs, setJobs] = useState<Jobs>({ front: null, back: null });
   const [tries, setTries] = useState<Record<Side, number>>({ front: 0, back: 0 });
-  const [result, setResult] = useState<CaptureResult>({ front: null, back: null });
+  const [problem, setProblem] = useState(''); // a photo couldn't be taken (shown over the camera)
   const [frontSeen, setFrontSeen] = useState<FrontSeen>(NO_FRONT);
   const [backSeen, setBackSeen] = useState<BackSeen>(NO_BACK);
+  const [wrongCard, setWrongCard] = useState<string | null>(null); // live: another kind of card is in the frame
   const steady = useRef({ key: '', count: 0 });
   const busy = useRef(false);
-  const shake = useRef(new Animated.Value(0)).current;
+  const run = useRef<Record<Side, number>>({ front: 0, back: 0 }); // a retake makes an older reading stale
   const flip = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+
+  const resultOf = (j: Jobs): CaptureResult => ({
+    front: j.front?.out ? { ...j.front.out, acceptedWithProblems: !j.front.out.ok } : null,
+    back: j.back?.out ? { ...j.back.out, acceptedWithProblems: !j.back.out.ok } : null,
+  });
+  /** The first side that needs the admin: front before back. */
+  const needsLook = (j: Jobs): Side | null =>
+    SIDES.find((s) => {
+      const job = j[s];
+      return job && (job.status === 'failed' || (job.status === 'done' && !settled(job)));
+    }) ?? null;
+  const problemSide = needsLook(jobs);
 
   function openCamera(next: Side) {
     setSide(next);
-    setPhoto(null);
-    setCheck(null);
     setProblem('');
     setFrontSeen(NO_FRONT);
     setBackSeen(NO_BACK);
+    setWrongCard(null);
     steady.current = { key: '', count: 0 };
     busy.current = false;
     setPhase('camera');
+  }
+
+  /** Read one side in the background; the admin is never kept waiting for it. */
+  function startReading(s: Side, photo: Photo, corners?: Corners) {
+    const id = ++run.current[s];
+    setJobs((j) => ({ ...j, [s]: { photo, status: 'reading' } }));
+    readSide(token, s, photo, corners)
+      .then((out) => {
+        if (run.current[s] !== id) return;
+        setTries((t) => ({ ...t, [s]: t[s] + 1 }));
+        setJobs((j) => ({ ...j, [s]: { photo, status: 'done', out } }));
+      })
+      .catch((e) => {
+        if (run.current[s] !== id) return;
+        setJobs((j) => ({ ...j, [s]: { photo, status: 'failed', error: errorText(e) } }));
+      });
+  }
+
+  /** After a photo: on to the other side if it's still needed, otherwise wait for the readings. */
+  function afterPhoto(s: Side) {
+    const o = other(s);
+    if (jobs[o]) {
+      setPhase('processing');
+      return;
+    }
+    if (s === 'front') {
+      setPhase('flip');
+      flip.setValue(0);
+      Animated.timing(flip, { toValue: 1, duration: 1100, delay: 250, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+    } else openCamera(o);
+  }
+
+  async function took(p: Photo) {
+    const s = side;
+    startReading(s, await prepare(p));
+    afterPhoto(s);
   }
 
   async function capture() {
     if (busy.current || !camera.current || !ready) return;
     busy.current = true;
     try {
-      await findCard(await prepare(await camera.current.takePhoto()));
+      await took(await camera.current.takePhoto());
     } catch (e) {
       busy.current = false;
       setProblem(errorText(e));
-      setPhase('camera');
     }
   }
 
@@ -388,71 +482,44 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
     if (picked.canceled || !picked.assets[0]) return;
     busy.current = true;
     const a = picked.assets[0];
-    await findCard(await prepare({ uri: a.uri, width: a.width, height: a.height }));
+    await took({ uri: a.uri, width: a.width, height: a.height });
   }
 
-  /** The server finds the card's corners; then the admin checks the crop. */
-  async function findCard(p: Photo) {
-    setPhoto(p);
-    setPhase('finding');
-    try {
-      const r = await call<{ corners: Corners; found: boolean }>('/admin/id-verify/aadhaar/corners', token, photoForm(p.uri), 30_000);
-      setCorners({ points: r.corners, found: r.found, chosen: null });
-    } catch {
-      setCorners({ points: GUESS, found: false, chosen: null }); // the admin drags the corners instead
-    }
-    setPhase('crop');
-  }
+  // "Turn it over" plays, then the back camera opens by itself.
+  useEffect(() => {
+    if (phase !== 'flip') return;
+    const t = setTimeout(() => openCamera('back'), FLIP_MS);
+    return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function read(chosen: Corners) {
-    if (!photo) return;
-    setCorners((c) => ({ ...c, chosen }));
-    setPhase('reading');
-    setProblem('');
-    try {
-      const form = photoForm(photo.uri);
-      form.append('side', side);
-      form.append('corners', JSON.stringify(chosen));
-      // Our own build: ML Kit reads the same photo on the phone, so the server can compare two readings.
-      const phone: LiveLine[] | null = ENGINE.readText ? await ENGINE.readText(photo.uri).catch(() => null) : null;
-      if (phone?.length) {
-        form.append('ocr_lines', JSON.stringify(phone));
-        form.append('ocr_width', String(photo.width));
-        form.append('ocr_height', String(photo.height));
-      }
-      const r = await call<CaptureOut>('/admin/id-verify/aadhaar/capture', token, form, 120_000);
-      setCheck(r);
-      setTries((t) => ({ ...t, [side]: t[side] + 1 }));
-      setPhase('result');
-      if (r.ok) {
-        setResult((cur) => ({ ...cur, [side]: { ...r, acceptedWithProblems: false } }));
-      } else {
-        Animated.sequence(
-          [14, -14, 10, -10, 5, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 55, useNativeDriver: true })),
-        ).start();
-      }
-    } catch (e) {
-      setProblem(errorText(e));
-      setPhase('crop');
-    } finally {
-      busy.current = false;
-    }
-  }
+  // The front turned out to be another card: say so now, rather than after the back has been photographed too.
+  useEffect(() => {
+    if ((phase === 'flip' || (phase === 'camera' && side === 'back')) && jobs.front?.out?.not_aadhaar) setPhase('problem');
+  }, [phase, side, jobs.front]);
 
-  function next(accepted: CaptureOut, withProblems: boolean) {
-    const updated = { ...result, [side]: { ...accepted, acceptedWithProblems: withProblems } };
-    setResult(updated);
-    if (side === 'front' && !updated.back) {
-      setPhase('flip');
-      flip.setValue(0);
-      Animated.timing(flip, { toValue: 1, duration: 1100, delay: 250, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
-    } else setPhase('review');
-  }
+  // Waiting for the readings: once both are back, either a side needs another photo, or everything's in.
+  useEffect(() => {
+    if (phase !== 'processing' || SIDES.some((s) => jobs[s]?.status === 'reading')) return;
+    if (needsLook(jobs)) {
+      setPhase('problem');
+      Animated.sequence([14, -14, 10, -10, 5, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 55, useNativeDriver: true }))).start();
+    } else if (SIDES.every((s) => settled(jobs[s]))) setPhase('done');
+    else openCamera(jobs.front ? 'back' : 'front'); // a side not photographed yet
+  }, [phase, jobs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The details have appeared: into the form.
+  useEffect(() => {
+    if (phase !== 'done') return;
+    const t = setTimeout(() => onDone(resultOf(jobs)), DONE_MS);
+    return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live text (our own build only): tick off each detail as it becomes readable, and take the photo by itself once
-  // everything needed has been read the same way twice in a row.
+  // everything needed has been read the same way twice in a row. Another kind of card is pointed out, never taken.
   function onText(lines: LiveLine[]) {
     if (phase !== 'camera' || busy.current) return;
+    const wrong = otherCard(lines);
+    setWrongCard(wrong);
     let key = '';
     if (side === 'front') {
       const seen = readFront(lines);
@@ -463,6 +530,7 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
       setBackSeen((s) => ({ address: s.address || seen.address, pincode: s.pincode || seen.pincode }));
       key = backComplete(seen) ? 'back' : '';
     }
+    if (wrong) key = '';
     const st = steady.current;
     st.count = key && key === st.key ? st.count + 1 : key ? 1 : 0;
     st.key = key;
@@ -479,8 +547,8 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
           </Pressable>
           <Text variant="h1">Scan Aadhaar card</Text>
           <Text variant="body" color={theme.color.text.secondary}>
-            Two photos: the front, then the back. Each is cropped to the card, straightened and read; anything unclear and
-            you'll be asked to take it again.
+            Photograph the front, then turn the card over and photograph the back. Both are read while you go, and the
+            details fill the form by themselves. Only Aadhaar cards are accepted.
           </Text>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: theme.spacing.md }}>
             <View style={{ alignItems: 'center', gap: 6 }}>
@@ -525,177 +593,150 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
     );
   }
 
-  // --- Crop ---
-  if (phase === 'crop' && photo) {
+  // --- Crop (only when the admin asks to adjust it, after a side couldn't be read) ---
+  if (phase === 'crop' && problemSide && jobs[problemSide]?.out) {
+    const job = jobs[problemSide]!;
+    const s = problemSide;
     return (
-      <View style={{ flex: 1 }}>
-        <CropEditor
-          uri={photo.uri}
-          width={photo.width}
-          height={photo.height}
-          corners={corners.chosen ?? corners.points}
-          found={corners.found}
-          onConfirm={read}
-          onRetake={() => openCamera(side)}
-        />
-        {problem ? (
-          <View style={{ position: 'absolute', left: 16, right: 16, top: 90, backgroundColor: theme.color.status.dangerBg, padding: 10, borderRadius: 10 }}>
-            <Text variant="caption" color={theme.color.status.dangerText}>
-              {problem}
-            </Text>
-          </View>
-        ) : null}
-      </View>
+      <CropEditor
+        uri={job.photo.uri}
+        width={job.photo.width}
+        height={job.photo.height}
+        corners={job.out!.corners}
+        found={job.out!.card_found}
+        onConfirm={(corners: Corners) => {
+          startReading(s, job.photo, corners);
+          setPhase('processing');
+        }}
+        onRetake={() => openCamera(s)}
+      />
     );
   }
 
-  // --- Reading / result ---
-  if ((phase === 'reading' || phase === 'finding' || phase === 'result') && photo) {
-    const failed = phase === 'result' && check && !check.ok;
+  // --- Reading both sides ---
+  if (phase === 'processing') {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: '#0E1510' }}>
         <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
           <Text variant="h2" color="#fff">
-            {phase === 'finding'
-              ? 'Finding the card…'
-              : phase === 'reading'
-                ? `Reading the ${side}…`
-                : check?.ok
-                  ? `${side === 'front' ? 'Front' : 'Back'} read`
-                  : `Let's retake the ${side}`}
+            Reading the card…
           </Text>
-          {phase === 'finding' ? (
-            <Image source={{ uri: photo.uri }} style={{ width: '100%', aspectRatio: photo.width / photo.height, borderRadius: 12, opacity: 0.85 }} />
-          ) : null}
-          {phase === 'reading' ? <Reading photo={photo} corners={corners.chosen ?? corners.points} /> : null}
-          {phase === 'result' && check ? (
+          <ReadingCard label="front" job={jobs.front} />
+          <ReadingCard label="back" job={jobs.back} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  // --- Everything read ---
+  if (phase === 'done') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0E1510' }}>
+        <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 size={26} color={GREEN} />
+            <Text variant="h2" color="#fff">
+              Aadhaar read
+            </Text>
+          </View>
+          <Done result={resultOf(jobs)} />
+          <Button label="Fill the form" icon={CheckCircle2} onPress={() => onDone(resultOf(jobs))} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  // --- A side needs another photo ---
+  if (phase === 'problem' && problemSide) {
+    const s = problemSide;
+    const job = jobs[s]!;
+    const check = job.out;
+    const wrong = !!check?.not_aadhaar;
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0E1510' }}>
+        <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
+          <Text variant="h2" color="#fff">
+            {wrong ? 'Not an Aadhaar card' : job.status === 'failed' ? `The ${s} couldn't be sent` : `Let's retake the ${s}`}
+          </Text>
+          {check ? (
             <Animated.View style={{ transform: [{ translateX: shake }] }}>
               <Result check={check} />
             </Animated.View>
           ) : null}
-          {failed && check ? (
-            <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: theme.spacing.lg, gap: theme.spacing.sm }}>
-              {check.problems.map((p) => (
-                <View key={p} style={{ flexDirection: 'row', gap: 8 }}>
-                  <XCircle size={18} color={RED} style={{ marginTop: 2 }} />
-                  <Text variant="body" style={{ flex: 1 }}>
-                    {p}
-                  </Text>
-                </View>
-              ))}
-              {check.tips.map((t) => (
-                <View key={t} style={{ flexDirection: 'row', gap: 8 }}>
-                  <Lightbulb size={18} color={theme.color.status.warningDot} style={{ marginTop: 2 }} />
-                  <Text variant="caption" color={theme.color.text.secondary} style={{ flex: 1 }}>
-                    {t}
-                  </Text>
-                </View>
-              ))}
-              <Button label="Retake photo" icon={RotateCcw} onPress={() => openCamera(side)} />
-              <Button label="Adjust the crop" variant="secondary" icon={Crop} onPress={() => setPhase('crop')} />
-              {tries[side] >= MAX_TRIES_BEFORE_SKIP ? (
-                <Button label="Continue — I'll type the missing details" variant="secondary" onPress={() => next(check, true)} />
-              ) : null}
-            </View>
-          ) : null}
-          {phase === 'result' && check?.ok ? (
-            <Button label={side === 'front' ? 'Next: the back' : 'Check all details'} icon={CheckCircle2} onPress={() => next(check, false)} />
-          ) : null}
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: theme.spacing.lg, gap: theme.spacing.sm }}>
+            {(check ? check.problems : [job.error ?? 'Something went wrong.']).map((p) => (
+              <View key={p} style={{ flexDirection: 'row', gap: 8 }}>
+                <XCircle size={18} color={RED} style={{ marginTop: 2 }} />
+                <Text variant="body" style={{ flex: 1 }}>
+                  {p}
+                </Text>
+              </View>
+            ))}
+            {(check?.tips ?? []).map((t) => (
+              <View key={t} style={{ flexDirection: 'row', gap: 8 }}>
+                <Lightbulb size={18} color={theme.color.status.warningDot} style={{ marginTop: 2 }} />
+                <Text variant="caption" color={theme.color.text.secondary} style={{ flex: 1 }}>
+                  {t}
+                </Text>
+              </View>
+            ))}
+            <Button label={wrong ? `Scan the Aadhaar ${s}` : `Retake the ${s}`} icon={RotateCcw} onPress={() => openCamera(s)} />
+            {job.status === 'failed' ? (
+              <Button
+                label="Try again"
+                variant="secondary"
+                onPress={() => {
+                  startReading(s, job.photo);
+                  setPhase('processing');
+                }}
+              />
+            ) : null}
+            {check && !wrong ? <Button label="Adjust the crop" variant="secondary" icon={Crop} onPress={() => setPhase('crop')} /> : null}
+            {check && !wrong && tries[s] >= MAX_TRIES_BEFORE_SKIP ? (
+              <Button
+                label="Continue — I'll type the missing details"
+                variant="secondary"
+                onPress={() => {
+                  setJobs((j) => ({ ...j, [s]: { ...job, accepted: true } }));
+                  afterPhoto(s);
+                }}
+              />
+            ) : null}
+          </View>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  // --- "Turn the card over" ---
+  // --- "Turn the card over" (plays, then the back camera opens) ---
   if (phase === 'flip') {
     const front = flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '90deg', '90deg'] });
     const back = flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['-90deg', '-90deg', '0deg'] });
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#0E1510', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xl, padding: theme.spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <CheckCircle2 size={22} color={GREEN} />
-          <Text variant="bodyStrong" color="#fff">
-            Front done
-          </Text>
-        </View>
-        <View style={{ width: 240, height: 240 / CARD_RATIO }}>
-          <Animated.View style={{ position: 'absolute', transform: [{ perspective: 800 }, { rotateY: front }] }}>
-            <CardDrawing side="front" width={240} />
-          </Animated.View>
-          <Animated.View style={{ position: 'absolute', transform: [{ perspective: 800 }, { rotateY: back }] }}>
-            <CardDrawing side="back" width={240} />
-          </Animated.View>
-        </View>
-        <Text variant="h2" color="#fff" align="center">
-          Now turn the card over
-        </Text>
-        <Text variant="body" color="rgba(255,255,255,0.75)" align="center">
-          The back has the address, with the father's or husband's name.
-        </Text>
-        <View style={{ alignSelf: 'stretch' }}>
-          <Button label="Photograph the back" icon={Camera} onPress={() => openCamera('back')} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  // --- Review ---
-  if (phase === 'review') {
-    const f = result.front;
-    const b = result.back;
-    const rows: [string, string | null | undefined][] = [
-      ['Name', f?.name?.value],
-      ['Aadhaar number', f?.number.value ?? b?.number.value],
-      ['Date of birth', f?.dob?.value],
-      ['Gender', f?.gender?.value],
-      ["Father's name / Care of", f?.father_name?.value ?? b?.father_name?.value],
-      ['Address', b?.address?.value],
-      ['District / State', [b?.district, b?.state].filter(Boolean).join(', ')],
-      ['Pincode', b?.pincode],
-    ];
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.color.surface.canvas }}>
-        <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md }}>
-          <Text variant="h1">Check the details</Text>
-          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            {(['front', 'back'] as Side[]).map((s) => {
-              const r = result[s];
-              return (
-                <Pressable key={s} style={{ flex: 1, gap: 4 }} onPress={() => openCamera(s)} accessibilityRole="button" accessibilityLabel={`Retake ${s}`}>
-                  {r ? (
-                    <Image source={{ uri: r.card_image }} style={{ width: '100%', aspectRatio: CARD_RATIO, borderRadius: 10, backgroundColor: '#ddd' }} />
-                  ) : (
-                    <View style={{ width: '100%', aspectRatio: CARD_RATIO, borderRadius: 10, backgroundColor: '#e3e7e3' }} />
-                  )}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    {r && !r.acceptedWithProblems ? <CheckCircle2 size={14} color={GREEN} /> : <XCircle size={14} color={RED} />}
-                    <Text variant="micro">{s === 'front' ? 'Front' : 'Back'} · tap to retake</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+      <Pressable style={{ flex: 1 }} onPress={() => openCamera('back')} accessibilityRole="button" accessibilityLabel="Photograph the back">
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#0E1510', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xl, padding: theme.spacing.lg }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 size={22} color={GREEN} />
+            <Text variant="bodyStrong" color="#fff">
+              Front taken
+            </Text>
           </View>
-          {rows.map(([label, value]) => (
-            <View key={label} style={{ gap: 2 }}>
-              <Text variant="micro" color={theme.color.text.muted}>
-                {label.toUpperCase()}
-              </Text>
-              <Text variant="bodyStrong">{value || '—'}</Text>
-            </View>
-          ))}
-          <Button label="Use these details" icon={CheckCircle2} onPress={() => onDone(result)} />
-          <Button
-            label="Start again"
-            variant="secondary"
-            icon={RotateCcw}
-            onPress={() => {
-              setResult({ front: null, back: null });
-              setTries({ front: 0, back: 0 });
-              openCamera('front');
-            }}
-          />
-        </ScrollView>
-      </SafeAreaView>
+          <View style={{ width: 240, height: 240 / CARD_RATIO }}>
+            <Animated.View style={{ position: 'absolute', transform: [{ perspective: 800 }, { rotateY: front }] }}>
+              <CardDrawing side="front" width={240} />
+            </Animated.View>
+            <Animated.View style={{ position: 'absolute', transform: [{ perspective: 800 }, { rotateY: back }] }}>
+              <CardDrawing side="back" width={240} />
+            </Animated.View>
+          </View>
+          <Text variant="h2" color="#fff" align="center">
+            Now turn the card over
+          </Text>
+          <Text variant="body" color="rgba(255,255,255,0.75)" align="center">
+            The back has the address, with the father's or husband's name.
+          </Text>
+        </SafeAreaView>
+      </Pressable>
     );
   }
 
@@ -713,12 +754,13 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
           ['Pincode', backSeen.pincode],
         ];
   const allSeen = seen.every(([, ok]) => ok);
+  const readingOther = SIDES.some((s) => s !== side && jobs[s]?.status === 'reading');
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={(e: LayoutChangeEvent) => setView({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {permission.granted ? (
         <ENGINE.View ref={camera} active torch={torch} readTextLive={ENGINE.live} onReady={() => setReady(true)} onText={onText} />
       ) : null}
-      {view.w > 0 ? <Guide view={view} done={ENGINE.live && allSeen} /> : null}
+      {view.w > 0 ? <Guide view={view} done={ENGINE.live && allSeen && !wrongCard} wrong={!!wrongCard} /> : null}
 
       <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, top: 0 }} edges={['top']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs }}>
@@ -726,8 +768,8 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
             <X size={28} color="#fff" />
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-            {(['front', 'back'] as Side[]).map((s) => (
-              <View key={s} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: result[s] ? GREEN : s === side ? '#fff' : 'rgba(255,255,255,0.35)' }} />
+            {SIDES.map((s) => (
+              <View key={s} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: jobs[s] && s !== side ? GREEN : s === side ? '#fff' : 'rgba(255,255,255,0.35)' }} />
             ))}
             <Text variant="micro" color="#fff">
               {`Step ${side === 'front' ? 1 : 2} of 2 · ${side === 'front' ? 'FRONT' : 'BACK'}`}
@@ -740,10 +782,26 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
         <Text variant="h2" color="#fff" align="center" style={{ marginTop: theme.spacing.md, paddingHorizontal: theme.spacing.lg }}>
           {side === 'front' ? 'Place the FRONT of the card in the frame' : 'Now the BACK, with the address'}
         </Text>
+        {readingOther ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: theme.spacing.xs }}>
+            <ActivityIndicator size="small" color="#fff" />
+            <Text variant="micro" color="rgba(255,255,255,0.8)">
+              {`Reading the ${other(side)} meanwhile`}
+            </Text>
+          </View>
+        ) : null}
       </SafeAreaView>
 
       <SafeAreaView style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} edges={['bottom']}>
         <View style={{ padding: theme.spacing.lg, gap: theme.spacing.md, alignItems: 'center' }}>
+          {wrongCard ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: RED, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+              <AlertTriangle size={18} color="#fff" />
+              <Text variant="bodyStrong" color="#fff" style={{ flexShrink: 1 }}>
+                {`This is a ${wrongCard}. Scan only the Aadhaar card.`}
+              </Text>
+            </View>
+          ) : null}
           {problem ? (
             <Text variant="caption" color="#FFB4B4" align="center">
               {problem}
@@ -760,7 +818,7 @@ export function AadhaarCapture({ token, onDone, onClose }: { token: string; onDo
               </>
             )}
           </View>
-          {ENGINE.live ? (
+          {ENGINE.live && !wrongCard ? (
             <Text variant="caption" color="rgba(255,255,255,0.8)" align="center">
               The photo is taken by itself once everything is readable.
             </Text>

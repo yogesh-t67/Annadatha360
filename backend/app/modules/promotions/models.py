@@ -60,8 +60,16 @@ class Promotion(TimestampMixin, Base):
     gst_paise: Mapped[int] = mapped_column(Integer)
     total_paise: Mapped[int] = mapped_column(Integer)
 
-    # pending_payment → paid (runs from starts_at to ends_at) | cancelled
+    # Bought by the vendor: pending_payment → paid (runs from starts_at to ends_at) | cancelled.
+    # Made by Annadata's team: in_review → (approved) pending_payment → paid, or rejected | cancelled. A free ad goes
+    # from in_review straight to paid (a ₹0 "free" payment).
     status: Mapped[str] = mapped_column(String(16), default="pending_payment", index=True)
+    complimentary_reason: Mapped[str | None] = mapped_column(String(300))  # set: a free ad, and why
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("erp_users.id", ondelete="SET NULL"))
+    review_note: Mapped[str | None] = mapped_column(String(300))  # why it was rejected
+    # Paused by Annadata: hidden from farmers until resumed. The end date doesn't move (edit it to give days back).
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,9 +1,11 @@
 import random
+import secrets
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.core.security import utcnow
@@ -17,7 +19,11 @@ from app.modules.iam.models import ErpUser
 from app.modules.promotions import gateway, rules, translate
 from app.modules.promotions.models import Promotion, PromotionPayment, PromotionRate
 from app.modules.promotions.schemas import (
+    AdEditIn,
+    AdminPromotionIn,
     AdminPromotionOut,
+    DistrictOut,
+    OfflinePaymentIn,
     PayIn,
     PaymentOut,
     PromotionIn,
@@ -55,9 +61,11 @@ def status_of(p: Promotion, now: datetime | None = None) -> str:
     if p.status != "paid":
         return p.status
     now = now or utcnow()
-    if now < _aware(p.starts_at):
-        return "scheduled"
-    return "ended" if now >= _aware(p.ends_at) else "live"
+    if now >= _aware(p.ends_at):
+        return "ended"
+    if p.paused_at is not None:
+        return "paused"
+    return "scheduled" if now < _aware(p.starts_at) else "live"
 
 
 def _variant(listing: CatalogListing, variant_id: int | None) -> CatalogVariant | None:
@@ -145,6 +153,8 @@ def promotion_out(db: Session, p: Promotion) -> PromotionOut:
         showing_reason=showing_reason(vendor, listing, p) if status == "live" else None,
         removed_at=_aware(p.removed_at),
         removed_reason=p.removed_reason,
+        complimentary_reason=p.complimentary_reason,
+        paused_at=_aware(p.paused_at),
         payment=payment,
         created_at=_aware(p.created_at),
     )
@@ -154,13 +164,25 @@ def admin_out(db: Session, p: Promotion) -> AdminPromotionOut:
     vendor = db.get(Vendor, p.vendor_id)
     creator = _user(db, p.created_by_id)
     remover = _user(db, p.removed_by_id)
+    reviewer = _user(db, p.reviewed_by_id)
+    listing = db.get(CatalogListing, p.listing_id)
     return AdminPromotionOut(
         **promotion_out(db, p).model_dump(),
         vendor_id=vendor.public_id,
         vendor_name=vendor.trade_name,
         vendor_phone=vendor.contact_phone,
         created_by_name=creator.full_name if creator else None,
+        created_by_user_id=creator.public_id if creator else None,
         removed_by_name=remover.full_name if remover else None,
+        reviewed_by_name=reviewer.full_name if reviewer else None,
+        reviewed_at=_aware(p.reviewed_at),
+        review_note=p.review_note,
+        listing_districts=[
+            DistrictOut(
+                code=a.district_code, name=vendor_rules.DISTRICT_CODES.get(a.district_code, (a.district_code, ""))[0]
+            )
+            for a in listing.areas
+        ],
     )
 
 
@@ -175,10 +197,10 @@ def create(db: Session, principal: Principal, vendor: Vendor, body: PromotionIn)
     listing = catalog_service.get_own_listing(db, vendor, body.listing_id)
     reason = catalog_service.hidden_reason(vendor, listing)
     if reason:
-        raise AppError(422, "listing_not_visible", f"Farmers can't see this listing yet: {reason}")
+        raise AppError(422, "listing_not_visible", f"Farmers can't see this product yet: {reason}")
     variant = next((v for v in listing.variants if v.public_id == body.variant_id), None)
     if variant is None:
-        raise AppError(422, "variant_not_found", "Choose one of this listing's packs or rates", {"field": "variant_id"})
+        raise AppError(422, "variant_not_found", "Choose one of this product's packs or rates", {"field": "variant_id"})
 
     offer = None
     if body.tag == "offer":
@@ -196,7 +218,7 @@ def create(db: Session, principal: Principal, vendor: Vendor, body: PromotionIn)
     outside = [c for c in codes if c not in allowed]
     if outside:
         raise AppError(
-            422, "district_not_offered", "This listing isn't offered in some of these districts", {"districts": outside}
+            422, "district_not_offered", "This product isn't offered in some of these districts", {"districts": outside}
         )
 
     _, unit_days, max_quantity = rules.PLANS[body.plan]
@@ -247,6 +269,13 @@ def pay(db: Session, principal: Principal, p: Promotion, body: PayIn) -> Promoti
     if p.status != "pending_payment":
         raise AppError(409, "not_payable", "This promotion was cancelled. Create a new one.")
     charge = gateway.charge(p.total_paise, body)
+    return _start(db, principal, p, p.total_paise, body.method, charge)
+
+
+def _start(
+    db: Session, principal: Principal, p: Promotion, amount_paise: int, method: str, charge: gateway.Charge
+) -> PromotionPayment:
+    """Records the payment and starts the promotion now (or on its start date)."""
     now = utcnow()
     p.starts_at = max(now, datetime.combine(p.start_date, time(), IST).astimezone(UTC))
     p.ends_at = p.starts_at + timedelta(days=p.days)
@@ -258,8 +287,8 @@ def pay(db: Session, principal: Principal, p: Promotion, body: PayIn) -> Promoti
     payment = PromotionPayment(
         promotion_id=p.id,
         vendor_id=p.vendor_id,
-        amount_paise=p.total_paise,
-        method=body.method,
+        amount_paise=amount_paise,
+        method=method,
         method_detail=charge.method_detail,
         gateway=charge.gateway,
         gateway_order_id=charge.order_id,
@@ -269,6 +298,126 @@ def pay(db: Session, principal: Principal, p: Promotion, body: PayIn) -> Promoti
     )
     db.add(payment)
     return payment
+
+
+# ---------- Ads made by Annadata's team (admin panel) ----------
+
+
+def get_any(db: Session, public_id: str) -> Promotion:
+    p = db.scalar(select(Promotion).where(Promotion.public_id == public_id))
+    if p is None:
+        raise not_found("promotion")
+    return p
+
+
+def admin_create(db: Session, principal: Principal, body: AdminPromotionIn) -> Promotion:
+    """The same checks and price as a vendor's own ad, made for the vendor; it waits for approval."""
+    vendor = db.scalar(select(Vendor).where(Vendor.public_id == body.vendor_id))
+    if vendor is None:
+        raise not_found("vendor")
+    p = create(db, principal, vendor, body)
+    p.status = "in_review"
+    p.complimentary_reason = (body.complimentary_reason or "").strip() or None
+    return p
+
+
+def approve(db: Session, principal: Principal, p: Promotion) -> None:
+    """A paid ad then waits for the payment; a free ad starts at once."""
+    if p.status != "in_review":
+        raise AppError(409, "not_in_review", "This ad isn't waiting for approval")
+    if get_settings().ads_two_person_approval and p.created_by_id == principal.user.id:
+        raise AppError(403, "own_ad", "Another admin has to approve an ad you made")
+    p.reviewed_at, p.reviewed_by_id = utcnow(), principal.user.id
+    if p.complimentary_reason:
+        free = gateway.Charge("offline", "free", f"free_{secrets.token_hex(7)}", p.complimentary_reason[:80])
+        _start(db, principal, p, 0, rules.FREE, free)
+    else:
+        p.status = "pending_payment"
+
+
+def reject(principal: Principal, p: Promotion, reason: str) -> None:
+    if p.status != "in_review":
+        raise AppError(409, "not_in_review", "This ad isn't waiting for approval")
+    p.status = "rejected"
+    p.reviewed_at, p.reviewed_by_id, p.review_note = utcnow(), principal.user.id, reason.strip()
+
+
+def record_payment(db: Session, principal: Principal, p: Promotion, body: OfflinePaymentIn) -> PromotionPayment:
+    """Money Annadata's team collected (cash, UPI, bank transfer, cheque). The ad then runs."""
+    if p.status == "in_review":
+        raise AppError(409, "not_approved", "This ad has to be approved first")
+    if p.status != "pending_payment":
+        raise AppError(409, "not_payable", "This ad isn't waiting for a payment")
+    reference = (body.reference or "").strip()
+    if body.method != "cash" and not reference:
+        raise AppError(422, "reference_required", "Enter the UTR, cheque or receipt number", {"field": "reference"})
+    detail = reference or "Cash"
+    charge = gateway.Charge("offline", "offline", f"off_{secrets.token_hex(7)}", detail[:80])
+    return _start(db, principal, p, p.total_paise, body.method, charge)
+
+
+def pause(p: Promotion) -> None:
+    if status_of(p) not in ("live", "scheduled"):
+        raise AppError(409, "not_pausable", "Only a running or scheduled ad can be paused")
+    p.paused_at = utcnow()
+
+
+def resume(p: Promotion) -> None:
+    if status_of(p) != "paused":
+        raise AppError(409, "not_paused", "This ad isn't paused")
+    p.paused_at = None
+
+
+def edit(db: Session, p: Promotion, body: AdEditIn) -> None:
+    """Headline, offer price, districts and (once paid) the last day. The price is worked out again only while the
+    ad isn't paid; a paid ad keeps its receipt."""
+    state = status_of(p)
+    if state in ("cancelled", "rejected", "removed", "ended"):
+        raise AppError(409, "not_editable", "This ad can't be changed any more")
+    listing = db.get(CatalogListing, p.listing_id)
+    given = body.model_fields_set
+    if "headline" in given:
+        p.headline = (body.headline or "").strip() or None
+    if "offer_price_paise" in given:
+        if p.tag != "offer" or body.offer_price_paise is None:
+            raise AppError(422, "not_an_offer", "Only an offer ad has an offer price", {"field": "offer_price_paise"})
+        if body.offer_price_paise > (p.mrp_paise or p.price_paise):
+            raise AppError(
+                422, "offer_above_mrp", "The offer price can't be more than the MRP", {"field": "offer_price_paise"}
+            )
+        p.offer_price_paise = body.offer_price_paise
+    if body.district_codes is not None:
+        codes = list(dict.fromkeys(body.district_codes))
+        outside = [c for c in codes if c not in {a.district_code for a in listing.areas}]
+        if outside:
+            raise AppError(
+                422,
+                "district_not_offered",
+                "This product isn't offered in some of these districts",
+                {"districts": outside},
+            )
+        p.district_codes = codes
+        if p.status in ("in_review", "pending_payment"):
+            q = rules.quote(rates(db), p.placement, p.plan, p.quantity, len(codes))
+            p.rate_paise, p.subtotal_paise, p.discount_paise = q.rate_paise, q.subtotal_paise, q.discount_paise
+            p.gst_paise, p.total_paise = q.gst_paise, q.total_paise
+    if body.end_date is not None:
+        if p.status != "paid":
+            raise AppError(422, "not_paid", "The end date can be changed once the ad is paid", {"field": "end_date"})
+        ends_at = datetime.combine(body.end_date + timedelta(days=1), time(), IST).astimezone(UTC)  # runs all that day
+        if ends_at <= max(utcnow(), _aware(p.starts_at)):
+            raise AppError(
+                422, "bad_end_date", "The last day has to be after today and the start", {"field": "end_date"}
+            )
+        if body.end_date > today_ist() + timedelta(days=rules.MAX_EDIT_AHEAD_DAYS):
+            raise AppError(
+                422,
+                "bad_end_date",
+                f"The last day can be up to {rules.MAX_EDIT_AHEAD_DAYS} days away",
+                {"field": "end_date"},
+            )
+        p.ends_at = ends_at
+    translate.fill(db, p, translate.english_of(p, listing, db.get(Vendor, p.vendor_id)))
 
 
 # ---------- Farmer app ----------
@@ -299,6 +448,7 @@ def live_ads(db: Session, district_code: str, lang: str) -> list[AdOut]:
         .where(
             Promotion.status == "paid",
             Promotion.removed_at.is_(None),
+            Promotion.paused_at.is_(None),
             Promotion.starts_at <= now,
             Promotion.ends_at > now,
         )
@@ -353,6 +503,7 @@ def ad_page(db: Session, public_id: str, lang: str) -> AdPageOut:
         p is None
         or p.status != "paid"
         or p.removed_at is not None
+        or p.paused_at is not None
         or not (_aware(p.starts_at) <= now < _aware(p.ends_at))
     ):
         raise not_found("Ad")

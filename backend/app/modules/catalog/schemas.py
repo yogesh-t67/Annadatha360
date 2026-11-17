@@ -95,6 +95,18 @@ class AdminListingOut(ListingOut):
     vendor_status: str
 
 
+class AdminVendorProductsOut(BaseModel):
+    """One vendor on the admin Products page, with how many of its products are in each state."""
+
+    vendor_id: str
+    vendor_name: str
+    vendor_status: str
+    district_code: str | None
+    total: int
+    pending: int
+    removed: int
+
+
 class RemoveIn(BaseModel):
     reason: str = Field(min_length=10, max_length=2000)  # emailed to the vendor
 

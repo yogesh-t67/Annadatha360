@@ -87,7 +87,7 @@ export default function PromotionPage() {
               {p.status === "ended" && `Ran ${fmtDate(p.starts_at)} – ${fmtDate(p.ends_at)}`}
               {p.status === "pending_payment" && "Pay to put this ad in the farmer app"}
               {p.status === "cancelled" && "Cancelled before payment"}
-              {p.status === "removed" && `Taken down by Annadata on ${fmtDate(p.removed_at)}`}
+              {p.status === "removed" && `Taken down by AgriMart on ${fmtDate(p.removed_at)}`}
             </p>
           </div>
           {p.status === "pending_payment" && (
@@ -109,7 +109,7 @@ export default function PromotionPage() {
       {p.status === "removed" && (
         <div className="mb-5 print:hidden">
           <Alert kind="error">
-            Annadata took this ad down: {p.removed_reason}. Contact Annadata support if you have questions about it or your payment.
+            AgriMart took this ad down: {p.removed_reason}. Contact AgriMart support if you have questions about it or your payment.
           </Alert>
         </div>
       )}

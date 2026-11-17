@@ -6,9 +6,19 @@ export type PlacementCode = "top_banner" | "home_feed";
 export type PlacementChoice = PlacementCode | "both";
 export type PlanCode = "daily" | "weekly" | "monthly";
 export type Tag = "offer" | "new" | "none";
-export type PromotionStatus = "pending_payment" | "scheduled" | "live" | "ended" | "cancelled" | "removed";
+export type PromotionStatus =
+  | "in_review"
+  | "rejected"
+  | "pending_payment"
+  | "scheduled"
+  | "live"
+  | "paused"
+  | "ended"
+  | "cancelled"
+  | "removed";
 
 export type PromoteOptions = {
+  vendor_name: string;
   placements: { code: PlacementCode; name: string; description: string; rates: Record<PlanCode, number> }[];
   plans: { code: PlanCode; name: string; days: number; max_quantity: number }[];
   both_discount_percent: number;
@@ -43,7 +53,8 @@ export type Payment = {
   id: string;
   receipt_no: string;
   amount_paise: number;
-  method: "upi" | "card" | "netbanking";
+  /** Online: upi, card, netbanking. Collected by the team: cash, upi, bank, cheque. A free ad: free. */
+  method: string;
   method_name: string;
   method_detail: string;
   gateway: string;
@@ -98,6 +109,9 @@ export type Promotion = {
   showing_reason: string | null;
   removed_at: string | null;
   removed_reason: string | null;
+  /** Set: a free ad, and why. */
+  complimentary_reason: string | null;
+  paused_at: string | null;
   payment: Payment | null;
   created_at: string;
 };
@@ -107,8 +121,40 @@ export type AdminPromotion = Promotion & {
   vendor_name: string;
   vendor_phone: string | null;
   created_by_name: string | null;
+  created_by_user_id: string | null;
   removed_by_name: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  /** Why it was rejected. */
+  review_note: string | null;
+  /** Where the product is offered: the districts the ad can be moved to. */
+  listing_districts: { code: string; name: string }[];
 };
+
+/** An approved vendor, for choosing whose ad to make. */
+export type AdVendor = { id: string; name: string; phone: string | null; district: string | null };
+
+/** The body that creates an ad (vendor checkout and admin panel). */
+export type AdBody = {
+  listing_id: string;
+  variant_id: string;
+  tag: Tag;
+  offer_price_paise: number | null;
+  headline: string | null;
+  placement: PlacementChoice;
+  plan: PlanCode;
+  quantity: number;
+  district_codes: string[];
+  start_date: string | null;
+  telugu: AdTelugu;
+};
+
+export const OFFLINE_METHODS = [
+  { value: "cash", label: "Cash" },
+  { value: "upi", label: "UPI" },
+  { value: "bank", label: "Bank transfer" },
+  { value: "cheque", label: "Cheque" },
+] as const;
 
 export type PromotionSummary = {
   revenue_paise: number;
@@ -120,6 +166,8 @@ export type PromotionSummary = {
   pending_count: number;
   removed_count: number;
   vendors_count: number;
+  review_count: number;
+  two_person_approval: boolean;
 };
 
 export type Rate = {
@@ -132,12 +180,15 @@ export type Rate = {
 };
 
 export const STATUS: Record<PromotionStatus, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "brand" }> = {
+  in_review: { label: "Waiting for approval", tone: "warning" },
+  rejected: { label: "Rejected", tone: "danger" },
   live: { label: "Live", tone: "success" },
+  paused: { label: "Paused", tone: "neutral" },
   scheduled: { label: "Scheduled", tone: "brand" },
   pending_payment: { label: "Payment pending", tone: "warning" },
   ended: { label: "Ended", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "neutral" },
-  removed: { label: "Removed by Annadata", tone: "danger" },
+  removed: { label: "Removed by AgriMart", tone: "danger" },
 };
 
 /** "₹1,299" (no paise unless there are some). */

@@ -7,7 +7,7 @@ import { Logo, PlainCards } from "@/components/ui";
 
 const STEPS = [
   { title: "Register", text: "Your shop and a password, in a minute" },
-  { title: "Get approved", text: "Annadata checks your GSTIN, PAN and licences" },
+  { title: "Get approved", text: "AgriMart checks your GSTIN, PAN and licences" },
   { title: "Start selling", text: "Farmers in your districts find you in the app" },
 ];
 
@@ -61,7 +61,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             Grow your business with the <span className="text-amber300">farmers</span> of Andhra Pradesh and Telangana.
           </h2>
           <p className="auth-in mt-4 hidden max-w-lg text-lg text-white/80 lg:block" style={{ animationDelay: "0.25s" }}>
-            List your seeds, fertilisers, machines and services once. Farmers in your districts find you in the Annadata 360 app.
+            List your seeds, fertilisers, machines and services once. Farmers in your districts find you in the AgriMart app.
           </p>
 
           {/* How it works: a real order, so the steps are numbered */}
@@ -94,7 +94,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </section>
       </div>
 
-      <p className="mx-auto w-full max-w-7xl px-5 pb-5 text-center text-micro text-white/55 sm:px-8 lg:px-12 lg:text-left">© Annadata 360 · Vendor portal and admin</p>
+      <p className="mx-auto w-full max-w-7xl px-5 pb-5 text-center text-micro text-white/55 sm:px-8 lg:px-12 lg:text-left">© AgriMart · Vendor portal and admin</p>
     </main>
   );
 }
