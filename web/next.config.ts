@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   // (Cache Components is for public pages with static parts; it stays off here).
   output: "standalone", // small self-contained server for the Docker image
   poweredByHeader: false,
+  experimental: {
+    agentUpgrade: "security", // Next.js suggests only security upgrades
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
