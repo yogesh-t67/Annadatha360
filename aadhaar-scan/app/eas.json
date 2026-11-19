@@ -8,20 +8,20 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://example.invalid"
+        "EXPO_PUBLIC_API_BASE_URL": "https://aadhaar-scan.187.127.186.5.sslip.io"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://example.invalid"
+        "EXPO_PUBLIC_API_BASE_URL": "https://aadhaar-scan.187.127.186.5.sslip.io"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://example.invalid"
+        "EXPO_PUBLIC_API_BASE_URL": "https://aadhaar-scan.187.127.186.5.sslip.io"
       }
     }
   },

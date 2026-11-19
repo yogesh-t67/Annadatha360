@@ -185,6 +185,8 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
     body = JSON.stringify(opts.body);
   }
 
+  if (opts.form) return finish<T>(path, await sendForm(`${ROOT}${path}`, opts.method ?? 'POST', headers, opts.form, opts.timeoutMs ?? 30000), opts);
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30000);
   let res: Response;
@@ -201,7 +203,28 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
   } finally {
     clearTimeout(timer);
   }
+  return finish<T>(path, res, opts);
+}
 
+/**
+ * Photo uploads go through React Native's XMLHttpRequest: Expo SDK 57 replaces the global fetch with expo/fetch,
+ * which can't send a file part ({uri, name, type}) — the upload fails before it leaves the phone.
+ */
+function sendForm(url: string, method: string, headers: Record<string, string>, form: FormData, timeoutMs: number) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.timeout = timeoutMs;
+    xhr.onload = () => resolve(new Response(xhr.responseText, { status: xhr.status }));
+    xhr.ontimeout = () => reject(new ApiError(0, 'timeout', 'The server took too long to answer. Please try again.'));
+    xhr.onerror = () =>
+      reject(new ApiError(0, 'network', "Can't reach the server. Check the internet connection and try again."));
+    xhr.send(form);
+  });
+}
+
+async function finish<T>(path: string, res: Response, opts: Options): Promise<T> {
   let data: unknown = null;
   const text = await res.text();
   if (text) {

@@ -80,23 +80,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [forget]);
 
+  // Stable across renders: screens refresh with it when they come into view, and a new function every time `me`
+  // changed made that refresh run again, in a loop.
+  const refreshMe = useCallback(async () => {
+    if (token.current) setMe(await api.me());
+  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => keep(await api.login(email.trim(), password)),
+    [keep],
+  );
+  const changePassword = useCallback(
+    async (current: string, next: string) => keep(await api.changePassword(current, next)),
+    [keep],
+  );
+  const logout = useCallback(async () => {
+    setSwitchOff(null);
+    await forget();
+  }, [forget]);
+  const dismissSwitchOff = useCallback(() => setSwitchOff(null), []);
+
   const value = useMemo<AuthState>(
-    () => ({
-      ready,
-      me,
-      switchOff,
-      login: async (email, password) => keep(await api.login(email.trim(), password)),
-      changePassword: async (current, next) => keep(await api.changePassword(current, next)),
-      refreshMe: async () => {
-        if (token.current) setMe(await api.me());
-      },
-      logout: async () => {
-        setSwitchOff(null);
-        await forget();
-      },
-      dismissSwitchOff: () => setSwitchOff(null),
-    }),
-    [ready, me, switchOff, keep, forget],
+    () => ({ ready, me, switchOff, login, changePassword, refreshMe, logout, dismissSwitchOff }),
+    [ready, me, switchOff, login, changePassword, refreshMe, logout, dismissSwitchOff],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
