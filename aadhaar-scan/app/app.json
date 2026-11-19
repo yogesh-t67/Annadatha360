@@ -10,24 +10,37 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.annadata360.aadhaarscan",
       "infoPlist": {
-        "NSCameraUsageDescription": "Annadata Aadhaar Scan uses the camera to photograph the front and back of an Aadhaar card, with the card holder's consent."
+        "NSCameraUsageDescription": "Annadata 360 uses the camera to photograph the front and back of an Aadhaar card."
       }
     },
     "android": {
       "package": "com.annadata360.aadhaarscan",
-      "permissions": ["android.permission.CAMERA"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
-      "predictiveBackGestureEnabled": false
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png"
+      }
     },
     "plugins": [
       [
         "expo-camera",
         {
-          "cameraPermission": "Annadata Aadhaar Scan uses the camera to photograph the front and back of an Aadhaar card, with the card holder's consent.",
+          "cameraPermission": "Annadata 360 uses the camera to photograph the front and back of an Aadhaar card.",
           "recordAudioAndroid": false
         }
       ],
       "expo-secure-store"
-    ]
+    ],
+    "icon": "./assets/icon.png",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
   }
 }

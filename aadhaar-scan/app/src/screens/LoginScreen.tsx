@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage, isSwitchOff } from '../api';
 import { useAuth } from '../auth';
 import { Button, ErrorText, Field } from '../components/ui';
 import { colors, font, space } from '../theme';
+
+const LOGO = require('../../assets/logo.jpg');
 
 export function LoginScreen() {
   const { login } = useAuth();
@@ -35,11 +37,7 @@ export function LoginScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
           <View style={styles.brand}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>A</Text>
-            </View>
-            <Text style={styles.title}>Annadata Aadhaar Scan</Text>
-            <Text style={styles.sub}>Staff login</Text>
+            <Image source={LOGO} style={styles.logo} resizeMode="contain" accessibilityLabel="Annadata 360" />
           </View>
 
           <Field
@@ -78,18 +76,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   wrap: { padding: space.xl, flexGrow: 1, justifyContent: 'center' },
   brand: { alignItems: 'center', marginBottom: space.xxl },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-  },
-  logoText: { color: colors.white, fontSize: 32, fontWeight: '800' },
-  title: { fontSize: font.title, fontWeight: '800', color: colors.text },
-  sub: { fontSize: font.body, color: colors.muted, marginTop: space.xs },
+  logo: { width: 180, height: 180 },
   show: { minHeight: 32, paddingHorizontal: space.sm },
   foot: { marginTop: space.xl, textAlign: 'center', color: colors.muted, fontSize: font.small },
 });
