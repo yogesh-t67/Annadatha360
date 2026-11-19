@@ -1,0 +1,33 @@
+# Annadata Aadhaar Scan: its own server and its OWN database (nothing shared with the farmer app or the ERP).
+#   docker compose -p aadhaar-scan up -d --build
+# The server listens on 127.0.0.1:${AADHAAR_SCAN_PORT} only; put nginx (HTTPS) in front of it.
+# .env (never committed) holds DATA_KEY, LOOKUP_KEY, JWT_SECRET, POSTGRES_PASSWORD and the first admin.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: aadhaar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: aadhaar_scan
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aadhaar -d aadhaar_scan"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://aadhaar:${POSTGRES_PASSWORD}@db:5432/aadhaar_scan
+    ports:
+      - "127.0.0.1:${AADHAAR_SCAN_PORT:-8030}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

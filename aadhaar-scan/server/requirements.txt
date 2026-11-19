@@ -1,0 +1,17 @@
+fastapi>=0.143,<1.0
+uvicorn[standard]>=0.54
+sqlalchemy>=2.1,<2.2
+alembic>=1.20
+psycopg[binary]>=3.3
+pydantic>=2.14
+pydantic-settings>=2.16
+pyjwt>=2.15
+python-multipart>=0.0.32
+argon2-cffi>=23.1
+cryptography>=44
+# Reading the card: QR codes, images, and text (OCR) on the server — no AI service, no internet
+zxing-cpp>=3.1
+pillow>=11
+numpy>=2
+rapidocr>=3.10
+onnxruntime>=1.31

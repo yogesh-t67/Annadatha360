@@ -1,0 +1,253 @@
+"""Scanning: a photo of one side of the card in, everything read from it out. Nothing is saved here.
+
+- Front: the full 12-digit number, name, father's name, date of birth, gender (read from the print).
+- Back: the address (read from the print), and the big QR code: UIDAI-signed name, date of birth, gender, address,
+  the holder's photo and the number's last 4 digits. The server checks UIDAI's signature itself and returns a
+  signed receipt, so a saved card can say "verified by UIDAI" on the server's word, not the app's.
+"""
+
+import base64
+import hashlib
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+
+import jwt
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+
+from app.access import P
+from app.config import get_settings
+from app.db import DbSession
+from app.deps import Current, audit, require, require_switch
+from app.errors import AppError
+from app.reader import aadhaar, aadhaar_front, aadhaar_scan, pan
+from app.reader.images import MAX_UPLOAD_BYTES, find_qr_texts, open_image
+
+router = APIRouter(
+    prefix="/api/scan",
+    tags=["scan"],
+    dependencies=[require_switch("scanning", "Scanning is switched off by the admin for now.")],
+)
+
+Scanner = Annotated[Current, Depends(require(P.SCAN))]
+RECEIPT_AUDIENCE = "aadhaar-qr"
+RECEIPT_HOURS = 2
+
+
+class FieldOut(BaseModel):
+    value: str | None
+    confidence: float
+    check: bool  # True: look at this one closely before saving
+    note: str | None = None
+
+
+class QrOut(BaseModel):
+    signature: str  # verified (UIDAI's signature checks out) | not_verified | unsigned (cards printed before 2019)
+    signed_by: str | None
+    name: str
+    dob: str | None
+    gender: str | None
+    care_of: str | None
+    address: str | None
+    district: str | None
+    state: str | None
+    pincode: str | None
+    last4: str | None
+    photo: str | None  # data: URL of the holder's photo in the QR
+    receipt: str  # send back when saving the card
+
+
+class ScanOut(BaseModel):
+    side: Literal["front", "back"]
+    ok: bool  # everything needed from this side was read; otherwise retake (see problems)
+    problems: list[str]
+    tips: list[str]
+    detected_side: str | None
+    card_image: str  # the card, cut out and straightened (data: URL); send back when saving to keep it
+    number: FieldOut  # the FULL number "1234 5678 9012" (or "XXXX XXXX 1234" on a masked card)
+    number_valid: bool
+    masked: bool
+    last4: str | None
+    name: FieldOut | None
+    father_name: FieldOut | None
+    dob: FieldOut | None
+    gender: FieldOut | None
+    address: FieldOut | None
+    district: str | None
+    state: str | None
+    pincode: str | None
+    qr: QrOut | None  # the card's QR, when it was in the photo
+    qr_mismatch: list[str]  # where the printed card disagrees with its own QR
+    not_aadhaar: bool
+    looks_like: str | None
+
+
+class NumberCheckIn(BaseModel):
+    number: str = Field(max_length=30)
+    qr_last4: str | None = Field(default=None, pattern=r"^\d{4}$")
+
+
+class NumberCheckOut(BaseModel):
+    valid: bool
+    formatted: str | None
+    warnings: list[str]
+
+
+async def _read(file: UploadFile) -> bytes:
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    return data
+
+
+def get_ocr():
+    """Tests swap in a fake reader."""
+    return pan.rapidocr_read
+
+
+def _first_aadhaar_qr(texts: list[str]) -> aadhaar.AadhaarDetails | None:
+    for text in texts:
+        try:
+            return aadhaar.read_qr_text(text)
+        except AppError:
+            continue
+    return None
+
+
+def make_receipt(qr: aadhaar.AadhaarDetails, me: Current) -> str:
+    photo_hash = hashlib.sha256(qr.photo_png).hexdigest() if qr.photo_png else None
+    payload = {
+        "aud": RECEIPT_AUDIENCE,
+        "sub": me.user.public_id,
+        "exp": datetime.now(UTC) + timedelta(hours=RECEIPT_HOURS),
+        "signature": qr.signature,
+        "signed_by": qr.signed_by,
+        "name": qr.name,
+        "dob": qr.dob,
+        "gender": qr.gender,
+        "last4": qr.last4,
+        "photo_sha256": photo_hash,
+    }
+    return jwt.encode(payload, get_settings().jwt_secret, algorithm="HS256")
+
+
+def read_receipt(token: str, me: Current) -> dict:
+    try:
+        claims = jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"], audience=RECEIPT_AUDIENCE)
+    except jwt.ExpiredSignatureError:
+        raise AppError(422, "qr_receipt_expired", "The QR scan is too old. Scan the back of the card again.") from None
+    except jwt.PyJWTError:
+        raise AppError(422, "bad_qr_receipt", "The QR scan couldn't be confirmed. Scan the back again.") from None
+    if claims.get("sub") != me.user.public_id:
+        raise AppError(422, "bad_qr_receipt", "The QR scan couldn't be confirmed. Scan the back again.")
+    return claims
+
+
+def _qr_out(qr: aadhaar.AadhaarDetails, me: Current) -> QrOut:
+    return QrOut(
+        signature=qr.signature,
+        signed_by=qr.signed_by,
+        name=qr.name,
+        dob=qr.dob,
+        gender=qr.gender,
+        care_of=qr.care_of,
+        address=qr.address,
+        district=qr.district,
+        state=qr.state,
+        pincode=qr.pincode,
+        last4=qr.last4,
+        photo=qr.photo_data_url,
+        receipt=make_receipt(qr, me),
+    )
+
+
+def _field(f) -> FieldOut | None:
+    return FieldOut(**asdict(f)) if f is not None else None
+
+
+def _upright(ocr):
+    """The card is straightened before it is read, so the real OCR can skip its rotation check."""
+    return (lambda img: ocr(img, upright=True)) if ocr is pan.rapidocr_read else ocr
+
+
+def _scan(side: str, img, ocr) -> tuple[aadhaar_scan.Scan, aadhaar.AadhaarDetails | None]:
+    qr = _first_aadhaar_qr(find_qr_texts(img))
+    result = aadhaar_scan.scan_side(side, img, None, _upright(ocr))
+    return result, qr
+
+
+@router.post("/check-number", response_model=NumberCheckOut)
+def check_number(_: Scanner, body: NumberCheckIn):
+    """Checks a 12-digit number typed or corrected by hand (its check digit, and the QR's last 4)."""
+    digits = "".join(ch for ch in body.number if ch.isdigit())
+    valid, warnings = aadhaar_front.check_number(digits, body.qr_last4)
+    formatted = aadhaar_front.fmt(digits) if len(digits) == 12 else None
+    return NumberCheckOut(valid=valid, formatted=formatted, warnings=warnings)
+
+
+@router.post("/{side}", response_model=ScanOut)
+async def scan_side(
+    side: Literal["front", "back"],
+    me: Scanner,
+    db: DbSession,
+    request: Request,
+    file: Annotated[UploadFile, File(description="Photo of one side of the Aadhaar card")],
+    ocr=Depends(get_ocr),
+):
+    img = open_image(await _read(file))
+    result, qr = await run_in_threadpool(_scan, side, img, ocr)
+    del img
+
+    if not result.not_aadhaar and side == "front" and result.number.value and not result.masked:
+        valid, warnings = aadhaar_front.check_number(result.number.value, qr.last4 if qr else None)
+        result.number_valid = valid
+        if warnings and result.number.note is None:
+            result.number.note = "; ".join(warnings)
+
+    mismatch = aadhaar_front.compare_with_qr(result, qr) if qr and side == "front" and not result.not_aadhaar else []
+    audit(db, "scan", me.user, request, side=side, ok=result.ok, qr=qr.signature if qr else None)
+    db.commit()
+
+    return ScanOut(
+        side=side,
+        ok=result.ok,
+        problems=result.problems,
+        tips=result.tips,
+        detected_side=result.detected_side,
+        card_image=result.card_image,
+        number=FieldOut(**asdict(result.number)),
+        number_valid=result.number_valid,
+        masked=result.masked,
+        last4=result.last4,
+        name=_field(result.name),
+        father_name=_field(result.father_name),
+        dob=_field(result.dob),
+        gender=_field(result.gender),
+        address=_field(result.address),
+        district=result.district,
+        state=result.state,
+        pincode=result.pincode,
+        qr=_qr_out(qr, me) if qr and not result.not_aadhaar else None,
+        qr_mismatch=mismatch,
+        not_aadhaar=result.not_aadhaar,
+        looks_like=result.looks_like,
+    )
+
+
+def photo_bytes(data_url: str | None, max_bytes: int, kinds=("image/jpeg", "image/png")) -> bytes | None:
+    """A data: URL sent back by the app → bytes, checked to be a small JPEG/PNG."""
+    if not data_url:
+        return None
+    head, _, b64 = data_url.partition(",")
+    if not head.startswith("data:") or ";base64" not in head or head[5:].split(";")[0] not in kinds:
+        raise AppError(422, "bad_image", "A card photo is not in the expected format")
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except ValueError:
+        raise AppError(422, "bad_image", "A card photo is not in the expected format") from None
+    if len(raw) > max_bytes:
+        raise AppError(413, "image_too_large", "A card photo is too large")
+    if not (raw.startswith(b"\xff\xd8") or raw.startswith(b"\x89PNG")):
+        raise AppError(422, "bad_image", "A card photo is not in the expected format")
+    return raw

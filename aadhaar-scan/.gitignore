@@ -1,0 +1,11 @@
+.env
+server/.env
+server/.venv/
+**/__pycache__/
+.pytest_cache/
+admin/node_modules/
+admin/dist/
+app/node_modules/
+app/.expo/
+app/android/
+app/ios/

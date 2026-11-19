@@ -1,0 +1,9 @@
+# Development and tests: the server's dependencies plus pytest and ruff. The code is mounted, not copied.
+#   docker build -f Dockerfile.dev -t aadhaar-scan-dev .
+FROM python:3.13-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt pytest httpx ruff
+RUN python -c "from rapidocr import RapidOCR; RapidOCR()"
