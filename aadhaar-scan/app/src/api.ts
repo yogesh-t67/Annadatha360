@@ -71,6 +71,9 @@ export type ScanOut = {
   qr_mismatch: string[];
   not_aadhaar: boolean;
   looks_like: string | null;
+  /** aadhaar: carry on. Otherwise the photo can't be used, and verdict_message says why. */
+  verdict: 'aadhaar' | 'not_aadhaar' | 'no_card' | 'wrong_side';
+  verdict_message: string | null;
 };
 
 export type NumberCheckOut = { valid: boolean; formatted: string | null; warnings: string[] };

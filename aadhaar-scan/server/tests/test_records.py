@@ -359,3 +359,64 @@ def test_my_stats_count_only_my_scans(client, staff, other_staff):
     assert (s["today"], s["week"], s["month"], s["total"]) == (2, 2, 2, 2)
     assert len(s["days"]) == 7 and s["days"][-1]["count"] == 2 and s["last_scan_at"]
     assert client.get("/api/me/stats", headers=other_staff).json()["total"] == 1
+
+
+def fake_scan(**kw):
+    from app.reader.aadhaar_capture import Quality
+    from app.reader.aadhaar_scan import Scan
+    from app.reader.pan import PanField
+
+    base = dict(
+        side="front",
+        detected_side=None,
+        ok=True,
+        problems=[],
+        tips=[],
+        quality=Quality(120, 300, 0),
+        corners=[],
+        card_found=True,
+        card_image="",
+        number=PanField(None, 0, False),
+        number_valid=False,
+        masked=False,
+        last4=None,
+        lines=["Government of India", "Ravi Kumar", "DOB 07/05/1987", "MALE", "2345 6789 0124"],
+    )
+    base.update(kw)
+    return Scan(**base)
+
+
+def test_verdicts():
+    from app.routers.scan import verdict
+
+    assert verdict("front", fake_scan()) == ("aadhaar", None)
+    kind, msg = verdict("front", fake_scan(not_aadhaar=True, looks_like="PAN card", lines=[]))
+    assert kind == "not_aadhaar" and "PAN card" in msg and "Only Aadhaar" in msg
+    assert verdict("front", fake_scan(not_aadhaar=True, looks_like=None, lines=[]))[0] == "not_aadhaar"
+    assert verdict("front", fake_scan(lines=["blurry"]))[0] == "no_card"
+    kind, msg = verdict("front", fake_scan(ok=False, detected_side="back"))
+    assert kind == "wrong_side" and "back of the card" in msg
+    assert verdict("back", fake_scan(ok=False, detected_side="front"))[0] == "wrong_side"
+    assert verdict("front", fake_scan(ok=True, detected_side="back"))[0] == "aadhaar"  # readable anyway: keep it
+
+
+def test_a_pan_card_photo_is_turned_away(client, staff):
+    from app.main import app
+    from app.reader import pan
+
+    lines = [
+        "INCOME TAX DEPARTMENT",
+        "GOVT. OF INDIA",
+        "Permanent Account Number Card",
+        "ABCPK1234F",
+        "RAVI KUMAR KONDA",
+    ]
+    app.dependency_overrides[scan.get_ocr] = lambda: (
+        lambda img, **_: [pan.OcrLine(t, 0.95, 100 + i * 60, 50, 600) for i, t in enumerate(lines)]
+    )
+    r = client.post(
+        "/api/scan/front", files={"file": ("pan.jpg", qr_photo("not aadhaar"), "image/jpeg")}, headers=staff
+    )
+    body = r.json()
+    assert r.status_code == 200 and body["verdict"] == "not_aadhaar" and "PAN card" in body["verdict_message"]
+    assert body["number"]["value"] is None and body["name"] is None

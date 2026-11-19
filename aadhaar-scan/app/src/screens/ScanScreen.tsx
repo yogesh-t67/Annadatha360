@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { File } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, Animated, Easing, type LayoutChangeEvent, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,7 +10,7 @@ import type { Side } from '../api';
 import { Button, Centered } from '../components/ui';
 import { Icon, ScanBeam, useReducedMotion } from '../components/premium';
 import type { AppScreen } from '../navigation';
-import { scanSession } from '../scanSession';
+import { result, scanSession } from '../scanSession';
 import { colors, font, space } from '../theme';
 
 const CARD_RATIO = 85.6 / 54; // ID-1 card
@@ -68,6 +68,25 @@ export function ScanScreen({ navigation, route }: AppScreen<'Scan'>) {
   const reduced = useReducedMotion();
 
   const flash = useRef(new Animated.Value(0)).current;
+  const session = useSyncExternalStore(scanSession.subscribe, scanSession.get);
+  const frontRead = result(session.front);
+  // The front turned out not to be usable (another card, no card, the back): stop right here and say so.
+  const frontProblem = !retake && frontRead && frontRead.verdict !== 'aadhaar' ? frontRead : null;
+  const sheet = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!frontProblem) return;
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    sheet.setValue(0);
+    Animated.spring(sheet, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 6 }).start();
+  }, [frontProblem, sheet]);
+
+  const scanFrontAgain = () => {
+    scanSession.discard('front');
+    scanSession.discard('back');
+    setFlipping(false);
+    setCaptured(false);
+    setSide('front');
+  };
   const flip = useRef(new Animated.Value(0)).current;
   const hint = useRef(new Animated.Value(1)).current;
 
@@ -103,9 +122,10 @@ export function ScanScreen({ navigation, route }: AppScreen<'Scan'>) {
       Animated.timing(flip, { toValue: 1, duration: reduced ? 0 : 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => done()),
     );
     await wait(reduced ? 300 : 350);
-    setSide('back');
-    setCaptured(false);
     setFlipping(false);
+    setCaptured(false);
+    // The front may have been thrown away meanwhile (not an Aadhaar card): then stay on the front.
+    if (scanSession.get().front.status !== 'empty') setSide('back');
   };
 
   const shoot = async () => {
@@ -283,6 +303,41 @@ export function ScanScreen({ navigation, route }: AppScreen<'Scan'>) {
         ) : null}
       </View>
 
+      {frontProblem ? (
+        <View style={styles.problemWrap}>
+          <Animated.View
+            style={[
+              styles.problemCard,
+              { opacity: sheet, transform: [{ scale: sheet.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] },
+            ]}
+          >
+            <View style={styles.problemIcon}>
+              <Icon
+                name={frontProblem.verdict === 'wrong_side' ? 'swap-horizontal' : frontProblem.verdict === 'no_card' ? 'scan-outline' : 'close'}
+                size={34}
+                color={colors.red}
+              />
+            </View>
+            <Text style={styles.problemTitle}>
+              {frontProblem.verdict === 'not_aadhaar'
+                ? frontProblem.looks_like
+                  ? `This is a ${frontProblem.looks_like}`
+                  : 'Not an Aadhaar card'
+                : frontProblem.verdict === 'no_card'
+                  ? 'No Aadhaar card found'
+                  : 'That was the back of the card'}
+            </Text>
+            <Text style={styles.problemText}>{frontProblem.verdict_message}</Text>
+            <View style={styles.problemNote}>
+              <Icon name="id-card-outline" size={18} color={colors.primary} />
+              <Text style={styles.problemNoteText}>Only Aadhaar cards can be scanned: front with the photo, back with the address.</Text>
+            </View>
+            <Button title="Photograph the front again" onPress={scanFrontAgain} big />
+            <Button title="Cancel scan" kind="plain" onPress={() => { scanSession.clear(); navigation.popToTop(); }} />
+          </Animated.View>
+        </View>
+      ) : null}
+
       {/* Controls */}
       <View style={[styles.controls, { paddingBottom: insets.bottom + space.lg }]}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -299,7 +354,7 @@ export function ScanScreen({ navigation, route }: AppScreen<'Scan'>) {
             accessibilityRole="button"
             accessibilityLabel="Take photo"
             onPress={shoot}
-            disabled={!ready || busy || flipping}
+            disabled={!ready || busy || flipping || !!frontProblem}
             style={({ pressed }) => [styles.shutter, (!ready || busy || flipping) && { opacity: 0.45 }, pressed && { transform: [{ scale: 0.94 }] }]}
           >
             <View style={styles.shutterInner}>{busy ? <ActivityIndicator color={colors.primary} /> : null}</View>
@@ -383,4 +438,11 @@ const styles = StyleSheet.create({
   roundSpacer: { width: 54 },
   tip: { color: 'rgba(255,255,255,0.65)', textAlign: 'center', fontSize: font.small, marginTop: space.md },
   error: { color: '#FFB4AB', textAlign: 'center', fontWeight: '700', marginBottom: space.md },
+  problemWrap: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: space.lg, zIndex: 10 },
+  problemCard: { backgroundColor: colors.bg, borderRadius: 24, padding: space.xl, gap: space.md, alignItems: 'stretch' },
+  problemIcon: { alignSelf: 'center', width: 72, height: 72, borderRadius: 36, backgroundColor: colors.redBg, alignItems: 'center', justifyContent: 'center' },
+  problemTitle: { fontSize: font.title, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  problemText: { fontSize: font.body, color: colors.muted, textAlign: 'center', lineHeight: 24 },
+  problemNote: { flexDirection: 'row', gap: space.sm, alignItems: 'center', backgroundColor: colors.primarySoft, borderRadius: 14, padding: space.md },
+  problemNoteText: { flex: 1, color: colors.primaryDark, fontWeight: '600', fontSize: font.small },
 });

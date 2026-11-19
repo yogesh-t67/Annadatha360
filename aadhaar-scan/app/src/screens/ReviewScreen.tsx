@@ -28,7 +28,7 @@ import { CardArt, FadeIn, Icon, Pulse, SectionCard } from '../components/premium
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { digitsOnly, dobValid, formatAadhaar, formatDate, formatDobInput } from '../format';
 import type { AppScreen } from '../navigation';
-import { result, scanSession, type SideState } from '../scanSession';
+import { scanSession, usable, type SideState } from '../scanSession';
 import { colors, font, radius, shadow, space, TOUCH } from '../theme';
 
 const SIDE_NAME: Record<Side, string> = { front: 'front', back: 'back' };
@@ -58,9 +58,12 @@ function SideIssue({ side, state, onRetake }: { side: Side; state: SideState; on
   if (state.status === 'failed') {
     title = `The ${SIDE_NAME[side]} couldn't be read`;
     lines = [state.error];
-  } else if (state.status === 'done' && state.result.not_aadhaar) {
-    title = `The ${SIDE_NAME[side]} photo isn't an Aadhaar card`;
-    lines = state.result.problems;
+  } else if (state.status === 'done' && state.result.verdict !== 'aadhaar') {
+    title =
+      state.result.verdict === 'wrong_side'
+        ? `Wrong side photographed for the ${SIDE_NAME[side]}`
+        : `The ${SIDE_NAME[side]} photo isn't a usable Aadhaar card`;
+    lines = [state.result.verdict_message ?? 'Photograph the Aadhaar card again.'];
   } else if (state.status === 'done' && !state.result.ok) {
     title = `Some details on the ${SIDE_NAME[side]} weren't clear`;
     lines = [...state.result.problems, ...state.result.tips.slice(0, 2)];
@@ -68,7 +71,7 @@ function SideIssue({ side, state, onRetake }: { side: Side; state: SideState; on
   if (!title) return null;
   return (
     <View style={styles.issue}>
-      <Banner kind={state.status === 'failed' || (state.status === 'done' && state.result.not_aadhaar) ? 'error' : 'warn'} title={title} lines={lines} />
+      <Banner kind={state.status === 'failed' || (state.status === 'done' && state.result.verdict !== 'aadhaar') ? 'error' : 'warn'} title={title} lines={lines} />
       <Button title={`Retake the ${SIDE_NAME[side]}`} kind="secondary" onPress={onRetake} />
     </View>
   );
@@ -114,8 +117,8 @@ function normaliseGender(v: string): string {
 /** The form, prefilled from what was printed on the front and the back. */
 function initialForm(): Initial | null {
   const s = scanSession.get();
-  const front = result(s.front);
-  const back = result(s.back);
+  const front = usable(s.front);
+  const back = usable(s.back);
   if (!front && !back) return null;
   const values = {} as Record<FormKey, string>;
   const sources: Partial<Record<FormKey, Source>> = {};

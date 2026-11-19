@@ -78,6 +78,12 @@ export const scanSession = {
       .finally(() => deleteQuietly(uri));
   },
 
+  /** Throws one side away (it wasn't an Aadhaar card, or the wrong side): it will be photographed again. */
+  discard(side: Side) {
+    pending[side] = null;
+    set(side, { status: 'empty' });
+  },
+
   skip(side: Side) {
     pending[side] = null;
     set(side, { status: 'skipped' });
@@ -101,4 +107,10 @@ const pending: Record<Side, symbol | null> = { front: null, back: null };
 
 export function result(state: SideState): ScanOut | null {
   return state.status === 'done' ? state.result : null;
+}
+
+/** A side's reading, only when the photo really was that side of an Aadhaar card. */
+export function usable(state: SideState): ScanOut | null {
+  const r = result(state);
+  return r && r.verdict === 'aadhaar' ? r : null;
 }

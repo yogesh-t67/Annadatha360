@@ -84,6 +84,10 @@ class ScanOut(BaseModel):
     qr_mismatch: list[str]  # where the printed card disagrees with its own QR
     not_aadhaar: bool
     looks_like: str | None
+    # One plain answer for the app: aadhaar (carry on) | not_aadhaar (another card) | no_card (no card or no text
+    # in the photo) | wrong_side (e.g. the back when the front was asked for); with what to tell the staff member.
+    verdict: Literal["aadhaar", "not_aadhaar", "no_card", "wrong_side"]
+    verdict_message: str | None
 
 
 class NumberCheckIn(BaseModel):
@@ -191,6 +195,26 @@ def find_mobile(lines: list[str]) -> FieldOut | None:
     return None
 
 
+MIN_LINES_FOR_A_CARD = 4  # an Aadhaar side prints far more; fewer means no card (or nothing readable) in the photo
+
+
+def verdict(side: str, result: aadhaar_scan.Scan) -> tuple[str, str | None]:
+    if result.not_aadhaar:
+        kind = f"a {result.looks_like}" if result.looks_like else "not an Aadhaar card"
+        lead = f"This is {kind}, not an Aadhaar card." if result.looks_like else "This isn't an Aadhaar card."
+        return "not_aadhaar", f"{lead} Only Aadhaar cards can be scanned."
+    if len([ln for ln in result.lines if ln.strip()]) < MIN_LINES_FOR_A_CARD:
+        return (
+            "no_card",
+            "No Aadhaar card was found in the photo. Fill the frame with the card, flat and in good light.",
+        )
+    if not result.ok and result.detected_side and result.detected_side != side:
+        if side == "front":
+            return "wrong_side", "This is the back of the card. Photograph the front first: the side with the photo."
+        return "wrong_side", "This is the front of the card again. Turn it over and photograph the back."
+    return "aadhaar", None
+
+
 def _upright(ocr):
     """The card is straightened before it is read, so the real OCR can skip its rotation check."""
     return (lambda img: ocr(img, upright=True)) if ocr is pan.rapidocr_read else ocr
@@ -231,7 +255,8 @@ async def scan_side(
             result.number.note = "; ".join(warnings)
 
     mismatch = aadhaar_front.compare_with_qr(result, qr) if qr and side == "front" and not result.not_aadhaar else []
-    audit(db, "scan", me.user, request, side=side, ok=result.ok, qr=qr.signature if qr else None)
+    kind, message = verdict(side, result)
+    audit(db, "scan", me.user, request, side=side, ok=result.ok, verdict=kind)
     db.commit()
 
     return ScanOut(
@@ -258,6 +283,8 @@ async def scan_side(
         qr_mismatch=mismatch,
         not_aadhaar=result.not_aadhaar,
         looks_like=result.looks_like,
+        verdict=kind,
+        verdict_message=message,
     )
 
 
