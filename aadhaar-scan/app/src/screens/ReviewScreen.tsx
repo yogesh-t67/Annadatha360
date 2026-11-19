@@ -12,9 +12,19 @@ import {
   View,
 } from 'react-native';
 
-import { api, errorMessage, isSwitchOff, type NumberCheckOut, type Side, type SourceTag as Source } from '../api';
+import {
+  api,
+  ApiError,
+  errorMessage,
+  isSwitchOff,
+  type NumberCheckOut,
+  type RecordIn,
+  type Repeat,
+  type Side,
+  type SourceTag as Source,
+} from '../api';
 import { Banner, Button, Centered, Field, SourceTag } from '../components/ui';
-import { digitsOnly, dobValid, formatAadhaar, formatDobInput } from '../format';
+import { digitsOnly, dobValid, formatAadhaar, formatDate, formatDobInput } from '../format';
 import type { AppScreen } from '../navigation';
 import { result, scanSession, type SideState } from '../scanSession';
 import { colors, font, space, TOUCH } from '../theme';
@@ -128,7 +138,8 @@ function initialForm(): Initial | null {
   set('state', pick([back?.state, 'back']));
   const [pin, ps] = pick([back?.pincode, 'back']);
   set('pincode', [/^\d{6}$/.test(pin) ? pin : digitsOnly(pin).slice(0, 6), ps]);
-  values.mobile = '';
+  const [mob, ms] = pick([front?.mobile?.value, 'front'], [back?.mobile?.value, 'back']);
+  set('mobile', [mob, ms]);
   values.notes = '';
 
   // The reader's own doubts: worth a second look on the card.
@@ -142,6 +153,7 @@ function initialForm(): Initial | null {
   doubt('gender', front?.gender);
   doubt('care_of', back?.father_name ?? front?.father_name);
   doubt('address', back?.address);
+  doubt('mobile', ms === 'back' ? back?.mobile : front?.mobile);
   return { values, sources, checks };
 }
 
@@ -167,6 +179,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const checkSeq = useRef(0);
+  const [saving, setSaving] = useState(false);
 
   // Once both sides are read (and again after a retake), fill the form. Anything the staff member typed stays.
   useEffect(() => {
@@ -331,7 +344,53 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
       Alert.alert('Please check the form', 'Some details need fixing (marked in red).');
       return;
     }
-    navigation.navigate('Consent', { form: { values, sources } });
+    await save(false);
+  };
+
+  const body = (): RecordIn => {
+    const opt = (v: string | undefined) => (v && v.trim() ? v.trim() : null);
+    const sent: Record<string, Source> = {};
+    for (const [key, source] of Object.entries(sources)) {
+      if (source && values[key as FormKey]?.trim()) sent[key] = source;
+    }
+    return {
+      number: digitsOnly(values.number),
+      name: values.name.trim(),
+      care_of: opt(values.care_of),
+      dob: opt(values.dob),
+      gender: opt(values.gender),
+      address: opt(values.address),
+      district: opt(values.district),
+      state: opt(values.state),
+      pincode: opt(values.pincode),
+      mobile: opt(values.mobile),
+      notes: opt(values.notes),
+      sources: sent,
+      consent: false, // the app doesn't ask: the record says so
+    };
+  };
+
+  const save = async (allowRepeat: boolean) => {
+    setSaving(true);
+    try {
+      const saved = await api.save({ ...body(), allow_repeat: allowRepeat });
+      scanSession.setSaved(saved);
+      navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'Done' }] });
+      return;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'already_saved') {
+        const repeat = e.details as Repeat | undefined;
+        const when = repeat?.scanned_at ? ` on ${formatDate(repeat.scanned_at)}` : '';
+        const who = repeat ? (repeat.by_you ? ' (by you)' : ' (by another staff member)') : '';
+        Alert.alert('Saved before', `This Aadhaar was saved before${when}${who}. Save again anyway?`, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save again', onPress: () => void save(true) },
+        ]);
+      } else if (!isSwitchOff(e)) {
+        Alert.alert("Couldn't save", errorMessage(e));
+      }
+    }
+    setSaving(false);
   };
 
   const digits = digitsOnly(values.number ?? '');
@@ -405,11 +464,11 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
         {field('state', 'State', { autoCapitalize: 'words' })}
         {field('pincode', 'Pincode', { keyboardType: 'number-pad', maxLength: 6 })}
 
-        <Text style={styles.h2}>Extra (optional)</Text>
         {field('mobile', 'Mobile number', { keyboardType: 'phone-pad', maxLength: 10, placeholder: '10 digits' })}
+        <Text style={styles.h2}>Extra (optional)</Text>
         {field('notes', 'Notes', { multiline: true, maxLength: 1000 })}
 
-        <Button title="Next: consent" onPress={() => void next()} big />
+        <Button title="Save" onPress={() => void next()} busy={saving} disabled={saving} big />
       </ScrollView>
     </KeyboardAvoidingView>
   );

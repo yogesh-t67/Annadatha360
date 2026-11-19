@@ -6,7 +6,6 @@ export type AppStack = {
   Home: undefined;
   Scan: { side: Side; retake?: boolean };
   Review: undefined;
-  Consent: { form: import('./screens/ReviewScreen').ReviewForm };
   Done: undefined;
   Record: { id: string };
 };

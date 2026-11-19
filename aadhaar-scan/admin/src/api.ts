@@ -169,7 +169,7 @@ export interface RecordOut extends RecordSummary {
   photo: string | null;
   front_image: string | null;
   back_image: string | null;
-  consent_at: string;
+  consent_at: string | null; // null: saved without asking
   updated_at: string;
   can_edit: boolean;
   can_delete: boolean;

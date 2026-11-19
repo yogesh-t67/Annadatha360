@@ -79,9 +79,21 @@ def test_search_by_full_number_last4_and_name(client, admin, staff):
         assert [i["name"] for i in items] == [expected], q
 
 
-def test_no_consent_no_save(client, staff):
+def test_saved_without_consent_says_so(client, staff):
     r = save(client, staff, consent=False)
-    assert r.status_code == 422 and r.json()["error"]["code"] == "no_consent"
+    assert r.status_code == 201 and r.json()["consent_at"] is None
+    assert save(client, staff, number=valid_number("34567890123")).json()["consent_at"] is not None
+
+
+def test_mobile_number_is_found_on_the_card():
+    from app.routers.scan import find_mobile
+
+    spaced = f"{NUMBER[:4]} {NUMBER[4:8]} {NUMBER[8:]}"
+    assert find_mobile(["Ravi Kumar", "Mobile No: 98765 43210", spaced]).value == "9876543210"
+    assert find_mobile(["मोबाइल", "9876543210"]).value == "9876543210"
+    lone = find_mobile(["Ravi Kumar", "DOB: 07/05/1987", "9123456789", spaced])
+    assert lone.value == "9123456789" and lone.check is True
+    assert find_mobile(["VID : 9123 4567 8901 2345", spaced, "PIN 522002"]) is None
 
 
 def test_a_wrong_digit_is_caught(client, staff):

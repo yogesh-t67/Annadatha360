@@ -78,7 +78,7 @@ class RecordIn(BaseModel):
     photo: str | None = None  # the holder's photo from the QR (data: URL), checked against the receipt
     front_image: str | None = None  # the straightened front from the scan (data: URL)
     back_image: str | None = None
-    consent: bool = Field(description="The card holder agreed to their details being saved")
+    consent: bool = False  # the card holder agreed (the app no longer asks: recorded as not asked)
     allow_repeat: bool = False  # save even though this number was saved before
 
     _number = field_validator("number")(lambda v: clean_number(v))
@@ -142,7 +142,7 @@ class RecordOut(RecordSummary):
     photo: str | None
     front_image: str | None
     back_image: str | None
-    consent_at: datetime
+    consent_at: datetime | None  # None: saved without asking for consent
     updated_at: datetime
     can_edit: bool
     can_delete: bool
@@ -266,9 +266,6 @@ def save_record(
     me: Annotated[Current, Depends(require(P.RECORDS_CREATE))],
     _on=require_switch("saving", "Saving is switched off by the admin for now."),
 ):
-    if not body.consent:
-        raise AppError(422, "no_consent", "The card holder has to agree before their details are saved.")
-
     qr = read_receipt(body.qr_receipt, me) if body.qr_receipt else None
     valid, problems = aadhaar_front.check_number(body.number, qr.get("last4") if qr else None)
     if not valid:
@@ -328,7 +325,7 @@ def save_record(
         qr_check=qr.get("signature", "none") if qr else "none",
         qr_signed_by=qr.get("signed_by") if qr else None,
         qr_mismatch=mismatch,
-        consent_at=datetime.now(UTC),
+        consent_at=datetime.now(UTC) if body.consent else None,
         scanned_by_id=me.user.id,
     )
     db.add(r)

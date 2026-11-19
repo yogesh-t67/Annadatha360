@@ -8,6 +8,7 @@
 
 import base64
 import hashlib
+import re
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -78,6 +79,7 @@ class ScanOut(BaseModel):
     district: str | None
     state: str | None
     pincode: str | None
+    mobile: FieldOut | None  # 10-digit mobile number, when one is printed (newer cards and e-Aadhaar)
     qr: QrOut | None  # the card's QR, when it was in the photo
     qr_mismatch: list[str]  # where the printed card disagrees with its own QR
     not_aadhaar: bool
@@ -166,6 +168,29 @@ def _field(f) -> FieldOut | None:
     return FieldOut(**asdict(f)) if f is not None else None
 
 
+MOBILE_LABEL = re.compile(r"mobile|mob\.?|phone|ph\.?\s*no|मोबाइल|मोबाईल|మొబైల్", re.I)
+MOBILE = re.compile(r"(?<![\d])([6-9]\d{4})[\s-]?(\d{5})(?![\d])")
+AADHAAR_LIKE = re.compile(r"\d{4}\s\d{4}\s\d{4}")
+
+
+def find_mobile(lines: list[str]) -> FieldOut | None:
+    """The mobile number printed on the card: one next to a "Mobile" label first, else a lone 10-digit number
+    starting 6–9 (never part of the Aadhaar number, VID or a date)."""
+    labelled, loose = [], []
+    for i, line in enumerate(lines):
+        if AADHAAR_LIKE.search(line) or re.search(r"\d{4}\s\d{4}\s\d{4}\s\d{4}", line):
+            continue  # the Aadhaar number or the 16-digit VID
+        for m in MOBILE.finditer(line):
+            number = m.group(1) + m.group(2)
+            near_label = MOBILE_LABEL.search(line) or (i > 0 and MOBILE_LABEL.search(lines[i - 1]))
+            (labelled if near_label else loose).append(number)
+    if labelled:
+        return FieldOut(value=labelled[0], confidence=0.9, check=False)
+    if len(set(loose)) == 1:
+        return FieldOut(value=loose[0], confidence=0.6, check=True, note="Check this is the holder's mobile number.")
+    return None
+
+
 def _upright(ocr):
     """The card is straightened before it is read, so the real OCR can skip its rotation check."""
     return (lambda img: ocr(img, upright=True)) if ocr is pan.rapidocr_read else ocr
@@ -228,6 +253,7 @@ async def scan_side(
         district=result.district,
         state=result.state,
         pincode=result.pincode,
+        mobile=None if result.not_aadhaar else find_mobile(result.lines),
         qr=_qr_out(qr, me) if qr and not result.not_aadhaar else None,
         qr_mismatch=mismatch,
         not_aadhaar=result.not_aadhaar,

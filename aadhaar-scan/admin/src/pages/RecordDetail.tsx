@@ -169,7 +169,7 @@ function View({ rec, onZoom }: { rec: RecordOut; onZoom: (z: { src: string; alt:
         </div>
         <div>
           <dt>Holder's consent</dt>
-          <dd>{dateTime(rec.consent_at)}</dd>
+          <dd>{rec.consent_at ? dateTime(rec.consent_at) : 'Not asked'}</dd>
         </div>
         <div>
           <dt>Last changed</dt>

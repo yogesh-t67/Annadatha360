@@ -55,6 +55,7 @@ export type ScanOut = {
   district: string | null;
   state: string | null;
   pincode: string | null;
+  mobile: FieldOut | null; // 10-digit mobile, when printed on the card
   qr: QrOut | null;
   qr_mismatch: string[];
   not_aadhaar: boolean;
@@ -108,7 +109,7 @@ export type RecordOut = RecordSummary & {
   notes: string | null;
   sources: Record<string, string>;
   qr_signed_by: string | null;
-  consent_at: string;
+  consent_at: string | null;
   updated_at: string;
   can_edit: boolean;
   can_delete: boolean;

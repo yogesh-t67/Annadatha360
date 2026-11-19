@@ -8,7 +8,6 @@ import { AuthProvider, useAuth } from './src/auth';
 import { Centered } from './src/components/ui';
 import type { AppStack, AuthStack } from './src/navigation';
 import { ChangePasswordScreen } from './src/screens/ChangePasswordScreen';
-import { ConsentScreen } from './src/screens/ConsentScreen';
 import { DoneScreen } from './src/screens/DoneScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -80,7 +79,6 @@ function Screens() {
         options={({ route }) => ({ title: route.params.side === 'front' ? 'Front of the card' : 'Back of the card' })}
       />
       <Main.Screen name="Review" component={ReviewScreen} options={{ title: 'Check the details' }} />
-      <Main.Screen name="Consent" component={ConsentScreen} options={{ title: 'Consent' }} />
       <Main.Screen name="Done" component={DoneScreen} options={{ title: 'Saved', headerBackVisible: false, gestureEnabled: false }} />
       <Main.Screen name="Record" component={RecordScreen} options={{ title: 'Saved card' }} />
     </Main.Navigator>
