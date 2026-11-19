@@ -1,0 +1,8 @@
+.env
+**/.env
+app/
+admin/node_modules/
+admin/dist/
+server/.venv/
+server/tests/
+**/__pycache__/

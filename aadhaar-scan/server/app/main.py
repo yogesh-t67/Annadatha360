@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app import crypto
 from app.config import get_settings
@@ -43,7 +44,11 @@ def create_first_admin() -> None:
                 must_change_password=True,
             )
         )
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:  # another worker created it at the same moment
+            db.rollback()
+            return
         log.warning("Created the first admin %s: change the password after logging in", s.first_admin_email)
 
 
