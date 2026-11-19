@@ -135,25 +135,104 @@ STATES = [
 ]  # fmt: skip
 
 
-def read_address(lines: list[OcrLine]) -> BackAddress:
-    """The English address block: from the "Address" label down to the line with the pincode.
+_NON_LATIN = re.compile(r"[^\x20-\x7E]+")
+COLUMN_SLACK = 70  # in 1000ths of the card width: how far left of the column a line may start and still be in it
+LINE_GAP = 75  # roughly one printed line, in 1000ths of the card height
+MAX_ADDRESS_LINES = 7
 
-    It starts with the relation ("S/O: Father's Name,"), which goes into the father's name, not the address.
+
+def _latin_part(text: str) -> str:
+    """The English part of a line. OCR sometimes runs a regional-language line and the English line beside it
+    together ("గుంటూరు - 522002 Guntur, Andhra Pradesh - 522002"): the regional column is on the left, so the English
+    half is what comes after the last regional word."""
+    if _NON_LATIN.search(text):
+        tail = _NON_LATIN.split(text)[-1]
+        if len(re.findall(r"[A-Za-z]", tail)) >= 3:
+            text = tail
+            # A pincode left over from the regional half, repeated in the English half: drop the first one.
+            text = re.sub(r"^[\s,:\-]*(\d{6})\b(?=.*\b\1\b)", "", text)
+        else:
+            text = _NON_LATIN.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip().lstrip(":,- ").strip()
+
+
+def _pin_line(ln: OcrLine) -> bool:
+    return bool(_PINCODE.search(_latin_part(ln.text))) and not _NOT_ADDRESS.search(ln.text.upper())
+
+
+def _addressy(text: str) -> bool:
+    """English text that can be part of an address (a lone "S/O:" too: it starts one)."""
+    english = _latin_part(text)
+    return _latin(english) or bool(_RELATION_ONLY.match(re.sub(r"(?i)^\s*address\s*[:\-]?", "", english)))
+
+
+def read_address(lines: list[OcrLine]) -> BackAddress:
+    """The English address on the back of the card.
+
+    The back has two address columns side by side: the regional language on the left, English on the right. The
+    reader returns its lines row by row with the two columns mixed, and sometimes runs a regional and an English line
+    together. So the address is read by where it sits on the card: the English "Address" label (or, without one, the
+    English pincode line), then the lines of that column down to the pincode, keeping the English part of each. The
+    older top-to-bottom reading is the fallback.
     """
+    found = _read_address_by_column(lines)
+    if found is not None and found.address.value and re.search(r"[A-Za-z]{3}", found.address.value):
+        return found
+    return _read_address_in_order(lines)
+
+
+def _read_address_by_column(lines: list[OcrLine]) -> BackAddress | None:
+    if not lines or not any(ln.right for ln in lines):
+        return None  # no positions to go by
+    pins = [ln for ln in lines if _pin_line(ln)]
+    if not pins:
+        return None
+    label = next((ln for ln in lines if re.search(r"ADDRESS", _latin_part(ln.text).upper())), None)
+    if label is not None:
+        below = [p for p in pins if p.top >= label.top - 5 and p.right > label.left]
+        if not below:
+            return None
+        pin = min(below, key=lambda p: p.top)
+        left_edge = min(label.left, pin.left) - COLUMN_SLACK
+        top = label.top - 5
+    else:
+        pin = max(pins, key=lambda p: (p.left, p.top))  # the English column is the right-hand one
+        left_edge = pin.left - COLUMN_SLACK
+        top = pin.top - LINE_GAP * (MAX_ADDRESS_LINES - 1)
+
+    block = [
+        ln
+        for ln in lines
+        if top <= ln.top <= pin.top + 15
+        and ln.right > left_edge + COLUMN_SLACK  # reaches into the English column (a merged line starts left of it)
+        and not _NOT_ADDRESS.search(ln.text.upper())
+        and _addressy(ln.text)
+    ]
+    block.sort(key=lambda ln: (round(ln.top / 12), ln.left))
+    block = block[-(MAX_ADDRESS_LINES + 1) :]
+    if pin not in block:
+        block.append(pin)
+    return _address_from(block, _PINCODE.search(_latin_part(pin.text)).group(1))
+
+
+def _read_address_in_order(lines: list[OcrLine]) -> BackAddress:
+    """The English address block in reading order: from the "Address" label down to the line with the pincode."""
     start = next((i for i, ln in enumerate(lines) if re.search(r"ADDRESS", ln.text.upper())), None)
     pin_at = next((i for i, ln in enumerate(lines) if (start is None or i >= start) and _PINCODE.search(ln.text)), None)
     if pin_at is None:
         return BackAddress(PanField(None, 0.0, True, "Address not found."), None, None)
     first = start if start is not None else max(0, pin_at - 5)
     block = [
-        ln
-        for ln in lines[first : pin_at + 1]
-        # A lone "S/O:" is too short to look like text but starts the address: keep it.
-        if (_latin(ln.text) or _RELATION_ONLY.match(re.sub(r"(?i)^\s*address\s*[:\-]?", "", ln.text)))
-        and not _NOT_ADDRESS.search(ln.text.upper())
+        ln for ln in lines[first : pin_at + 1] if _addressy(ln.text) and not _NOT_ADDRESS.search(ln.text.upper())
     ] or [lines[pin_at]]
+    return _address_from(block, _PINCODE.search(lines[pin_at].text).group(1))
+
+
+def _address_from(block: list[OcrLine], pincode: str) -> BackAddress:
+    """Joins the address lines; the relation ("S/O: Father's Name,") goes to the father's name, not the address."""
     # The label line may carry the first part of the address: "Address: S/O Ravi, 4-12 ..."
-    parts = [re.sub(r"^\s*ADDRESS\s*[:\-]?\s*", "", ln.text, flags=re.I).strip(" ,") for ln in block]
+    # Each line keeps its own trailing comma: that is where one part of the address ends.
+    parts = [re.sub(r"^[\s:,\-]*ADDRESS\s*[:\-]?\s*", "", _latin_part(ln.text), flags=re.I).strip() for ln in block]
     # A line break is just where the card ran out of width: the address carries its own commas.
     joined = " ".join(p for p in parts if p)
     text = re.sub(r"\s*,\s*", ", ", joined)
@@ -168,6 +247,6 @@ def read_address(lines: list[OcrLine]) -> BackAddress:
     dist = re.search(r"\bDIST(?:RICT)?\s*[:.\-]?\s*([A-Za-z][A-Za-z .]+?)\s*(?:,|-|$)", text, re.I)
     score = min(ln.score for ln in block)
     return BackAddress(
-        PanField(text or None, round(score, 2), score < LOW_CONFIDENCE), _PINCODE.search(lines[pin_at].text).group(1),
+        PanField(text or None, round(score, 2), score < LOW_CONFIDENCE), pincode,
         care_of, dist.group(1).strip().title() if dist else None, state,
     )  # fmt: skip
