@@ -4,7 +4,7 @@ import type { Side } from './api';
 
 export type AppStack = {
   Home: undefined;
-  Scan: { side: Side };
+  Scan: { side: Side; retake?: boolean };
   Review: undefined;
   Consent: { form: import('./screens/ReviewScreen').ReviewForm };
   Done: undefined;

@@ -73,7 +73,12 @@ SWITCHES: dict[str, SwitchDef] = {
         SwitchDef("scanning", "Scanning", "Cards can be scanned.", True),
         SwitchDef("saving", "Saving", "Scanned cards can be saved.", True),
         SwitchDef("staff_history", "Staff see past scans", "Staff can open the cards they scanned before.", True),
-        SwitchDef("card_images", "Keep card photos", "Save the photos of the front and back with each card.", True),
+        SwitchDef(
+            "card_images",
+            "Keep card photos",
+            "Save the photos of the front and back with each card (off: details only).",
+            False,
+        ),
         SwitchDef("export", "Downloads", "Records can be downloaded as a spreadsheet.", True),
     )
 }

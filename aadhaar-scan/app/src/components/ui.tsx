@@ -126,7 +126,8 @@ export function QrBadge({ check }: { check: string | null | undefined }) {
     not_verified: { label: 'QR not verified', bg: colors.amberBg, fg: colors.amber },
     unsigned: { label: 'Old QR (unsigned)', bg: colors.amberBg, fg: colors.amber },
   };
-  const m = (check && map[check]) || { label: 'No QR', bg: colors.surface, fg: colors.muted };
+  const m = check ? map[check] : undefined;
+  if (!m) return null; // cards are read from the print only: no badge unless an older record had a QR check
   return (
     <View style={[styles.badge, { backgroundColor: m.bg, borderColor: m.fg }]}>
       <Text style={[styles.badgeText, { color: m.fg }]}>{m.label}</Text>

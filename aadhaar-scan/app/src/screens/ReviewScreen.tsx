@@ -1,13 +1,66 @@
 import { usePreventScreenCapture } from 'expo-screen-capture';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
-import { api, errorMessage, isSwitchOff, type NumberCheckOut, type SourceTag as Source } from '../api';
+import { api, errorMessage, isSwitchOff, type NumberCheckOut, type Side, type SourceTag as Source } from '../api';
 import { Banner, Button, Centered, Field, SourceTag } from '../components/ui';
 import { digitsOnly, dobValid, formatAadhaar, formatDobInput } from '../format';
 import type { AppScreen } from '../navigation';
-import { scanSession } from '../scanSession';
+import { result, scanSession, type SideState } from '../scanSession';
 import { colors, font, space, TOUCH } from '../theme';
+
+const SIDE_NAME: Record<Side, string> = { front: 'front', back: 'back' };
+
+function SideProgress({ label, state }: { label: string; state: SideState }) {
+  const text =
+    state.status === 'reading'
+      ? 'reading…'
+      : state.status === 'done'
+        ? '✓ done'
+        : state.status === 'failed'
+          ? "couldn't be read"
+          : state.status === 'skipped'
+            ? 'skipped'
+            : 'waiting for the photo';
+  return (
+    <Text style={styles.progress}>
+      {label}: <Text style={{ fontWeight: '700' }}>{text}</Text>
+    </Text>
+  );
+}
+
+/** A side that needs a retake: not readable, not an Aadhaar card, or the upload failed. Nothing for a good side. */
+function SideIssue({ side, state, onRetake }: { side: Side; state: SideState; onRetake: () => void }) {
+  let title: string | null = null;
+  let lines: string[] = [];
+  if (state.status === 'failed') {
+    title = `The ${SIDE_NAME[side]} couldn't be read`;
+    lines = [state.error];
+  } else if (state.status === 'done' && state.result.not_aadhaar) {
+    title = `The ${SIDE_NAME[side]} photo isn't an Aadhaar card`;
+    lines = state.result.problems;
+  } else if (state.status === 'done' && !state.result.ok) {
+    title = `Some details on the ${SIDE_NAME[side]} weren't clear`;
+    lines = [...state.result.problems, ...state.result.tips.slice(0, 2)];
+  }
+  if (!title) return null;
+  return (
+    <View style={styles.issue}>
+      <Banner kind={state.status === 'failed' || (state.status === 'done' && state.result.not_aadhaar) ? 'error' : 'warn'} title={title} lines={lines} />
+      <Button title={`Retake the ${SIDE_NAME[side]}`} kind="secondary" onPress={onRetake} />
+    </View>
+  );
+}
 
 const GENDERS = ['Male', 'Female', 'Transgender'] as const;
 
@@ -46,11 +99,12 @@ function normaliseGender(v: string): string {
   return g ?? '';
 }
 
-/** The form, prefilled: the UIDAI-signed QR first, then what was printed on the front or back. */
+/** The form, prefilled from what was printed on the front and the back. */
 function initialForm(): Initial | null {
-  const { front, back } = scanSession.get();
-  if (!front) return null;
-  const qr = scanSession.qr();
+  const s = scanSession.get();
+  const front = result(s.front);
+  const back = result(s.back);
+  if (!front && !back) return null;
   const values = {} as Record<FormKey, string>;
   const sources: Partial<Record<FormKey, Source>> = {};
   const checks: Partial<Record<FormKey, string>> = {};
@@ -59,47 +113,83 @@ function initialForm(): Initial | null {
     if (value && source) sources[key] = source;
   };
 
-  const number = !front.masked && front.number.value ? formatAadhaar(front.number.value) : '';
-  set('number', [number, 'front']);
-  set('name', pick([qr?.name, 'qr'], [front.name?.value, 'front']));
-  set('care_of', pick([qr?.care_of, 'qr'], [front.father_name?.value, 'front']));
-  set('dob', pick([qr?.dob, 'qr'], [front.dob?.value, 'front']));
-  const [g, gs] = pick([qr?.gender, 'qr'], [front.gender?.value, 'front']);
+  // The full number is printed on both sides; the front is read more carefully, the back is the fallback.
+  const fromFront = front && !front.masked && front.number_valid ? front.number.value : null;
+  const fromBack = back && !back.masked && back.number_valid ? back.number.value : null;
+  const [num, ns] = pick([fromFront, 'front'], [fromBack, 'back'], [front && !front.masked ? front.number.value : null, 'front']);
+  set('number', [num ? formatAadhaar(num) : '', ns]);
+  set('name', pick([front?.name?.value, 'front']));
+  set('care_of', pick([back?.father_name?.value, 'back'], [front?.father_name?.value, 'front']));
+  set('dob', pick([front?.dob?.value, 'front']));
+  const [g, gs] = pick([front?.gender?.value, 'front']);
   set('gender', [normaliseGender(g), gs]);
-  set('address', pick([qr?.address, 'qr'], [back?.address?.value, 'back'], [front.address?.value, 'front']));
-  set('district', pick([qr?.district, 'qr'], [back?.district, 'back'], [front.district, 'front']));
-  set('state', pick([qr?.state, 'qr'], [back?.state, 'back'], [front.state, 'front']));
-  const [pin, ps] = pick([qr?.pincode, 'qr'], [back?.pincode, 'back'], [front.pincode, 'front']);
+  set('address', pick([back?.address?.value, 'back']));
+  set('district', pick([back?.district, 'back']));
+  set('state', pick([back?.state, 'back']));
+  const [pin, ps] = pick([back?.pincode, 'back']);
   set('pincode', [/^\d{6}$/.test(pin) ? pin : digitsOnly(pin).slice(0, 6), ps]);
   values.mobile = '';
   values.notes = '';
 
-  // The reader's own doubts, for what didn't come from the QR.
+  // The reader's own doubts: worth a second look on the card.
   const doubt = (key: FormKey, f: { check: boolean; note?: string | null } | null | undefined) => {
-    if (f?.check && sources[key] !== 'qr') checks[key] = f.note || 'Read with low confidence: check it on the card.';
+    if (f?.check) checks[key] = f.note || 'Read with low confidence: check it on the card.';
   };
-  if (front.masked) checks.number = 'Masked card: type the full 12-digit number.';
-  else doubt('number', front.number);
-  doubt('name', front.name);
-  doubt('dob', front.dob);
-  doubt('gender', front.gender);
-  doubt('care_of', front.father_name);
-  doubt('address', back?.address ?? front.address);
+  if (front?.masked && !fromBack) checks.number = 'Masked card: type the full 12-digit number.';
+  else if (ns === 'front') doubt('number', front?.number);
+  doubt('name', front?.name);
+  doubt('dob', front?.dob);
+  doubt('gender', front?.gender);
+  doubt('care_of', back?.father_name ?? front?.father_name);
+  doubt('address', back?.address);
   return { values, sources, checks };
+}
+
+/** Both sides are in (read, failed or skipped): the form can be shown. */
+function settled(): boolean {
+  const { front, back } = scanSession.get();
+  return front.status !== 'reading' && front.status !== 'empty' && back.status !== 'reading' && back.status !== 'empty';
+}
+
+function useScanSession() {
+  return useSyncExternalStore(scanSession.subscribe, scanSession.get);
 }
 
 export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   usePreventScreenCapture('review');
-  const start = useMemo(initialForm, []);
-  const [values, setValues] = useState(start?.values ?? ({} as Record<FormKey, string>));
-  const [sources, setSources] = useState(start?.sources ?? {});
+  const session = useScanSession();
+  const ready = settled();
+  const [start, setStart] = useState<Initial | null>(null);
+  const [values, setValues] = useState({} as Record<FormKey, string>);
+  const [sources, setSources] = useState<Partial<Record<FormKey, Source>>>({});
   const [errors, setErrors] = useState<Partial<Record<FormKey, string>>>({});
   const [check, setCheck] = useState<NumberCheckOut | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const checkSeq = useRef(0);
-  const qr = scanSession.qr();
-  const { front, backSkipped } = scanSession.get();
+
+  // Once both sides are read (and again after a retake), fill the form. Anything the staff member typed stays.
+  useEffect(() => {
+    if (!ready) return;
+    const next = initialForm();
+    if (!next) {
+      setStart(null);
+      return;
+    }
+    setStart(next);
+    setValues((old) => {
+      const merged = { ...next.values };
+      for (const key of Object.keys(old) as FormKey[]) if (sourcesRef.current[key] === 'typed') merged[key] = old[key];
+      return merged;
+    });
+    setSources((old) => {
+      const merged = { ...next.sources };
+      for (const key of Object.keys(old) as FormKey[]) if (old[key] === 'typed') merged[key] = 'typed';
+      return merged;
+    });
+  }, [ready, session.front, session.back]);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -134,7 +224,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
     setChecking(true);
     setCheckError(null);
     try {
-      const res = await api.checkNumber(digitsOnly(number), qr?.last4 ?? null);
+      const res = await api.checkNumber(digitsOnly(number), null);
       if (id === checkSeq.current) setCheck(res);
       return res;
     } catch (e) {
@@ -158,12 +248,37 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values.number]);
 
-  if (!start || !front) {
+  if (session.front.status === 'empty' && session.back.status === 'empty') {
     return (
       <Centered>
         <Text style={styles.lead}>The scan was closed. Please start again.</Text>
         <Button title="Back to home" onPress={() => navigation.popToTop()} style={{ alignSelf: 'stretch' }} />
       </Centered>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <Centered>
+        <ActivityIndicator color={colors.primary} size="large" />
+        <Text style={styles.readingTitle}>Reading the card…</Text>
+        <SideProgress label="Front" state={session.front} />
+        <SideProgress label="Back" state={session.back} />
+      </Centered>
+    );
+  }
+
+  const retake = (side: Side) => navigation.push('Scan', { side, retake: true });
+  const sideProblems = (['front', 'back'] as Side[]).map((side) => ({ side, state: session[side] }));
+
+  if (!start) {
+    // Neither side could be read at all.
+    return (
+      <ScrollView contentContainerStyle={styles.wrap}>
+        {sideProblems.map(({ side, state }) => (
+          <SideIssue key={side} side={side} state={state} onRetake={() => retake(side)} />
+        ))}
+      </ScrollView>
     );
   }
 
@@ -224,25 +339,10 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
-        {qr ? (
-          qr.signature === 'verified' ? (
-            <Banner kind="ok" title="UIDAI QR verified" lines={['Details marked QR are signed by UIDAI.']} />
-          ) : (
-            <Banner kind="warn" title="QR not verified" lines={["UIDAI's signature didn't check out. Compare every detail with the card."]} />
-          )
-        ) : (
-          <Banner
-            kind="warn"
-            title="No UIDAI check"
-            lines={[
-              backSkipped ? 'The back of the card was skipped.' : "The back's QR code wasn't found.",
-              'Compare every detail with the card carefully.',
-            ]}
-          />
-        )}
-        {front.qr_mismatch.length > 0 ? (
-          <Banner kind="warn" title="The print and the card's QR disagree" lines={front.qr_mismatch} />
-        ) : null}
+        {sideProblems.map(({ side, state }) => (
+          <SideIssue key={side} side={side} state={state} onRetake={() => retake(side)} />
+        ))}
+        <Text style={styles.lead}>Check each detail against the card before saving.</Text>
 
         <Field
           label="Aadhaar number"
@@ -263,9 +363,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
             ) : checkError ? (
               <Text style={styles.red}>{checkError}</Text>
             ) : check?.valid ? (
-              <Text style={styles.green}>
-                {'✓ '}Valid Aadhaar number{qr?.last4 ? ', matches the QR' : ''}
-              </Text>
+              <Text style={styles.green}>{'✓ '}Valid Aadhaar number</Text>
             ) : check ? (
               <Text style={styles.red}>{check.warnings.join(' ') || 'Not a valid Aadhaar number.'}</Text>
             ) : null}
@@ -321,7 +419,10 @@ const styles = StyleSheet.create({
   wrap: { padding: space.lg, paddingBottom: space.xxl },
   headerBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   headerBtnText: { color: colors.red, fontWeight: '700', fontSize: font.body },
-  lead: { fontSize: font.body, color: colors.text, textAlign: 'center', marginBottom: space.xl },
+  lead: { fontSize: font.body, color: colors.text, marginBottom: space.lg },
+  readingTitle: { fontSize: font.title, fontWeight: '800', color: colors.text, marginTop: space.lg, marginBottom: space.md },
+  progress: { fontSize: font.body, color: colors.text, marginTop: space.xs },
+  issue: { marginBottom: space.lg, gap: space.sm },
   numberInput: { fontSize: 24, fontWeight: '800', letterSpacing: 2 },
   checkLine: { marginTop: -space.sm, marginBottom: space.lg },
   muted: { color: colors.muted, fontSize: font.label },

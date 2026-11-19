@@ -1,6 +1,6 @@
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { api, ApiError, errorMessage, isSwitchOff, type RecordIn, type Repeat, type SourceTag } from '../api';
 import { Button, Centered, ErrorText } from '../components/ui';
@@ -9,18 +9,15 @@ import type { AppScreen } from '../navigation';
 import { scanSession } from '../scanSession';
 import { colors, font, space } from '../theme';
 
-const RESCAN_CODES = ['qr_receipt_expired', 'bad_qr_receipt', 'photo_mismatch'];
-
 export function ConsentScreen({ navigation, route }: AppScreen<'Consent'>) {
   usePreventScreenCapture('consent');
   const { values, sources } = route.params.form;
-  const { front, back } = scanSession.get();
-  const qr = scanSession.qr();
+  const scanned = scanSession.get();
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!front) {
+  if (scanned.front.status === 'empty' && scanned.back.status === 'empty') {
     return (
       <Centered>
         <Text style={styles.lead}>The scan was closed. Please start again.</Text>
@@ -48,10 +45,6 @@ export function ConsentScreen({ navigation, route }: AppScreen<'Consent'>) {
       mobile: opt(values.mobile),
       notes: opt(values.notes),
       sources: sent,
-      qr_receipt: qr?.receipt ?? null,
-      photo: qr?.receipt ? qr.photo : null,
-      front_image: front.card_image || null,
-      back_image: back?.card_image || null,
       consent: true,
     };
   };
@@ -73,8 +66,6 @@ export function ConsentScreen({ navigation, route }: AppScreen<'Consent'>) {
           { text: 'Cancel', style: 'cancel' },
           { text: 'Save again', onPress: () => void save(true) },
         ]);
-      } else if (e instanceof ApiError && RESCAN_CODES.includes(e.code)) {
-        setError(`${e.message} Go back to the back-of-card step and scan it again.`);
       } else if (!isSwitchOff(e)) {
         setError(errorMessage(e));
       }
@@ -85,13 +76,6 @@ export function ConsentScreen({ navigation, route }: AppScreen<'Consent'>) {
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
       <View style={styles.person}>
-        {qr?.photo ? (
-          <Image source={{ uri: qr.photo }} style={styles.photo} accessibilityLabel="Card holder's photo" />
-        ) : (
-          <View style={[styles.photo, styles.noPhoto]}>
-            <Text style={styles.noPhotoText}>No photo</Text>
-          </View>
-        )}
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{values.name}</Text>
           <Text style={styles.number}>XXXX XXXX {digitsOnly(values.number).slice(-4)}</Text>
@@ -100,8 +84,8 @@ export function ConsentScreen({ navigation, route }: AppScreen<'Consent'>) {
 
       <Text style={styles.h2}>Ask the card holder</Text>
       <Text style={styles.statement}>
-        Read this to the card holder. Their Aadhaar details (number, name, date of birth, gender, address, photo and
-        pictures of the card) will be stored securely by the company. Only authorised staff can see them.
+        Read this to the card holder. Their Aadhaar details (number, name, date of birth, gender and address) will be
+        stored securely by the company. Only authorised staff can see them.
       </Text>
 
       <Pressable
@@ -127,9 +111,6 @@ const styles = StyleSheet.create({
   wrap: { padding: space.lg, paddingBottom: space.xxl, backgroundColor: colors.bg },
   lead: { fontSize: font.body, color: colors.text, textAlign: 'center', marginBottom: space.xl },
   person: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.xl },
-  photo: { width: 100, height: 124, borderRadius: 8, backgroundColor: colors.surface },
-  noPhoto: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
-  noPhotoText: { color: colors.muted, fontSize: font.small },
   name: { fontSize: font.title, fontWeight: '800', color: colors.text },
   number: { fontSize: font.body, color: colors.muted, marginTop: space.xs, letterSpacing: 1 },
   h2: { fontSize: font.body, fontWeight: '800', color: colors.text, marginBottom: space.sm },

@@ -31,7 +31,6 @@ export type QrOut = {
   state: string | null;
   pincode: string | null;
   last4: string | null;
-  photo: string | null;
   receipt: string;
 };
 
@@ -79,10 +78,7 @@ export type RecordIn = {
   mobile: string | null;
   notes: string | null;
   sources: Record<string, SourceTag>;
-  qr_receipt: string | null;
-  photo: string | null;
-  front_image: string | null;
-  back_image: string | null;
+  // No photos and no QR are sent: only the details are stored.
   consent: boolean;
   allow_repeat?: boolean;
 };
@@ -112,9 +108,6 @@ export type RecordOut = RecordSummary & {
   notes: string | null;
   sources: Record<string, string>;
   qr_signed_by: string | null;
-  photo: string | null;
-  front_image: string | null;
-  back_image: string | null;
   consent_at: string;
   updated_at: string;
   can_edit: boolean;
