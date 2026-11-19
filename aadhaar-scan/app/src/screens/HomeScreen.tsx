@@ -102,10 +102,6 @@ export function HomeScreen({ navigation }: AppScreen<'Home'>) {
             <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
               <View style={styles.heroGlow} />
               <View style={{ flex: 1, gap: space.sm }}>
-                <View style={styles.heroChip}>
-                  <Icon name="scan" size={14} color={colors.mint} />
-                  <Text style={styles.heroChipText}>AADHAAR SCAN</Text>
-                </View>
                 <Text style={styles.heroTitle}>Scan a new card</Text>
                 <Text style={styles.heroSub}>Front, then back. The details fill in by themselves.</Text>
                 <View style={styles.heroBtn}>

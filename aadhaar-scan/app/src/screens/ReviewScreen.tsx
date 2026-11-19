@@ -162,6 +162,27 @@ function initialForm(): Initial | null {
   return { values, sources, checks };
 }
 
+/**
+ * The number is printed on both sides of an Aadhaar card. When both readings are sure of it (check digit right) and
+ * they differ, the front and the back are from two different cards: the card can't be saved until one is retaken.
+ */
+export type PairCheck = { state: 'same' | 'different' | 'unknown'; front?: string; back?: string };
+
+function pairCheck(): PairCheck {
+  const s = scanSession.get();
+  const front = usable(s.front);
+  const back = usable(s.back);
+  const sure = (r: typeof front) => (r && !r.masked && r.number_valid && r.number.value ? digitsOnly(r.number.value) : null);
+  const f = sure(front);
+  const b = sure(back);
+  if (f && b) return { state: f === b ? 'same' : 'different', front: f, back: b };
+  // A masked back still prints the last 4 digits.
+  if (f && back?.masked && back.last4 && /^\d{4}$/.test(back.last4)) {
+    return { state: f.endsWith(back.last4) ? 'same' : 'different', front: f, back: `XXXXXXXX${back.last4}` };
+  }
+  return { state: 'unknown' };
+}
+
 /** Both sides are in (read, failed or skipped): the form can be shown. */
 function settled(): boolean {
   const { front, back } = scanSession.get();
@@ -308,6 +329,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
 
   const retake = (side: Side) => navigation.push('Scan', { side, retake: true });
   const sideProblems = (['front', 'back'] as Side[]).map((side) => ({ side, state: session[side] }));
+  const pair = pairCheck();
 
   if (!start) {
     // Neither side could be read at all.
@@ -353,6 +375,13 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   );
 
   const next = async () => {
+    if (pairCheck().state === 'different') {
+      Alert.alert(
+        'Front and back are from different cards',
+        'The number on the front and the number on the back are not the same. Retake the side that belongs to another card.',
+      );
+      return;
+    }
     const e: Partial<Record<FormKey, string>> = {};
     const digits = digitsOnly(values.number);
     let numberCheck = check;
@@ -422,11 +451,32 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   const digits = digitsOnly(values.number ?? '');
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.page }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.page }} behavior="padding">
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         {sideProblems.map(({ side, state }) => (
           <SideIssue key={side} side={side} state={state} onRetake={() => retake(side)} />
         ))}
+        {pair.state === 'different' ? (
+          <FadeIn style={styles.pairBad}>
+            <View style={styles.pairHead}>
+              <Icon name="git-compare-outline" size={22} color={colors.red} />
+              <Text style={styles.pairTitle}>Front and back are from different cards</Text>
+            </View>
+            <Text style={styles.pairText}>
+              Front ends in {pair.front?.slice(-4)}, back ends in {pair.back?.slice(-4)}. Both sides of one Aadhaar card
+              carry the same number. Retake the side that belongs to another card.
+            </Text>
+            <View style={styles.pairButtons}>
+              <Button title="Retake front" kind="secondary" onPress={() => retake('front')} style={{ flex: 1 }} />
+              <Button title="Retake back" kind="secondary" onPress={() => retake('back')} style={{ flex: 1 }} />
+            </View>
+          </FadeIn>
+        ) : pair.state === 'same' ? (
+          <FadeIn style={styles.pairOk}>
+            <Icon name="shield-checkmark" size={18} color={colors.primary} />
+            <Text style={styles.pairOkText}>Front and back are the same card</Text>
+          </FadeIn>
+        ) : null}
         <FadeIn style={styles.leadRow}>
           <Icon name="eye-outline" size={18} color={colors.primary} />
           <Text style={styles.lead}>Check each detail against the card, then save.</Text>
@@ -524,6 +574,13 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
 
 const styles = StyleSheet.create({
   wrap: { padding: space.lg, paddingBottom: space.xxl },
+  pairBad: { backgroundColor: colors.redBg, borderWidth: 1.5, borderColor: colors.redBorder, borderRadius: radius.lg, padding: space.lg, gap: space.sm, marginBottom: space.lg },
+  pairHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  pairTitle: { flex: 1, fontSize: font.body, fontWeight: '800', color: colors.red },
+  pairText: { fontSize: font.label, color: colors.text, lineHeight: 21 },
+  pairButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
+  pairOk: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.primarySoft, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: space.sm, alignSelf: 'flex-start', marginBottom: space.md },
+  pairOkText: { color: colors.primaryDark, fontWeight: '700', fontSize: font.small },
   leadRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.lg },
   saveBar: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, ...shadow.lifted },
   twoCol: { flexDirection: 'row', gap: space.md },
