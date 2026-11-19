@@ -378,3 +378,60 @@ const na = StyleSheet.create({
   naCancel: { paddingVertical: space.sm },
   naCancelText: { color: colors.muted, fontSize: font.body, fontWeight: '700' },
 });
+
+/** The home screen's one action: a deep green orb with a slow breathing halo. */
+export function ScanOrb({ onPress, disabled, size = 168 }: { onPress: () => void; disabled?: boolean; size?: number }) {
+  const reduced = useReducedMotion();
+  const halo = useRef(new Animated.Value(0)).current;
+  const press = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduced || disabled) return;
+    const loop = Animated.loop(
+      Animated.timing(halo, { toValue: 1, duration: 2600, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [halo, reduced, disabled]);
+  const ring = (offset: number) => {
+    const t = Animated.modulo(Animated.add(halo, offset), 1);
+    return {
+      opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
+      transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.55] }) }],
+    };
+  };
+  const to = (v: number) => Animated.spring(press, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 8 }).start();
+  return (
+    <View style={{ width: size * 1.6, height: size * 1.6, alignItems: 'center', justifyContent: 'center' }}>
+      {!disabled
+        ? [0, 0.5].map((o) => (
+            <Animated.View
+              key={o}
+              pointerEvents="none"
+              style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary }, ring(o)]}
+            />
+          ))
+        : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Scan a card"
+        accessibilityState={{ disabled: !!disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        onPressIn={() => to(0.94)}
+        onPressOut={() => to(1)}
+      >
+        <Animated.View style={{ transform: [{ scale: press }], opacity: disabled ? 0.45 : 1 }}>
+          <LinearGradient
+            colors={['#2A9A62', colors.primary, colors.primaryDark]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...shadow.lifted }}
+          >
+            <View style={{ position: 'absolute', top: 10, left: 22, right: 22, height: size * 0.38, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+            <Ionicons name="scan-outline" size={size * 0.36} color={colors.white} />
+          </LinearGradient>
+        </Animated.View>
+      </Pressable>
+    </View>
+  );
+}
