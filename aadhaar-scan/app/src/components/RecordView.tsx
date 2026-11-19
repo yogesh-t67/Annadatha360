@@ -1,31 +1,40 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { RecordOut } from '../api';
 import { formatDateTime } from '../format';
-import { colors, font, space } from '../theme';
-import { Row } from './ui';
+import { space } from '../theme';
+import { DetailRow, DigitalCard, FadeIn, SectionCard } from './premium';
 
-/** Every detail of a saved card (details only: no photos are kept). Shown on the Done screen and the record screen. */
-export function RecordView({ record }: { record: RecordOut }) {
+/** Every detail of a saved card (details only: no photos are kept): a digital card on top, then grouped details. */
+export function RecordView({ record, delay = 0 }: { record: RecordOut; delay?: number }) {
   return (
-    <View>
-      <Text style={styles.name}>{record.name}</Text>
-      <Row label="Aadhaar number" value={record.number} big />
-      <Row label="Father / guardian (care of)" value={record.care_of} />
-      <Row label="Date of birth" value={record.dob} />
-      <Row label="Gender" value={record.gender} />
-      <Row label="Address" value={record.address} />
-      <Row label="District" value={record.district} />
-      <Row label="State" value={record.state} />
-      <Row label="Pincode" value={record.pincode} />
-      {record.mobile ? <Row label="Mobile" value={record.mobile} /> : null}
-      {record.notes ? <Row label="Notes" value={record.notes} /> : null}
-      <Row label="Scanned" value={formatDateTime(record.created_at)} />
-      {record.scanned_by ? <Row label="Scanned by" value={record.scanned_by.name} /> : null}
+    <View style={{ gap: space.lg }}>
+      <FadeIn delay={delay}>
+        <DigitalCard name={record.name} number={record.number} dob={record.dob} gender={record.gender} />
+      </FadeIn>
+      <FadeIn delay={delay + 80}>
+        <SectionCard title="Person" icon="person-outline">
+          <DetailRow label="Father / guardian" value={record.care_of} />
+          <DetailRow label="Date of birth" value={record.dob} />
+          <DetailRow label="Gender" value={record.gender} />
+          <DetailRow label="Mobile" value={record.mobile} last />
+        </SectionCard>
+      </FadeIn>
+      <FadeIn delay={delay + 160}>
+        <SectionCard title="Address" icon="home-outline">
+          <DetailRow label="Address" value={record.address} />
+          <DetailRow label="District" value={record.district} />
+          <DetailRow label="State" value={record.state} />
+          <DetailRow label="Pincode" value={record.pincode} last />
+        </SectionCard>
+      </FadeIn>
+      <FadeIn delay={delay + 240}>
+        <SectionCard title="Scan" icon="scan-outline">
+          <DetailRow label="Scanned" value={formatDateTime(record.created_at)} />
+          <DetailRow label="Scanned by" value={record.scanned_by?.name} last={!record.notes} />
+          {record.notes ? <DetailRow label="Notes" value={record.notes} last /> : null}
+        </SectionCard>
+      </FadeIn>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  name: { fontSize: font.title, fontWeight: '800', color: colors.text, marginBottom: space.lg },
-});

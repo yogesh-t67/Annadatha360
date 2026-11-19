@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, font, space, TOUCH } from '../theme';
+import { colors, font, radius, shadow, space, TOUCH } from '../theme';
 
 // --- Buttons ------------------------------------------------------------------------------------
 
@@ -39,7 +39,8 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, big, 
         styles.button,
         big && styles.buttonBig,
         { backgroundColor: k.bg, borderColor: k.border },
-        pressed && { opacity: 0.8 },
+        kind === 'primary' && !off && shadow.card,
+        pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
         off && styles.buttonOff,
         style,
       ]}
@@ -186,33 +187,34 @@ export function Centered({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   button: {
     minHeight: TOUCH,
-    borderRadius: 10,
+    borderRadius: radius.md,
     borderWidth: 2,
     paddingHorizontal: space.lg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonBig: { minHeight: 72 },
+  buttonBig: { minHeight: 64, borderRadius: radius.lg },
   buttonOff: { opacity: 0.45 },
   buttonText: { fontSize: font.body, fontWeight: '700' },
-  buttonTextBig: { fontSize: 20 },
+  buttonTextBig: { fontSize: 19, letterSpacing: 0.3 },
   field: { marginBottom: space.lg },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
-  label: { fontSize: font.label, fontWeight: '600', color: colors.text },
+  label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   input: {
     minHeight: TOUCH,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: radius.md,
     paddingHorizontal: space.md,
     fontSize: font.body,
+    fontWeight: '600',
     color: colors.text,
-    backgroundColor: colors.white,
+    backgroundColor: '#F8FAF9',
   },
   inputMulti: { minHeight: 96, paddingTop: space.md, textAlignVertical: 'top' },
   hint: { marginTop: space.xs, fontSize: font.small, color: colors.muted },
   error: { marginTop: space.xs, fontSize: font.small, color: colors.red, fontWeight: '600' },
-  banner: { borderWidth: 1.5, borderRadius: 10, padding: space.md, marginBottom: space.lg },
+  banner: { borderWidth: 1, borderRadius: radius.md, padding: space.md, marginBottom: space.lg },
   bannerTitle: { fontSize: font.body, fontWeight: '700', marginBottom: space.xs },
   bannerLine: { fontSize: font.label, lineHeight: 21 },
   badge: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },

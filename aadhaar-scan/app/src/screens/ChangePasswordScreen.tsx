@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { errorMessage, isSwitchOff } from '../api';
 import { useAuth } from '../auth';
@@ -8,6 +9,9 @@ import { colors, font, space } from '../theme';
 
 export function ChangePasswordScreen() {
   const { changePassword, logout, me } = useAuth();
+  const navigation = useNavigation();
+  // First login (temporary password) or a change from the profile.
+  const [forced] = useState(() => !!me?.must_change_password);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
@@ -23,6 +27,10 @@ export function ChangePasswordScreen() {
     setError(null);
     try {
       await changePassword(current, next);
+      if (!forced) {
+        Alert.alert('Password changed', 'Use the new password next time you log in.');
+        navigation.goBack();
+      }
     } catch (e) {
       if (!isSwitchOff(e)) setError(errorMessage(e));
       setBusy(false);
@@ -33,10 +41,12 @@ export function ChangePasswordScreen() {
     <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         <Text style={styles.lead}>
-          Hello {me?.name}. You logged in with a temporary password. Please choose your own before you start.
+          {forced
+            ? `Hello ${me?.name ?? ''}. You logged in with a temporary password. Please choose your own before you start.`
+            : 'Choose a new password. Other phones logged in with your account will be logged out.'}
         </Text>
         <Field
-          label="Temporary (current) password"
+          label={forced ? 'Temporary (current) password' : 'Current password'}
           value={current}
           onChangeText={setCurrent}
           secureTextEntry
@@ -64,7 +74,9 @@ export function ChangePasswordScreen() {
         />
         <ErrorText>{error}</ErrorText>
         <Button title="Save new password" onPress={submit} busy={busy} big />
-        <Button title="Log out" kind="plain" onPress={() => void logout()} style={{ marginTop: space.md }} />
+        {forced ? (
+          <Button title="Log out" kind="plain" onPress={() => void logout()} style={{ marginTop: space.md }} />
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

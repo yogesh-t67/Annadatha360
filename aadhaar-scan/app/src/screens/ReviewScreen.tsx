@@ -24,28 +24,30 @@ import {
   type SourceTag as Source,
 } from '../api';
 import { Banner, Button, Centered, Field, SourceTag } from '../components/ui';
+import { CardArt, FadeIn, Icon, Pulse, SectionCard } from '../components/premium';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { digitsOnly, dobValid, formatAadhaar, formatDate, formatDobInput } from '../format';
 import type { AppScreen } from '../navigation';
 import { result, scanSession, type SideState } from '../scanSession';
-import { colors, font, space, TOUCH } from '../theme';
+import { colors, font, radius, shadow, space, TOUCH } from '../theme';
 
 const SIDE_NAME: Record<Side, string> = { front: 'front', back: 'back' };
 
 function SideProgress({ label, state }: { label: string; state: SideState }) {
-  const text =
-    state.status === 'reading'
-      ? 'reading…'
-      : state.status === 'done'
-        ? '✓ done'
-        : state.status === 'failed'
-          ? "couldn't be read"
-          : state.status === 'skipped'
-            ? 'skipped'
-            : 'waiting for the photo';
+  const [icon, text, color] =
+    state.status === 'done'
+      ? (['checkmark-circle', 'Done', colors.primary] as const)
+      : state.status === 'failed'
+        ? (['alert-circle', 'Not readable', colors.red] as const)
+        : state.status === 'skipped'
+          ? (['remove-circle', 'Skipped', colors.faint] as const)
+          : (['ellipsis-horizontal-circle', 'Reading…', colors.muted] as const);
   return (
-    <Text style={styles.progress}>
-      {label}: <Text style={{ fontWeight: '700' }}>{text}</Text>
-    </Text>
+    <View style={styles.progressRow}>
+      {state.status === 'reading' ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name={icon} size={22} color={color} />}
+      <Text style={styles.progressLabel}>{label}</Text>
+      <Text style={[styles.progressText, { color }]}>{text}</Text>
+    </View>
   );
 }
 
@@ -180,6 +182,32 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   const [checkError, setCheckError] = useState<string | null>(null);
   const checkSeq = useRef(0);
   const [saving, setSaving] = useState(false);
+  const insets = useSafeAreaInsets();
+  const leaving = useRef(false); // true once leaving is intended (saved, or discard confirmed)
+
+  // Back (button, gesture or header arrow) would drop the scan: ask first.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        const now = scanSession.get();
+        const discarded = now.front.status === 'empty' && now.back.status === 'empty'; // cancelled on the camera
+        if (leaving.current || now.saved || discarded) return;
+        e.preventDefault();
+        Alert.alert('Discard this scan?', 'The details read from this card will be lost.', [
+          { text: 'Keep editing', style: 'cancel' },
+          {
+            text: 'Discard',
+            style: 'destructive',
+            onPress: () => {
+              leaving.current = true;
+              scanSession.clear();
+              navigation.dispatch(e.data.action);
+            },
+          },
+        ]);
+      }),
+    [navigation],
+  );
 
   // Once both sides are read (and again after a retake), fill the form. Anything the staff member typed stays.
   useEffect(() => {
@@ -211,19 +239,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
           accessibilityRole="button"
           hitSlop={12}
           style={styles.headerBtn}
-          onPress={() =>
-            Alert.alert('Cancel this scan?', 'Nothing from this card will be kept.', [
-              { text: 'Keep going', style: 'cancel' },
-              {
-                text: 'Cancel scan',
-                style: 'destructive',
-                onPress: () => {
-                  scanSession.clear();
-                  navigation.popToTop();
-                },
-              },
-            ])
-          }
+          onPress={() => navigation.popToTop()}
         >
           <Text style={styles.headerBtnText}>Cancel</Text>
         </Pressable>
@@ -272,12 +288,18 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
 
   if (!ready) {
     return (
-      <Centered>
-        <ActivityIndicator color={colors.primary} size="large" />
+      <View style={styles.reading}>
+        <View style={styles.readingArt}>
+          <Pulse size={240} color={colors.primarySoft} />
+          <CardArt width={230} />
+        </View>
         <Text style={styles.readingTitle}>Reading the card…</Text>
-        <SideProgress label="Front" state={session.front} />
-        <SideProgress label="Back" state={session.back} />
-      </Centered>
+        <Text style={styles.readingSub}>This takes a few seconds</Text>
+        <View style={styles.progressBox}>
+          <SideProgress label="Front" state={session.front} />
+          <SideProgress label="Back" state={session.back} />
+        </View>
+      </View>
     );
   }
 
@@ -374,6 +396,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
     setSaving(true);
     try {
       const saved = await api.save({ ...body(), allow_repeat: allowRepeat });
+      leaving.current = true;
       scanSession.setSaved(saved);
       navigation.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'Done' }] });
       return;
@@ -396,105 +419,137 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
   const digits = digitsOnly(values.number ?? '');
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.page }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         {sideProblems.map(({ side, state }) => (
           <SideIssue key={side} side={side} state={state} onRetake={() => retake(side)} />
         ))}
-        <Text style={styles.lead}>Check each detail against the card before saving.</Text>
+        <FadeIn style={styles.leadRow}>
+          <Icon name="eye-outline" size={18} color={colors.primary} />
+          <Text style={styles.lead}>Check each detail against the card, then save.</Text>
+        </FadeIn>
 
-        <Field
-          label="Aadhaar number"
-          value={values.number}
-          onChangeText={(t) => change('number', t)}
-          keyboardType="number-pad"
-          maxLength={14}
-          placeholder="1234 5678 9012"
-          tag={tag('number')}
-          style={styles.numberInput}
-          error={errors.number}
-          hint={start.checks.number && values.number === start.values.number ? start.checks.number : null}
-        />
-        {digits.length === 12 && !errors.number ? (
-          <View style={styles.checkLine}>
-            {checking ? (
-              <Text style={styles.muted}>Checking the number…</Text>
-            ) : checkError ? (
-              <Text style={styles.red}>{checkError}</Text>
-            ) : check?.valid ? (
-              <Text style={styles.green}>{'✓ '}Valid Aadhaar number</Text>
-            ) : check ? (
-              <Text style={styles.red}>{check.warnings.join(' ') || 'Not a valid Aadhaar number.'}</Text>
+        <FadeIn delay={60}>
+          <SectionCard title="Aadhaar number" icon="card-outline">
+            <Field
+              label="12 digits"
+              value={values.number}
+              onChangeText={(t) => change('number', t)}
+              keyboardType="number-pad"
+              maxLength={14}
+              placeholder="1234 5678 9012"
+              tag={tag('number')}
+              style={styles.numberInput}
+              error={errors.number}
+              hint={start.checks.number && values.number === start.values.number ? start.checks.number : null}
+            />
+            {digits.length === 12 && !errors.number ? (
+              <View style={styles.checkLine}>
+                {checking ? (
+                  <Text style={styles.muted}>Checking the number…</Text>
+                ) : checkError ? (
+                  <Text style={styles.red}>{checkError}</Text>
+                ) : check?.valid ? (
+                  <View style={styles.validRow}>
+                    <Icon name="checkmark-circle" size={18} color={colors.primary} />
+                    <Text style={styles.green}>Valid Aadhaar number</Text>
+                  </View>
+                ) : check ? (
+                  <Text style={styles.red}>{check.warnings.join(' ') || 'Not a valid Aadhaar number.'}</Text>
+                ) : null}
+              </View>
             ) : null}
-          </View>
-        ) : null}
+          </SectionCard>
+        </FadeIn>
 
-        {field('name', 'Name', { autoCapitalize: 'words' })}
-        {field('care_of', 'Father / guardian (care of)', { autoCapitalize: 'words' })}
-        {field('dob', 'Date of birth', { keyboardType: 'number-pad', placeholder: 'DD-MM-YYYY', maxLength: 10 })}
+        <FadeIn delay={120}>
+          <SectionCard title="Person" icon="person-outline">
+            {field('name', 'Name', { autoCapitalize: 'words' })}
+            {field('care_of', 'Father / guardian', { autoCapitalize: 'words' })}
+            {field('dob', 'Date of birth', { keyboardType: 'number-pad', placeholder: 'DD-MM-YYYY', maxLength: 10 })}
+            <View style={styles.genderBlock}>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Gender</Text>
+                {tag('gender')}
+              </View>
+              <View style={styles.genders}>
+                {GENDERS.map((g) => {
+                  const on = values.gender === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => change('gender', on ? '' : g)}
+                      style={[styles.gender, on && styles.genderOn]}
+                    >
+                      <Text style={[styles.genderText, on && styles.genderTextOn]}>{g}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {start.checks.gender && values.gender === start.values.gender ? <Text style={styles.hint}>{start.checks.gender}</Text> : null}
+            </View>
+          </SectionCard>
+        </FadeIn>
 
-        <View style={styles.genderBlock}>
-          <View style={styles.labelRow}>
-            <Text style={styles.label}>Gender</Text>
-            {tag('gender')}
-          </View>
-          <View style={styles.genders}>
-            {GENDERS.map((g) => {
-              const on = values.gender === g;
-              return (
-                <Pressable
-                  key={g}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => change('gender', on ? '' : g)}
-                  style={[styles.gender, on && styles.genderOn]}
-                >
-                  <Text style={[styles.genderText, on && styles.genderTextOn]}>{g}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {start.checks.gender && values.gender === start.values.gender ? (
-            <Text style={styles.hint}>{start.checks.gender}</Text>
-          ) : null}
-        </View>
+        <FadeIn delay={180}>
+          <SectionCard title="Address" icon="home-outline">
+            {field('address', 'Address', { multiline: true, autoCapitalize: 'words' })}
+            <View style={styles.twoCol}>
+              <View style={{ flex: 1 }}>{field('district', 'District', { autoCapitalize: 'words' })}</View>
+              <View style={{ flex: 1 }}>{field('pincode', 'Pincode', { keyboardType: 'number-pad', maxLength: 6 })}</View>
+            </View>
+            {field('state', 'State', { autoCapitalize: 'words' })}
+          </SectionCard>
+        </FadeIn>
 
-        {field('address', 'Address', { multiline: true, autoCapitalize: 'words' })}
-        {field('district', 'District', { autoCapitalize: 'words' })}
-        {field('state', 'State', { autoCapitalize: 'words' })}
-        {field('pincode', 'Pincode', { keyboardType: 'number-pad', maxLength: 6 })}
-
-        {field('mobile', 'Mobile number', { keyboardType: 'phone-pad', maxLength: 10, placeholder: '10 digits' })}
-        <Text style={styles.h2}>Extra (optional)</Text>
-        {field('notes', 'Notes', { multiline: true, maxLength: 1000 })}
-
-        <Button title="Save" onPress={() => void next()} busy={saving} disabled={saving} big />
+        <FadeIn delay={240}>
+          <SectionCard title="Contact and notes" icon="call-outline">
+            {field('mobile', 'Mobile number', { keyboardType: 'phone-pad', maxLength: 10, placeholder: '10 digits' })}
+            {field('notes', 'Notes (optional)', { multiline: true, maxLength: 1000 })}
+          </SectionCard>
+        </FadeIn>
       </ScrollView>
+
+      <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
+        <Button title={saving ? 'Saving…' : 'Save card'} onPress={() => void next()} busy={saving} disabled={saving} big />
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { padding: space.lg, paddingBottom: space.xxl },
+  leadRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.lg },
+  saveBar: { paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border, ...shadow.lifted },
+  twoCol: { flexDirection: 'row', gap: space.md },
+  validRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.page },
+  readingArt: { width: 260, height: 200, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg },
+  readingSub: { fontSize: font.label, color: colors.muted, marginBottom: space.xl },
+  progressBox: { alignSelf: 'stretch', backgroundColor: colors.bg, borderRadius: radius.lg, padding: space.lg, gap: space.md, ...shadow.card },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  progressLabel: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
+  progressText: { fontSize: font.label, fontWeight: '700' },
   headerBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   headerBtnText: { color: colors.red, fontWeight: '700', fontSize: font.body },
-  lead: { fontSize: font.body, color: colors.text, marginBottom: space.lg },
-  readingTitle: { fontSize: font.title, fontWeight: '800', color: colors.text, marginTop: space.lg, marginBottom: space.md },
-  progress: { fontSize: font.body, color: colors.text, marginTop: space.xs },
+  lead: { flex: 1, fontSize: font.label, color: colors.muted, fontWeight: '600' },
+  readingTitle: { fontSize: font.title, fontWeight: '800', color: colors.text, marginBottom: 4 },
   issue: { marginBottom: space.lg, gap: space.sm },
-  numberInput: { fontSize: 24, fontWeight: '800', letterSpacing: 2 },
+  numberInput: { fontSize: 24, fontWeight: '800', letterSpacing: 2.5 },
   checkLine: { marginTop: -space.sm, marginBottom: space.lg },
   muted: { color: colors.muted, fontSize: font.label },
   red: { color: colors.red, fontSize: font.label, fontWeight: '600' },
   green: { color: colors.primary, fontSize: font.label, fontWeight: '700' },
   genderBlock: { marginBottom: space.lg },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
-  label: { fontSize: font.label, fontWeight: '600', color: colors.text },
+  label: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   genders: { flexDirection: 'row', gap: space.sm },
   gender: {
     flex: 1,
-    minHeight: TOUCH,
-    borderRadius: 10,
+    minHeight: TOUCH - 6,
+    borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.border,
     alignItems: 'center',

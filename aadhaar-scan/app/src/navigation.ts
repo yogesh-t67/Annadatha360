@@ -8,6 +8,8 @@ export type AppStack = {
   Review: undefined;
   Done: undefined;
   Record: { id: string };
+  Profile: undefined;
+  Password: undefined;
 };
 
 export type AuthStack = {

@@ -349,3 +349,13 @@ def test_staff_app_needs_login(client):
     assert client.get("/api/records/mine").status_code == 401
     make_user("y@example.com")
     assert client.get("/api/admin/stats", headers=login(client, "y@example.com")).status_code == 403
+
+
+def test_my_stats_count_only_my_scans(client, staff, other_staff):
+    save(client, staff)
+    save(client, staff, number=valid_number("34567890123"), name="Lakshmi Devi")
+    save(client, other_staff, number=valid_number("45678901234"), name="Someone Else")
+    s = client.get("/api/me/stats", headers=staff).json()
+    assert (s["today"], s["week"], s["month"], s["total"]) == (2, 2, 2, 2)
+    assert len(s["days"]) == 7 and s["days"][-1]["count"] == 2 and s["last_scan_at"]
+    assert client.get("/api/me/stats", headers=other_staff).json()["total"] == 1

@@ -10,6 +10,7 @@ import type { AppStack, AuthStack } from './src/navigation';
 import { ChangePasswordScreen } from './src/screens/ChangePasswordScreen';
 import { DoneScreen } from './src/screens/DoneScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { RecordScreen } from './src/screens/RecordScreen';
 import { ReviewScreen } from './src/screens/ReviewScreen';
@@ -72,15 +73,13 @@ function Screens() {
 
   return (
     <Main.Navigator screenOptions={headerOptions}>
-      <Main.Screen name="Home" component={HomeScreen} options={{ title: 'Aadhaar Scan' }} />
-      <Main.Screen
-        name="Scan"
-        component={ScanScreen}
-        options={({ route }) => ({ title: route.params.side === 'front' ? 'Front of the card' : 'Back of the card' })}
-      />
+      <Main.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
+      <Main.Screen name="Scan" component={ScanScreen} options={{ headerShown: false, animation: 'fade' }} />
       <Main.Screen name="Review" component={ReviewScreen} options={{ title: 'Check the details' }} />
-      <Main.Screen name="Done" component={DoneScreen} options={{ title: 'Saved', headerBackVisible: false, gestureEnabled: false }} />
+      <Main.Screen name="Done" component={DoneScreen} options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }} />
       <Main.Screen name="Record" component={RecordScreen} options={{ title: 'Saved card' }} />
+      <Main.Screen name="Profile" component={ProfileScreen} options={{ title: 'My profile' }} />
+      <Main.Screen name="Password" component={ChangePasswordScreen} options={{ title: 'Change password' }} />
     </Main.Navigator>
   );
 }

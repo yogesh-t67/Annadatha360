@@ -47,12 +47,12 @@ export function RecordScreen({ route, navigation }: AppScreen<'Record'>) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.wrap}>
+    <ScrollView style={{ backgroundColor: colors.page }} contentContainerStyle={styles.wrap}>
       <RecordView record={record} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: space.lg, paddingBottom: space.xxl, backgroundColor: colors.bg },
+  wrap: { padding: space.lg, paddingBottom: space.xxl, backgroundColor: colors.page },
 });

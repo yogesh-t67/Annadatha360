@@ -5,6 +5,17 @@ const ROOT = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
 
 // --- Shapes (see server/app/routers) ------------------------------------------------------------
 
+/** How many cards I have scanned (counts only). Days are India-time dates, oldest first. */
+export type MyStats = {
+  today: number;
+  week: number;
+  month: number;
+  total: number;
+  last_scan_at: string | null;
+  days: { day: string; count: number }[];
+  member_since: string;
+};
+
 export type Me = {
   id: string;
   name: string;
@@ -255,6 +266,8 @@ export const api = {
     }),
 
   me: (token?: string) => request<Me>('/api/me', token ? { token } : {}),
+
+  myStats: () => request<MyStats>('/api/me/stats'),
 
   changePassword: (current_password: string, new_password: string) =>
     request<LoginOut>('/api/me/password', { method: 'POST', body: { current_password, new_password } }),
