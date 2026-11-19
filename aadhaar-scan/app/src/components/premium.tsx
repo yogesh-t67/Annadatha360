@@ -332,3 +332,49 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.07)',
   },
 });
+
+/** "This is not an Aadhaar card": one plain message and one way on. Used on the camera and after it. */
+export function NotAadhaar({ onScanAgain, onCancel }: { onScanAgain: () => void; onCancel: () => void }) {
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  useEffect(() => {
+    if (!reduced) Animated.spring(v, { toValue: 1, useNativeDriver: true, speed: 14, bounciness: 7 }).start();
+  }, [v, reduced]);
+  return (
+    <Animated.View style={[na.naCard, { opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
+      <View style={na.naIcon}>
+        <Ionicons name="close" size={40} color={colors.red} />
+      </View>
+      <Text style={na.naTitle}>This is not an Aadhaar card</Text>
+      <Text style={na.naText}>Please scan a proper Aadhaar card.</Text>
+      <Pressable accessibilityRole="button" onPress={onScanAgain} style={({ pressed }) => [na.naBtn, pressed && { opacity: 0.85 }]}>
+        <Ionicons name="scan" size={20} color={colors.white} />
+        <Text style={na.naBtnText}>Scan again</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8} style={na.naCancel}>
+        <Text style={na.naCancelText}>Cancel</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const na = StyleSheet.create({
+  naCard: { backgroundColor: colors.bg, borderRadius: 28, padding: space.xl, alignItems: 'center', gap: space.md, ...shadow.lifted },
+  naIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.redBg, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
+  naTitle: { fontSize: font.title, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  naText: { fontSize: font.body, color: colors.muted, textAlign: 'center', marginBottom: space.sm },
+  naBtn: {
+    alignSelf: 'stretch',
+    minHeight: 60,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    ...shadow.card,
+  },
+  naBtnText: { color: colors.white, fontSize: 19, fontWeight: '800' },
+  naCancel: { paddingVertical: space.sm },
+  naCancelText: { color: colors.muted, fontSize: font.body, fontWeight: '700' },
+});

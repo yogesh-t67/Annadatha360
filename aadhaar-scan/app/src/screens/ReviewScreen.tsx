@@ -24,7 +24,7 @@ import {
   type SourceTag as Source,
 } from '../api';
 import { Banner, Button, Centered, Field, SourceTag } from '../components/ui';
-import { CardArt, FadeIn, Icon, Pulse, SectionCard } from '../components/premium';
+import { CardArt, FadeIn, Icon, NotAadhaar, Pulse, SectionCard } from '../components/premium';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { digitsOnly, dobValid, formatAadhaar, formatDate, formatDobInput } from '../format';
 import type { AppScreen } from '../navigation';
@@ -310,6 +310,30 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
     );
   }
 
+  // Either photo was another card, or no card at all: say only that, as soon as it's known.
+  const notAadhaar = (['front', 'back'] as Side[]).some((side) => {
+    const st = session[side];
+    return st.status === 'done' && (st.result.verdict === 'not_aadhaar' || st.result.verdict === 'no_card');
+  });
+  if (notAadhaar) {
+    return (
+      <View style={styles.naWrap}>
+        <NotAadhaar
+          onScanAgain={() => {
+            leaving.current = true;
+            scanSession.start();
+            navigation.replace('Scan', { side: 'front' });
+          }}
+          onCancel={() => {
+            leaving.current = true;
+            scanSession.clear();
+            navigation.popToTop();
+          }}
+        />
+      </View>
+    );
+  }
+
   if (!ready) {
     return (
       <View style={styles.reading}>
@@ -574,6 +598,7 @@ export function ReviewScreen({ navigation }: AppScreen<'Review'>) {
 
 const styles = StyleSheet.create({
   wrap: { padding: space.lg, paddingBottom: space.xxl },
+  naWrap: { flex: 1, justifyContent: 'center', padding: space.lg, backgroundColor: colors.page },
   pairBad: { backgroundColor: colors.redBg, borderWidth: 1.5, borderColor: colors.redBorder, borderRadius: radius.lg, padding: space.lg, gap: space.sm, marginBottom: space.lg },
   pairHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pairTitle: { flex: 1, fontSize: font.body, fontWeight: '800', color: colors.red },

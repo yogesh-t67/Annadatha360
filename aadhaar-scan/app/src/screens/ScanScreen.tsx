@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Side } from '../api';
 import { Button, Centered } from '../components/ui';
-import { Icon, ScanBeam, useReducedMotion } from '../components/premium';
+import { Icon, NotAadhaar, ScanBeam, useReducedMotion } from '../components/premium';
 import type { AppScreen } from '../navigation';
 import { result, scanSession } from '../scanSession';
 import { colors, font, space } from '../theme';
@@ -305,36 +305,24 @@ export function ScanScreen({ navigation, route }: AppScreen<'Scan'>) {
 
       {frontProblem ? (
         <View style={styles.problemWrap}>
-          <Animated.View
-            style={[
-              styles.problemCard,
-              { opacity: sheet, transform: [{ scale: sheet.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] },
-            ]}
-          >
-            <View style={styles.problemIcon}>
-              <Icon
-                name={frontProblem.verdict === 'wrong_side' ? 'swap-horizontal' : frontProblem.verdict === 'no_card' ? 'scan-outline' : 'close'}
-                size={34}
-                color={colors.red}
-              />
-            </View>
-            <Text style={styles.problemTitle}>
-              {frontProblem.verdict === 'not_aadhaar'
-                ? frontProblem.looks_like
-                  ? `This is a ${frontProblem.looks_like}`
-                  : 'Not an Aadhaar card'
-                : frontProblem.verdict === 'no_card'
-                  ? 'No Aadhaar card found'
-                  : 'That was the back of the card'}
-            </Text>
-            <Text style={styles.problemText}>{frontProblem.verdict_message}</Text>
-            <View style={styles.problemNote}>
-              <Icon name="id-card-outline" size={18} color={colors.primary} />
-              <Text style={styles.problemNoteText}>Only Aadhaar cards can be scanned: front with the photo, back with the address.</Text>
-            </View>
-            <Button title="Photograph the front again" onPress={scanFrontAgain} big />
-            <Button title="Cancel scan" kind="plain" onPress={() => { scanSession.clear(); navigation.popToTop(); }} />
-          </Animated.View>
+          {frontProblem.verdict === 'wrong_side' ? (
+            <Animated.View style={[styles.problemCard, { opacity: sheet, transform: [{ scale: sheet.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }]}>
+              <View style={styles.problemIcon}>
+                <Icon name="swap-horizontal" size={34} color={colors.red} />
+              </View>
+              <Text style={styles.problemTitle}>That was the back of the card</Text>
+              <Text style={styles.problemText}>Photograph the front first: the side with the photo.</Text>
+              <Button title="Scan again" onPress={scanFrontAgain} big />
+            </Animated.View>
+          ) : (
+            <NotAadhaar
+              onScanAgain={scanFrontAgain}
+              onCancel={() => {
+                scanSession.clear();
+                navigation.popToTop();
+              }}
+            />
+          )}
         </View>
       ) : null}
 
