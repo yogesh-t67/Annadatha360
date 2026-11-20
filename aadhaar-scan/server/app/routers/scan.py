@@ -277,10 +277,13 @@ async def scan_side(
     result, qr = await run_in_threadpool(_scan, side, img, ocr)
 
     # The accurate reader too, unless the photo is clearly not an Aadhaar card (that stays the fast reader's call).
+    # Skipped when the fast reader already read everything cleanly (most clear photos): those answer in seconds.
     accurate, used, seconds = None, [], None
-    if accurate_ocr is not None and access.switch_on(db, "smart_reader") and verdict(side, result)[0] in (
-        "aadhaar",
-        "wrong_side",
+    if (
+        accurate_ocr is not None
+        and access.switch_on(db, "smart_reader")
+        and verdict(side, result)[0] in ("aadhaar", "wrong_side")
+        and not merge.fast_is_enough(result)
     ):
         t = time.monotonic()
         accurate = await run_in_threadpool(_read_accurately, side, img, result, accurate_ocr)

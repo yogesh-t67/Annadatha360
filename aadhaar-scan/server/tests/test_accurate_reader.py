@@ -153,3 +153,48 @@ def test_a_much_shorter_or_pincode_less_accurate_address_is_not_taken():
     fast2 = a_scan(address=PanField("Main Road, Guntur - 522002", 0.9, False), pincode="522002")
     no_pin = a_scan(address=PanField("Main Road, Brodipet, Guntur, Andhra Pradesh", 0.95, False), pincode=None)
     assert merge(fast2, no_pin)[1] == []
+
+
+# --- Skipping the accurate reader when the fast reading is already clean ----------------------------------------------
+
+from app.reader.merge import fast_is_enough  # noqa: E402
+
+SURE = dict(confidence=0.95, check=False)
+
+
+def clean_front(**kw):
+    base = dict(
+        number=PanField(spaced(NUMBER), **SURE), number_valid=True, name=PanField("Ravi Kumar Konda", **SURE),
+        dob=PanField("07-05-1987", **SURE), gender=PanField("Male", **SURE),
+    )  # fmt: skip
+    base.update(kw)
+    return a_scan("front", **base)
+
+
+def clean_back(address="4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002", **kw):
+    base = dict(address=PanField(address, **SURE), pincode="522002", district="Guntur", state="Andhra Pradesh")
+    base.update(kw)
+    return a_scan("back", **base)
+
+
+def test_a_clean_fast_reading_skips_the_accurate_reader():
+    assert fast_is_enough(clean_front()) and fast_is_enough(clean_back())
+
+
+@pytest.mark.parametrize(
+    "scan",
+    [
+        clean_front(number=PanField(spaced(WRONG), **SURE)),  # number fails the check digit
+        clean_front(name=PanField(None, 0.0, True)),  # a detail missing
+        clean_front(gender=PanField("Male", 0.9, True)),  # read loosely ("MAIE"): flagged to check
+        clean_front(dob=PanField("07-05-1987", 0.3, False)),  # low confidence
+        clean_front(card_found=False),  # card edges not found: the photo is squeezed
+        clean_front(problems=["Name isn't readable."]),
+        clean_back(district=None),
+        clean_back(pincode=None),
+        clean_back(address="o)5), 0 5S5, Main Road, Guntur, Andhra Pradesh - 522002"),  # misread Telugu
+        clean_back(address="Guntur - 522002"),  # too short to be the whole address
+    ],
+)
+def test_anything_doubtful_still_goes_to_the_accurate_reader(scan):
+    assert not fast_is_enough(scan)

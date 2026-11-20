@@ -95,3 +95,31 @@ def merge(fast: Scan, accurate: Scan | None) -> tuple[Scan, list[str]]:
         if fast.ok:
             fast.tips = []
     return fast, used
+
+
+# --- When the fast reading is already enough -------------------------------------------------------------------------
+
+_JUNK = re.compile(r"[^A-Za-z0-9\s,./\-:#&'()]")  # characters an English address doesn't have
+_ODD_TOKEN = re.compile(r"^(?=.*[A-Za-z])(?=.*[^A-Za-z.'-]).{1,3}$")  # tiny mixed tokens like "o)5)" or "5S5"
+
+
+def _sure(field: PanField | None) -> bool:
+    return bool(field and field.value) and field.confidence >= LOW_CONFIDENCE and not field.check
+
+
+def fast_is_enough(scan: Scan) -> bool:
+    """True when the fast reader already got everything, cleanly: the accurate (slower) reader is then skipped.
+
+    Strict on purpose: a clear card found in the photo, the number passing its check digit, and on the back an address
+    with pincode, district and state and nothing that looks like misread Telugu. Anything doubtful → read accurately.
+    """
+    if scan.not_aadhaar or not scan.card_found or scan.problems:
+        return False
+    if scan.side == "front":
+        return _valid_number(scan) and all(_sure(getattr(scan, k)) for k in ("name", "dob", "gender"))
+    address = scan.address.value if scan.address else None
+    if not (address and scan.pincode and scan.district and scan.state) or scan.address.confidence < LOW_CONFIDENCE:
+        return False
+    tokens = re.findall(r"\S+", address)
+    odd = sum(1 for t in tokens if _ODD_TOKEN.match(t.strip(",.")))
+    return _words(scan) >= 4 and not _JUNK.search(address) and odd == 0
