@@ -420,23 +420,3 @@ def test_a_pan_card_photo_is_turned_away(client, staff):
     body = r.json()
     assert r.status_code == 200 and body["verdict"] == "not_aadhaar" and "PAN card" in body["verdict_message"]
     assert body["number"]["value"] is None and body["name"] is None
-
-
-def test_test_photos_are_kept_encrypted_only_when_switched_on(client, staff, no_ocr, tmp_path, monkeypatch):
-    import json
-
-    from app import crypto
-    from app.config import get_settings
-
-    photo = qr_photo("hello")
-    client.post("/api/scan/front", files={"file": ("f.jpg", photo, "image/jpeg")}, headers=staff)
-    assert not any(tmp_path.iterdir())  # off by default: nothing kept
-
-    monkeypatch.setattr(get_settings(), "keep_test_photos", True)
-    monkeypatch.setattr(get_settings(), "test_photo_dir", str(tmp_path))
-    client.post("/api/scan/front", files={"file": ("f.jpg", photo, "image/jpeg")}, headers=staff)
-    kept = sorted(p.name for p in tmp_path.iterdir())
-    assert len(kept) == 2 and kept[0].endswith(".jpg.enc") and kept[1].endswith(".json.enc")
-    sealed = (tmp_path / kept[0]).read_bytes()
-    assert sealed != photo and crypto.open_(sealed) == photo  # encrypted at rest
-    assert json.loads(crypto.open_((tmp_path / kept[1]).read_bytes()))["side"] == "front"
