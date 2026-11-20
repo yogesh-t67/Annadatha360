@@ -8,7 +8,10 @@
 
 import base64
 import hashlib
+import json
 import re
+import secrets
+from pathlib import Path
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -18,6 +21,7 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from app import crypto
 from app.access import P
 from app.config import get_settings
 from app.db import DbSession
@@ -244,7 +248,8 @@ async def scan_side(
     file: Annotated[UploadFile, File(description="Photo of one side of the Aadhaar card")],
     ocr=Depends(get_ocr),
 ):
-    img = open_image(await _read(file))
+    raw = await _read(file)
+    img = open_image(raw)
     result, qr = await run_in_threadpool(_scan, side, img, ocr)
     del img
 
@@ -259,7 +264,7 @@ async def scan_side(
     audit(db, "scan", me.user, request, side=side, ok=result.ok, verdict=kind)
     db.commit()
 
-    return ScanOut(
+    out = ScanOut(
         side=side,
         ok=result.ok,
         problems=result.problems,
@@ -286,6 +291,22 @@ async def scan_side(
         verdict=kind,
         verdict_message=message,
     )
+    if get_settings().keep_test_photos:
+        _keep_test_photo(me.user.id, side, raw, out)
+    return out
+
+
+def _keep_test_photo(user_id, side: str, raw: bytes, out: ScanOut) -> None:
+    """TEMPORARY (reader comparison): the photo and the current reading, both encrypted. Never fails a scan."""
+    try:
+        folder = Path(get_settings().test_photo_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = f"{datetime.now(UTC):%Y%m%dT%H%M%S}_{user_id}_{side}_{secrets.token_hex(3)}"
+        (folder / f"{stem}.jpg.enc").write_bytes(crypto.seal(raw))
+        reading = out.model_dump(exclude={"card_image"})
+        (folder / f"{stem}.json.enc").write_bytes(crypto.seal(json.dumps(reading).encode()))
+    except Exception:  # noqa: BLE001 - the scan itself must still answer
+        pass
 
 
 def photo_bytes(data_url: str | None, max_bytes: int, kinds=("image/jpeg", "image/png")) -> bytes | None:

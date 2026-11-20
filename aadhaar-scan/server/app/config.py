@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     cors_origins: str = ""  # comma-separated, for the admin website in development
     max_image_bytes: int = 600_000  # one flattened card image sent back with a record
 
+    # TEMPORARY, for comparing card readers: keep each scanned photo (encrypted with data_key) and what the
+    # current reader made of it, in test_photo_dir. Off unless switched on; the folder is emptied after the test.
+    keep_test_photos: bool = False
+    test_photo_dir: str = "/test-photos"
+
     @property
     def is_dev(self) -> bool:
         return self.app_env == "development"

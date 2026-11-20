@@ -24,6 +24,8 @@ services:
       DATABASE_URL: postgresql+psycopg://aadhaar:${POSTGRES_PASSWORD}@db:5432/aadhaar_scan
     ports:
       - "127.0.0.1:${AADHAAR_SCAN_PORT:-8030}:8000"
+    volumes:
+      - test-photos:/test-photos  # empty unless KEEP_TEST_PHOTOS is on (reader comparison)
     depends_on:
       db:
         condition: service_healthy
@@ -31,3 +33,4 @@ services:
 
 volumes:
   pgdata:
+  test-photos:
