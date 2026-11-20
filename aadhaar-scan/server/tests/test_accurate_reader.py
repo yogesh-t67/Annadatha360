@@ -276,3 +276,10 @@ def test_an_address_part_alone_is_not_taken_for_another_card():
     r = aadhaar_scan.scan_side("back", flat, corners, lambda img, **_: vl.as_lines(text), judge_card=False)
     assert not r.not_aadhaar and r.address.value == "4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002"
     assert r.district == "Guntur" and r.father_name.value == "Satyanarayana"
+
+
+def test_a_pincode_sliced_by_the_cut_edge_is_dropped():
+    assert vl._trim_cut_edge("Main Road, Brodipet,\n002Guntur, Andhra Pradesh - 522002") == (
+        "Main Road, Brodipet,\nGuntur, Andhra Pradesh - 522002"
+    )
+    assert vl._trim_cut_edge("4-12, Main Road\n12 MG Road") == "4-12, Main Road\n12 MG Road"  # real numbers stay

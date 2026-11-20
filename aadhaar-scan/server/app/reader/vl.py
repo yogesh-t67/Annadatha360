@@ -131,6 +131,15 @@ def _crop(img, box):
     return part, max(1, round(part.width * FLAT_PX / w))  # same text size as a whole card sent FLAT_PX wide
 
 
+_CUT_DIGITS = re.compile(r"^[^\w]*\d{1,5}(?=[A-Z][a-z])", re.M)
+
+
+def _trim_cut_edge(text: str) -> str:
+    """The part's left edge can slice the end off the regional column's pincode: "002Guntur" → "Guntur". (A house
+    number is never stuck to a capitalised word like that: "4-12, Main Road".)"""
+    return _CUT_DIGITS.sub("", text)
+
+
 def ocr_for(url: str, photo, card_found: bool, box=None):
     """A drop-in OCR function (flattened card → lines) for aadhaar_scan.scan_side.
 
@@ -147,6 +156,8 @@ def ocr_for(url: str, photo, card_found: bool, box=None):
             text = read_text(url, part, width)
             if text is not None and not _PINCODE.search(text):
                 text = None  # the address wasn't all in the part: read the whole card
+            elif text is not None:
+                text = _trim_cut_edge(text)
         if text is None:
             text = read_text(url, flat, FLAT_PX) if card_found else read_text(url, photo, PHOTO_PX)
         if text is None:
