@@ -112,6 +112,7 @@ def scan_side(
     corners: list[tuple[float, float]] | None,
     read_text,
     phone: tuple[list[PhoneLine], int, int] | None = None,
+    judge_card: bool = True,
 ) -> Scan:
     found = True
     if corners is None:
@@ -155,7 +156,8 @@ def scan_side(
                 problems.append("The pincode isn't readable.")
         result = _back_scan(side, detected_side, quality, corners, found, flat, b, how)
 
-    other = other_card([ln.text for ln in everything], result.number_valid)
+    # judge_card=False: a second reading of a card already judged (or of only part of it) doesn't judge again.
+    other = other_card([ln.text for ln in everything], result.number_valid) if judge_card else None
     if other is not None:
         return _not_aadhaar(result, other)
     if problems and detected_side and detected_side != side:

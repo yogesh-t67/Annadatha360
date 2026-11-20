@@ -248,7 +248,7 @@ def _read_accurately(side: str, img, fast: aadhaar_scan.Scan, make_ocr) -> aadha
     try:
         # The back: only the English address is read when the fast reader found where it is (much faster).
         box = vl.address_box(fast.card_lines) if side == "back" and fast.card_found else None
-        return aadhaar_scan.scan_side(side, img, fast.corners, make_ocr(img, fast.card_found, box))
+        return aadhaar_scan.scan_side(side, img, fast.corners, make_ocr(img, fast.card_found, box), judge_card=False)
     except vl.Failed:
         return None
     except Exception:  # noqa: BLE001 - the fast reading stands

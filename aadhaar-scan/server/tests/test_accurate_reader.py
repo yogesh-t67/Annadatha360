@@ -252,3 +252,27 @@ def test_the_box_is_read_and_a_reading_without_pincode_falls_back_to_the_whole_c
     monkeypatch.setattr(vl, "read_text", lambda url, img, width, budget_s=0: sent.append(img.size) or "no pin")
     vl.ocr_for("http://reader", flat, True, (0.5, 0.2, 1.0, 0.6))(flat)
     assert sent == [(800, 403), (1600, 1008)]  # no pincode in the box's reading: the whole card next
+
+
+def test_a_pincode_row_merged_with_the_telugu_one_keeps_the_box_in_the_english_column():
+    merged = [ln for ln in TWO_COLUMN_BACK if "522002" not in ln.text] + card(
+        ("o)5), 0 5S5 - 522002Guntur, Andhra Pradesh - 522002", 0.04, 0.98, 0.48)
+    )
+    x0, _, _, _ = vl.address_box(merged)
+    assert x0 >= 0.45
+
+
+def test_an_address_part_alone_is_not_taken_for_another_card():
+    from PIL import Image
+
+    from app.reader import aadhaar_scan
+
+    text = (
+        "చిరునవు: Address:\nS/O సత్యనరయణ, 4-12, S/O: Satyanarayana, 4-12,\nమెయిన్ రేడ్, బ్రోడీపేట, Main Road, Brodipet,\n"
+        "గుంటూరు, ఆంధ్ర ప్రదేశ్ - 522002 Guntur, Andhra Pradesh - 522002"
+    )
+    flat = Image.new("RGB", (1600, 1008), "white")
+    corners = [(0, 0), (1600, 0), (1600, 1008), (0, 1008)]
+    r = aadhaar_scan.scan_side("back", flat, corners, lambda img, **_: vl.as_lines(text), judge_card=False)
+    assert not r.not_aadhaar and r.address.value == "4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002"
+    assert r.district == "Guntur" and r.father_name.value == "Satyanarayana"

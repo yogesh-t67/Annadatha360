@@ -110,7 +110,8 @@ def address_box(card_lines) -> tuple[float, float, float, float] | None:
         if not below:
             return None
         pin = min(below, key=lambda p: p.y)
-        box = (min(label.x0, pin.x0) - 0.04, label.y - 0.06, 1.0, pin.y + 0.07)
+        # The label's left edge marks the column (the pincode row is sometimes read merged with the Telugu one).
+        box = (label.x0 - 0.04, label.y - 0.06, 1.0, pin.y + 0.07)
     else:
         pin = max(pins, key=lambda p: (p.x0, p.y))  # the English column is the right-hand one
         box = (pin.x0 - 0.08, pin.y - 0.40, 1.0, pin.y + 0.07)
