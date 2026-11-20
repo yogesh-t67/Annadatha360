@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     cors_origins: str = ""  # comma-separated, for the admin website in development
     max_image_bytes: int = 600_000  # one flattened card image sent back with a record
 
+    # The accurate reader (PaddleOCR-VL via llama.cpp, the `reader` service). Empty: only the fast reader is used.
+    reader_url: str = ""
+
     @property
     def is_dev(self) -> bool:
         return self.app_env == "development"

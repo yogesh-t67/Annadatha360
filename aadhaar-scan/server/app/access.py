@@ -80,6 +80,12 @@ SWITCHES: dict[str, SwitchDef] = {
             False,
         ),
         SwitchDef("export", "Downloads", "Records can be downloaded as a spreadsheet.", True),
+        SwitchDef(
+            "smart_reader",
+            "Accurate reader (slower)",
+            "Each card side is also read by the accurate reader and the best answer for every detail is kept (about 15 s per side instead of 2). Off: the fast reader only.",
+            True,
+        ),
     )
 }
 

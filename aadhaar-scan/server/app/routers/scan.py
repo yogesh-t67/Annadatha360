@@ -8,7 +8,9 @@
 
 import base64
 import hashlib
+import logging
 import re
+import time
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
@@ -18,12 +20,13 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from app import access
 from app.access import P
 from app.config import get_settings
 from app.db import DbSession
 from app.deps import Current, audit, require, require_switch
 from app.errors import AppError
-from app.reader import aadhaar, aadhaar_front, aadhaar_scan, pan
+from app.reader import aadhaar, aadhaar_front, aadhaar_scan, merge, pan, vl
 from app.reader.images import MAX_UPLOAD_BYTES, find_qr_texts, open_image
 
 router = APIRouter(
@@ -88,6 +91,9 @@ class ScanOut(BaseModel):
     # in the photo) | wrong_side (e.g. the back when the front was asked for); with what to tell the staff member.
     verdict: Literal["aadhaar", "not_aadhaar", "no_card", "wrong_side"]
     verdict_message: str | None
+    # The details the accurate reader supplied (the fast reader missed or misread them). Optional: older app builds
+    # ignore it.
+    accurate_reader: list[str] = []
 
 
 class NumberCheckIn(BaseModel):
@@ -110,6 +116,14 @@ async def _read(file: UploadFile) -> bytes:
 def get_ocr():
     """Tests swap in a fake reader."""
     return pan.rapidocr_read
+
+
+def get_accurate_ocr():
+    """(photo, card_found) → an OCR function for the accurate reader, or None when it isn't set up. Tests swap it."""
+    url = get_settings().reader_url
+    if not url:
+        return None
+    return lambda photo, card_found: vl.ocr_for(url, photo, card_found)
 
 
 def _first_aadhaar_qr(texts: list[str]) -> aadhaar.AadhaarDetails | None:
@@ -226,6 +240,20 @@ def _scan(side: str, img, ocr) -> tuple[aadhaar_scan.Scan, aadhaar.AadhaarDetail
     return result, qr
 
 
+log = logging.getLogger("aadhaar_scan.scan")
+
+
+def _read_accurately(side: str, img, fast: aadhaar_scan.Scan, make_ocr) -> aadhaar_scan.Scan | None:
+    """The same photo through the accurate reader, on the card the fast reader already found. None if it fails."""
+    try:
+        return aadhaar_scan.scan_side(side, img, fast.corners, make_ocr(img, fast.card_found))
+    except vl.Failed:
+        return None
+    except Exception:  # noqa: BLE001 - the fast reading stands
+        log.exception("accurate reader: reading failed")
+        return None
+
+
 @router.post("/check-number", response_model=NumberCheckOut)
 def check_number(_: Scanner, body: NumberCheckIn):
     """Checks a 12-digit number typed or corrected by hand (its check digit, and the QR's last 4)."""
@@ -243,9 +271,21 @@ async def scan_side(
     request: Request,
     file: Annotated[UploadFile, File(description="Photo of one side of the Aadhaar card")],
     ocr=Depends(get_ocr),
+    accurate_ocr=Depends(get_accurate_ocr),
 ):
     img = open_image(await _read(file))
     result, qr = await run_in_threadpool(_scan, side, img, ocr)
+
+    # The accurate reader too, unless the photo is clearly not an Aadhaar card (that stays the fast reader's call).
+    accurate, used, seconds = None, [], None
+    if accurate_ocr is not None and access.switch_on(db, "smart_reader") and verdict(side, result)[0] in (
+        "aadhaar",
+        "wrong_side",
+    ):
+        t = time.monotonic()
+        accurate = await run_in_threadpool(_read_accurately, side, img, result, accurate_ocr)
+        seconds = round(time.monotonic() - t, 1)
+        result, used = merge.merge(result, accurate)
     del img
 
     if not result.not_aadhaar and side == "front" and result.number.value and not result.masked:
@@ -256,7 +296,15 @@ async def scan_side(
 
     mismatch = aadhaar_front.compare_with_qr(result, qr) if qr and side == "front" and not result.not_aadhaar else []
     kind, message = verdict(side, result)
-    audit(db, "scan", me.user, request, side=side, ok=result.ok, verdict=kind)
+    mobile = None if result.not_aadhaar else find_mobile(result.lines)
+    if mobile is None and accurate is not None and not result.not_aadhaar:
+        mobile = find_mobile(accurate.lines)
+        if mobile is not None:
+            used.append("mobile")
+    audit(
+        db, "scan", me.user, request, side=side, ok=result.ok, verdict=kind,
+        accurate=None if seconds is None else {"ok": accurate is not None, "seconds": seconds, "used": used},
+    )  # fmt: skip
     db.commit()
 
     return ScanOut(
@@ -278,13 +326,14 @@ async def scan_side(
         district=result.district,
         state=result.state,
         pincode=result.pincode,
-        mobile=None if result.not_aadhaar else find_mobile(result.lines),
+        mobile=mobile,
         qr=_qr_out(qr, me) if qr and not result.not_aadhaar else None,
         qr_mismatch=mismatch,
         not_aadhaar=result.not_aadhaar,
         looks_like=result.looks_like,
         verdict=kind,
         verdict_message=message,
+        accurate_reader=used,
     )
 
 

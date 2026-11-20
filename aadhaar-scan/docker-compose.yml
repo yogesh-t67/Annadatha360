@@ -22,11 +22,33 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://aadhaar:${POSTGRES_PASSWORD}@db:5432/aadhaar_scan
+      READER_URL: http://reader:8080
     ports:
       - "127.0.0.1:${AADHAAR_SCAN_PORT:-8030}:8000"
     depends_on:
       db:
         condition: service_healthy
+    restart: unless-stopped
+
+  # The accurate card reader: PaddleOCR-VL 1.6 (open source) run by llama.cpp. Free, on this server only: no port is
+  # published, so only the api reaches it. The model files (~1.8 GB) go in ./models (not in git):
+  #   https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.6-GGUF  → PaddleOCR-VL-1.6-GGUF.gguf + PaddleOCR-VL-1.6-GGUF-mmproj.gguf
+  # 2 CPU cores at most, so the other sites on the server stay fast. If it's down, scans use the fast reader only.
+  reader:
+    image: ghcr.io/ggml-org/llama.cpp@sha256:5b43086e3ba7ea5794d72904654f6cd41224a9b1c6ac0398f4940ee380d30f23
+    command: >-
+      -m /m/PaddleOCR-VL-1.6-GGUF.gguf --mmproj /m/PaddleOCR-VL-1.6-GGUF-mmproj.gguf
+      --temp 0 -t 2 -np 1 -c 4096 --host 0.0.0.0 --port 8080
+    volumes:
+      - ./models:/m:ro
+    cpus: 2
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
 volumes:
