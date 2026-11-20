@@ -113,3 +113,21 @@ def test_the_district_is_found(address, state, district):
 
 def test_the_two_column_card_has_its_district():
     assert read_address(ordered(TWO_COLUMNS)).district == "Guntur"
+
+
+def test_rows_merged_by_the_accurate_reader():
+    # The accurate reader returns each Telugu line and its English twin as one row, in reading order, no positions.
+    from app.reader import vl
+
+    rows = [
+        "Unique Identification Authority of India",
+        "చిరునీవు: Address:",
+        "S/O సత్యనరయణ, 4-12, S/O: Satyanarayana, 4-12,",
+        "మెయిన్ రేడ్, బ్రోడీపేట, Main Road, Brodipet,",
+        "గుంటూరు, ఆంధ్ర ప్రదేశ్ - 522002 Guntur, Andhra Pradesh - 522002",
+        "2345 6789 0124",
+        "VID : 9123 4567 8901 2345",
+    ]
+    a = read_address(vl.as_lines("\n".join(rows)))
+    assert a.address.value == "4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002"
+    assert a.care_of == "Satyanarayana" and a.pincode == "522002" and a.district == "Guntur"

@@ -150,8 +150,9 @@ def _latin_part(text: str) -> str:
         tail = _NON_LATIN.split(text)[-1]
         if len(re.findall(r"[A-Za-z]", tail)) >= 3:
             text = tail
-            # A pincode left over from the regional half, repeated in the English half: drop the first one.
-            text = re.sub(r"^[\s,:\-]*(\d{6})\b(?=.*\b\1\b)", "", text)
+            # A number left over from the regional half (a pincode, a house number "4-12"), repeated in the English
+            # half: drop the first one. "సత్యనారాయణ, 4-12, S/O: Satyanarayana, 4-12," → "S/O: Satyanarayana, 4-12,"
+            text = re.sub(r"^[\s,:\-]*(\d[\d/\-]*)[\s,]*(?=.*(?<![\d/\-])\1(?![\d/\-]))", "", text)
         else:
             text = _NON_LATIN.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip().lstrip(":,- ").strip()
