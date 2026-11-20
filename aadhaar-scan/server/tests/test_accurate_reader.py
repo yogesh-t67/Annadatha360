@@ -36,7 +36,7 @@ def readers():
 
     state = {"fast": front_text(WRONG), "accurate": front_text(NUMBER), "calls": 0, "fail": False}
 
-    def accurate_factory(photo, card_found):
+    def accurate_factory(photo, card_found, box=None):
         def read(img, **_):
             state["calls"] += 1
             if state["fail"]:
@@ -198,3 +198,57 @@ def test_a_clean_fast_reading_skips_the_accurate_reader():
 )
 def test_anything_doubtful_still_goes_to_the_accurate_reader(scan):
     assert not fast_is_enough(scan)
+
+
+# --- Reading only the English address on the back ---------------------------------------------------------------------
+
+from app.reader.aadhaar_layout import CardLine  # noqa: E402
+
+
+def card(*rows):
+    return [CardLine(t, 0.95, x0, x1, y) for t, x0, x1, y in rows]
+
+
+TWO_COLUMN_BACK = card(
+    ("Unique Identification Authority of India", 0.05, 0.9, 0.06),
+    ("చిరునామా:", 0.05, 0.25, 0.25), ("Address:", 0.52, 0.64, 0.25),
+    ("S/O సత్యనారాయణ, 4-12,", 0.05, 0.45, 0.33), ("S/O: Satyanarayana, 4-12,", 0.52, 0.9, 0.33),
+    ("గుంటూరు - 522002", 0.05, 0.45, 0.49), ("Guntur, Andhra Pradesh - 522002", 0.52, 0.96, 0.49),
+    ("2345 6789 0124", 0.33, 0.68, 0.78), ("VID : 9123 4567 8901 2345", 0.25, 0.76, 0.88),
+)  # fmt: skip
+
+
+def test_the_english_address_is_boxed_from_its_label_to_its_pincode():
+    x0, y0, x1, y1 = vl.address_box(TWO_COLUMN_BACK)
+    assert 0.45 <= x0 <= 0.5 and x1 == 1.0  # the English column only, not the Telugu one
+    assert y0 < 0.25 < 0.49 < y1 < 0.6  # the label to the pincode, not the number or VID below
+
+
+def test_without_a_label_the_right_hand_pincode_line_places_it():
+    rows = [ln for ln in TWO_COLUMN_BACK if "Address" not in ln.text]
+    x0, y0, x1, y1 = vl.address_box(rows)
+    assert 0.4 <= x0 <= 0.5 and y0 < 0.33 and 0.49 < y1 < 0.6
+
+
+def test_no_pincode_no_box():
+    assert vl.address_box([ln for ln in TWO_COLUMN_BACK if "5220" not in ln.text]) is None
+
+
+def test_the_box_is_read_and_a_reading_without_pincode_falls_back_to_the_whole_card(monkeypatch):
+    from PIL import Image
+
+    sent = []
+
+    def fake_read_text(url, img, width, budget_s=0):
+        sent.append(img.size)
+        return "Address:\nGuntur - 522002" if len(sent) == 1 else "whole card"
+
+    monkeypatch.setattr(vl, "read_text", fake_read_text)
+    flat = Image.new("RGB", (1600, 1008))
+    lines = vl.ocr_for("http://reader", flat, True, (0.5, 0.2, 1.0, 0.6))(flat)
+    assert sent[0] == (800, 403) and lines[-1].text == "Guntur - 522002"  # only the box was read
+
+    sent.clear()
+    monkeypatch.setattr(vl, "read_text", lambda url, img, width, budget_s=0: sent.append(img.size) or "no pin")
+    vl.ocr_for("http://reader", flat, True, (0.5, 0.2, 1.0, 0.6))(flat)
+    assert sent == [(800, 403), (1600, 1008)]  # no pincode in the box's reading: the whole card next

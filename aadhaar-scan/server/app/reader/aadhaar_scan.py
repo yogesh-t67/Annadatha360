@@ -67,6 +67,7 @@ class Scan:
     pincode: str | None = None
     readers: dict[str, str] = field(default_factory=dict)  # per detail: both | one | differ | none
     lines: list[str] = field(default_factory=list)
+    card_lines: list = field(default_factory=list)  # the same lines with their place on the card (CardLine)
     not_aadhaar: bool = False  # another card was photographed: nothing read from it is returned
     looks_like: str | None = None  # what it looks like instead ("PAN card"), when that's clear
 
@@ -170,6 +171,7 @@ def scan_side(
     if problems and not found:
         result.tips.insert(0, "The card's edges weren't found: drag the 4 corners onto the card's corners.")
     result.lines = [ln.text for ln in sorted(everything, key=lambda x: (round(x.y * 80), x.x0))]
+    result.card_lines = everything
     return result
 
 

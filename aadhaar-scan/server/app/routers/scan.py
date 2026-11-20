@@ -123,7 +123,7 @@ def get_accurate_ocr():
     url = get_settings().reader_url
     if not url:
         return None
-    return lambda photo, card_found: vl.ocr_for(url, photo, card_found)
+    return lambda photo, card_found, box=None: vl.ocr_for(url, photo, card_found, box)
 
 
 def _first_aadhaar_qr(texts: list[str]) -> aadhaar.AadhaarDetails | None:
@@ -246,7 +246,9 @@ log = logging.getLogger("aadhaar_scan.scan")
 def _read_accurately(side: str, img, fast: aadhaar_scan.Scan, make_ocr) -> aadhaar_scan.Scan | None:
     """The same photo through the accurate reader, on the card the fast reader already found. None if it fails."""
     try:
-        return aadhaar_scan.scan_side(side, img, fast.corners, make_ocr(img, fast.card_found))
+        # The back: only the English address is read when the fast reader found where it is (much faster).
+        box = vl.address_box(fast.card_lines) if side == "back" and fast.card_found else None
+        return aadhaar_scan.scan_side(side, img, fast.corners, make_ocr(img, fast.card_found, box))
     except vl.Failed:
         return None
     except Exception:  # noqa: BLE001 - the fast reading stands
