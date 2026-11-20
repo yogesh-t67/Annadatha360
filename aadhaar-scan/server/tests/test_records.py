@@ -134,7 +134,7 @@ def test_staff_can_correct_only_with_permission(client, staff, admin):
     rec = save(client, staff).json()
     assert client.patch(f"/api/records/{rec['id']}", json={"name": "Ravi K"}, headers=staff).status_code == 403
     staff_id = client.get("/api/admin/users", headers=admin).json()
-    staff_id = next(u["id"] for u in staff_id if u["email"] == "ravi@example.com")
+    staff_id = next(u["id"] for u in staff_id if u["username"] == "ravi@example.com")
     client.put(f"/api/admin/access/users/{staff_id}/records.edit_own", json={"allowed": True}, headers=admin)
     r = client.patch(f"/api/records/{rec['id']}", json={"name": "Ravi K", "pincode": "522003"}, headers=staff)
     assert r.status_code == 200 and r.json()["name"] == "Ravi K" and r.json()["sources"]["pincode"] == "typed"
@@ -173,7 +173,7 @@ def test_staff_app_switched_off_keeps_admins_in(client, admin, staff):
     switch(client, admin, "staff_app", False)
     assert client.get("/api/me", headers=staff).status_code == 503
     assert (
-        client.post("/api/auth/login", json={"email": "ravi@example.com", "password": "Scan2026pass"}).status_code
+        client.post("/api/auth/login", json={"username": "ravi@example.com", "password": "Scan2026pass"}).status_code
         == 503
     )
     assert client.get("/api/me", headers=admin).status_code == 200
@@ -196,7 +196,7 @@ def test_card_photos_not_kept_when_switched_off(client, admin, staff, db):
 
 def test_a_permission_turned_on_for_one_staff_member(client, admin, staff):
     users = client.get("/api/admin/users", headers=admin).json()
-    ravi = next(u["id"] for u in users if u["email"] == "ravi@example.com")
+    ravi = next(u["id"] for u in users if u["username"] == "ravi@example.com")
     assert client.get("/api/admin/records", headers=staff).status_code == 403
     client.put(f"/api/admin/access/users/{ravi}/records.view_all", json={"allowed": True}, headers=admin)
     assert client.get("/api/admin/records", headers=staff).status_code == 200
@@ -222,21 +222,46 @@ def test_admins_cannot_lock_everyone_out(client, admin):
 # --- Accounts ------------------------------------------------------------------------------------------------------
 
 
-def test_admin_adds_staff_who_must_change_the_password(client, admin):
-    r = client.post("/api/admin/users", json={"name": "Gopal", "email": "Gopal@Example.com"}, headers=admin)
-    assert r.status_code == 201
-    temp = r.json()["temporary_password"]
-    login_r = client.post("/api/auth/login", json={"email": "gopal@example.com", "password": temp})
-    assert login_r.status_code == 200 and login_r.json()["me"]["must_change_password"] is True
-    h = {"Authorization": f"Bearer {login_r.json()['token']}"}
-    changed = client.post("/api/me/password", json={"current_password": temp, "new_password": "Farm2026x"}, headers=h)
-    assert changed.status_code == 200
-    assert client.get("/api/me", headers=h).status_code == 401  # the old session ends
+def test_admin_chooses_the_username_and_any_password(client, admin):
+    r = client.post(
+        "/api/admin/users", json={"name": "Gopal", "username": "Gopal.K", "password": "1"}, headers=admin
+    )
+    assert r.status_code == 201 and r.json()["username"] == "gopal.k"
+    login_r = client.post("/api/auth/login", json={"username": "GOPAL.K", "password": "1"})  # any case
+    assert login_r.status_code == 200 and login_r.json()["me"]["must_change_password"] is False
+    again = client.post("/api/admin/users", json={"name": "G", "username": "gopal.k", "password": "x"}, headers=admin)
+    assert again.status_code == 409
+
+
+def test_older_app_builds_can_still_log_in_with_email_field(client, staff):
+    r = client.post("/api/auth/login", json={"email": "ravi@example.com", "password": "Scan2026pass"})
+    assert r.status_code == 200
+
+
+def test_only_the_admin_changes_passwords(client, admin, staff):
+    r = client.post("/api/me/password", json={"current_password": "Scan2026pass", "new_password": "abc"}, headers=staff)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "admin_sets_passwords"
+
+    users = client.get("/api/admin/users", headers=admin).json()
+    ravi = next(u["id"] for u in users if u["username"] == "ravi@example.com")
+    assert client.put(f"/api/admin/users/{ravi}/password", json={"password": "ab"}, headers=admin).status_code == 200
+    assert client.get("/api/me", headers=staff).status_code == 401  # signed out everywhere
+    new = client.post("/api/auth/login", json={"username": "ravi@example.com", "password": "ab"})
+    old = client.post("/api/auth/login", json={"username": "ravi@example.com", "password": "Scan2026pass"})
+    assert new.status_code == 200 and old.status_code == 401
+    assert client.put(f"/api/admin/users/{ravi}/password", json={"password": ""}, headers=admin).status_code == 422
+
+
+def test_admin_renames_a_username(client, admin, staff):
+    users = client.get("/api/admin/users", headers=admin).json()
+    ravi = next(u["id"] for u in users if u["username"] == "ravi@example.com")
+    assert client.patch(f"/api/admin/users/{ravi}", json={"username": "ravi"}, headers=admin).json()["username"] == "ravi"
+    assert client.post("/api/auth/login", json={"username": "ravi", "password": "Scan2026pass"}).status_code == 200
 
 
 def test_switching_a_user_off_ends_their_session(client, admin, staff):
     users = client.get("/api/admin/users", headers=admin).json()
-    ravi = next(u["id"] for u in users if u["email"] == "ravi@example.com")
+    ravi = next(u["id"] for u in users if u["username"] == "ravi@example.com")
     client.patch(f"/api/admin/users/{ravi}", json={"active": False}, headers=admin)
     assert client.get("/api/me", headers=staff).status_code == 401
 
@@ -244,8 +269,8 @@ def test_switching_a_user_off_ends_their_session(client, admin, staff):
 def test_wrong_passwords_are_limited(client):
     make_user("x@example.com")
     for _ in range(5):
-        assert client.post("/api/auth/login", json={"email": "x@example.com", "password": "nope"}).status_code == 401
-    r = client.post("/api/auth/login", json={"email": "x@example.com", "password": "Scan2026pass"})
+        assert client.post("/api/auth/login", json={"username": "x@example.com", "password": "nope"}).status_code == 401
+    r = client.post("/api/auth/login", json={"username": "x@example.com", "password": "Scan2026pass"})
     assert r.status_code == 429
 
 

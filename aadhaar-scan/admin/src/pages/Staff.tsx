@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, errorText, type NewPasswordOut, type UserOut } from '../api';
+import { api, errorText, type UserOut } from '../api';
 import { useAuth } from '../auth';
 import { dateOnly, num, relative } from '../format';
-import { CopyButton, Dialog, ErrorNote, PageHead, Spinner, Switch } from '../ui';
+import { Dialog, ErrorNote, PageHead, Spinner, Switch } from '../ui';
 
 type Editing = { mode: 'new' } | { mode: 'edit'; user: UserOut };
 
@@ -11,8 +11,7 @@ export default function Staff() {
   const [users, setUsers] = useState<UserOut[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [temp, setTemp] = useState<{ user: UserOut; password: string; reason: 'new' | 'reset' } | null>(null);
-  const [confirm, setConfirm] = useState<{ user: UserOut; kind: 'reset' | 'signout' } | null>(null);
+  const [confirm, setConfirm] = useState<{ user: UserOut; kind: 'password' | 'signout' } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
   const load = () =>
@@ -79,8 +78,7 @@ export default function Staff() {
                     <td>
                       <strong>{u.name}</strong>
                       {u.id === me?.id && <span className="badge badge-muted">You</span>}
-                      <div className="small muted">{u.email}</div>
-                      {u.must_change_password && <div className="small warn-text">Hasn't set their own password yet</div>}
+                      <div className="small muted">@{u.username}</div>
                     </td>
                     <td>
                       <span className={`badge ${u.role === 'admin' ? 'badge-accent' : 'badge-muted'}`}>{u.role === 'admin' ? 'Admin' : 'Staff'}</span>
@@ -97,8 +95,8 @@ export default function Staff() {
                       <button className="btn btn-ghost btn-sm" onClick={() => setEditing({ mode: 'edit', user: u })}>
                         Edit
                       </button>
-                      <button className="btn btn-ghost btn-sm" onClick={() => setConfirm({ user: u, kind: 'reset' })}>
-                        Reset password
+                      <button className="btn btn-ghost btn-sm" onClick={() => setConfirm({ user: u, kind: 'password' })}>
+                        Set password
                       </button>
                       <button className="btn btn-ghost btn-sm" onClick={() => setConfirm({ user: u, kind: 'signout' })}>
                         Sign out everywhere
@@ -116,10 +114,10 @@ export default function Staff() {
         <UserDialog
           editing={editing}
           onClose={() => setEditing(null)}
-          onCreated={(out) => {
+          onCreated={(u) => {
             setEditing(null);
-            setUsers((list) => [...(list ?? []), out.user]);
-            setTemp({ user: out.user, password: out.temporary_password, reason: 'new' });
+            setUsers((list) => [...(list ?? []), u]);
+            setFlash(`${u.name} is added. They log in with the username ${u.username} and the password you set.`);
           }}
           onSaved={(u) => {
             setEditing(null);
@@ -134,36 +132,18 @@ export default function Staff() {
         <ConfirmDialog
           {...confirm}
           onClose={() => setConfirm(null)}
-          onDone={(u, password) => {
+          onDone={(u, kind) => {
             setConfirm(null);
             replace(u);
-            if (password) setTemp({ user: u, password, reason: 'reset' });
-            else setFlash(`${u.name} is signed out on every device.`);
+            setFlash(
+              kind === 'password'
+                ? `${u.name}'s password is changed. They are signed out and log in with the new one.`
+                : `${u.name} is signed out on every device.`,
+            );
           }}
         />
       )}
 
-      {temp && (
-        <Dialog
-          title={temp.reason === 'new' ? `${temp.user.name} is added` : `New password for ${temp.user.name}`}
-          onClose={() => setTemp(null)}
-          footer={
-            <button className="btn btn-primary" onClick={() => setTemp(null)}>
-              I've noted it down
-            </button>
-          }
-        >
-          <p>Give this temporary password to {temp.user.name}. It is shown only this once.</p>
-          <div className="temp-pw">
-            <code className="mono">{temp.password}</code>
-            <CopyButton text={temp.password} />
-          </div>
-          <p className="small muted">
-            They log in with <strong>{temp.user.email}</strong> and this password, and must choose their own password at first
-            login.
-          </p>
-        </Dialog>
-      )}
     </>
   );
 }
@@ -176,12 +156,13 @@ function UserDialog({
 }: {
   editing: Editing;
   onClose: () => void;
-  onCreated: (out: NewPasswordOut) => void;
+  onCreated: (u: UserOut) => void;
   onSaved: (u: UserOut) => void;
 }) {
   const u = editing.mode === 'edit' ? editing.user : null;
   const [name, setName] = useState(u?.name ?? '');
-  const [email, setEmail] = useState(u?.email ?? '');
+  const [username, setUsername] = useState(u?.username ?? '');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState(u?.phone ?? '');
   const [role, setRole] = useState<'admin' | 'staff'>(u?.role ?? 'staff');
   const [busy, setBusy] = useState(false);
@@ -194,9 +175,10 @@ function UserDialog({
     try {
       if (!u) {
         onCreated(
-          await api<NewPasswordOut>('/admin/users', 'POST', {
+          await api<UserOut>('/admin/users', 'POST', {
             name: name.trim(),
-            email: email.trim(),
+            username: username.trim(),
+            password,
             phone: phone.trim() || null,
             role,
           }),
@@ -204,6 +186,7 @@ function UserDialog({
       } else {
         const changes: Record<string, unknown> = {};
         if (name.trim() !== u.name) changes.name = name.trim();
+        if (username.trim().toLowerCase() !== u.username) changes.username = username.trim();
         if ((phone.trim() || null) !== u.phone) changes.phone = phone.trim() || null;
         if (role !== u.role) changes.role = role;
         if (Object.keys(changes).length === 0) return onClose();
@@ -225,9 +208,22 @@ function UserDialog({
           <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
         </label>
         <label className="field">
-          <span>Email (used to log in)</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={Boolean(u)} />
+          <span>Username (used to log in)</span>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value.replace(/\s/g, ''))}
+            required
+            minLength={3}
+            maxLength={40}
+            pattern="[A-Za-z0-9._@\-]{3,40}"
+            title="3 to 40 letters or numbers; . _ - @ also allowed"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="e.g. ravi"
+          />
         </label>
+        {!u && <PasswordField value={password} onChange={setPassword} />}
         <label className="field">
           <span>Mobile (optional)</span>
           <input
@@ -256,7 +252,7 @@ function UserDialog({
         </fieldset>
         <div className="row-btns">
           <button className="btn btn-primary" disabled={busy}>
-            {busy ? 'Saving…' : u ? 'Save' : 'Add and make a password'}
+            {busy ? 'Saving…' : u ? 'Save' : 'Add person'}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancel
@@ -267,6 +263,31 @@ function UserDialog({
   );
 }
 
+function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [show, setShow] = useState(true);
+  return (
+    <label className="field">
+      <span>Password</span>
+      <div className="pw-row">
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required
+          maxLength={200}
+          autoComplete="new-password"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShow((v) => !v)}>
+          {show ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      <small className="muted">Any password you choose. Give it to the person: they can't change it themselves.</small>
+    </label>
+  );
+}
+
 function ConfirmDialog({
   user,
   kind,
@@ -274,48 +295,55 @@ function ConfirmDialog({
   onDone,
 }: {
   user: UserOut;
-  kind: 'reset' | 'signout';
+  kind: 'password' | 'signout';
   onClose: () => void;
-  onDone: (u: UserOut, password?: string) => void;
+  onDone: (u: UserOut, kind: 'password' | 'signout') => void;
 }) {
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const go = async () => {
+  const go = async (e?: FormEvent) => {
+    e?.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      if (kind === 'reset') {
-        const out = await api<NewPasswordOut>(`/admin/users/${user.id}/reset-password`, 'POST');
-        onDone(out.user, out.temporary_password);
+      if (kind === 'password') {
+        onDone(await api<UserOut>(`/admin/users/${user.id}/password`, 'PUT', { password }), kind);
       } else {
-        onDone(await api<UserOut>(`/admin/users/${user.id}/sign-out`, 'POST'));
+        onDone(await api<UserOut>(`/admin/users/${user.id}/sign-out`, 'POST'), kind);
       }
-    } catch (e) {
-      setError(errorText(e));
+    } catch (err) {
+      setError(errorText(err));
       setBusy(false);
     }
   };
   return (
     <Dialog
-      title={kind === 'reset' ? `Reset ${user.name}'s password?` : `Sign ${user.name} out everywhere?`}
+      title={kind === 'password' ? `New password for ${user.name}` : `Sign ${user.name} out everywhere?`}
       onClose={onClose}
       footer={
         <>
           <button className="btn btn-ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn-primary" onClick={go} disabled={busy}>
-            {busy ? 'Working…' : kind === 'reset' ? 'Reset password' : 'Sign out everywhere'}
+          <button className="btn btn-primary" onClick={() => go()} disabled={busy || (kind === 'password' && !password)}>
+            {busy ? 'Working…' : kind === 'password' ? 'Set password' : 'Sign out everywhere'}
           </button>
         </>
       }
     >
       <ErrorNote text={error} />
-      <p>
-        {kind === 'reset'
-          ? 'Their current password stops working and they are signed out on every device. You get a new temporary password to give them.'
-          : 'They are signed out on every phone and browser and must log in again. Their password stays the same.'}
-      </p>
+      {kind === 'password' ? (
+        <form onSubmit={go}>
+          <p>
+            Username: <strong>{user.username}</strong>. The old password stops working and they are signed out on every
+            device.
+          </p>
+          <PasswordField value={password} onChange={setPassword} />
+        </form>
+      ) : (
+        <p>They are signed out on every phone and browser and must log in again. Their password stays the same.</p>
+      )}
     </Dialog>
   );
 }

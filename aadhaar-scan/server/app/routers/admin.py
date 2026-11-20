@@ -2,7 +2,6 @@
 
 import csv
 import io
-import secrets
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 
@@ -203,7 +202,7 @@ def stats(db: DbSession, _: _as(P.RECORDS_VIEW_ALL)):
 class UserOut(BaseModel):
     id: str
     name: str
-    email: str
+    username: str
     phone: str | None
     role: str
     active: bool
@@ -213,29 +212,33 @@ class UserOut(BaseModel):
     scans: int
 
 
+USERNAME = r"^[A-Za-z0-9._@\-]{3,40}$"  # letters, digits and . _ - @ (older accounts used their email)
+
+
 class UserIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    username: str = Field(pattern=USERNAME)
+    password: str = Field(min_length=1, max_length=200)  # anything the admin chooses
     phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     role: Literal["admin", "staff"] = "staff"
 
 
 class UserEdit(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
+    username: str | None = Field(default=None, pattern=USERNAME)
     phone: str | None = Field(default=None, pattern=r"^[6-9]\d{9}$")
     role: Literal["admin", "staff"] | None = None
     active: bool | None = None
 
 
-class NewPasswordOut(BaseModel):
-    user: UserOut
-    temporary_password: str  # shown once: give it to the person, who must change it at first login
+class PasswordSet(BaseModel):
+    password: str = Field(min_length=1, max_length=200)  # anything the admin chooses
 
 
 def _user_out(db: Session, u: User) -> UserOut:
     scans = db.scalar(select(func.count(Record.id)).where(Record.scanned_by_id == u.id)) or 0
     return UserOut(
-        id=u.public_id, name=u.name, email=u.email, phone=u.phone, role=u.role, active=u.active,
+        id=u.public_id, name=u.name, username=u.username, phone=u.phone, role=u.role, active=u.active,
         must_change_password=u.must_change_password, last_login_at=u.last_login_at, created_at=u.created_at,
         scans=scans,
     )  # fmt: skip
@@ -248,13 +251,12 @@ def _find_user(db: Session, public_id: str) -> User:
     return u
 
 
-def _temp_password() -> str:
-    # 10 characters, letters and digits, without look-alikes (0/O, 1/l/I)
-    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    while True:
-        pw = "".join(secrets.choice(alphabet) for _ in range(10))
-        if any(c.isdigit() for c in pw) and any(c.isalpha() for c in pw):
-            return pw
+def _username_free(db: Session, username: str, but: User | None = None) -> str:
+    username = username.strip().lower()
+    other = db.scalar(select(User).where(User.username == username))
+    if other is not None and other is not but:
+        raise AppError(409, "username_taken", "Someone already has this username")
+    return username
 
 
 def _active_admins(db: Session) -> int:
@@ -266,21 +268,19 @@ def list_users(db: DbSession, _: _as(P.USERS_MANAGE)):
     return [_user_out(db, u) for u in db.scalars(select(User).order_by(User.role, User.name))]
 
 
-@router.post("/users", response_model=NewPasswordOut, status_code=201)
+@router.post("/users", response_model=UserOut, status_code=201)
 def create_user(body: UserIn, db: DbSession, request: Request, me: _as(P.USERS_MANAGE)):
-    email = body.email.strip().lower()
-    if db.scalar(select(User).where(User.email == email)):
-        raise AppError(409, "email_taken", "Someone already has this email")
-    password = _temp_password()
+    """The admin chooses the username and the password; the person just logs in with them."""
     u = User(
-        name=body.name.strip(), email=email, phone=body.phone, role=body.role, password_hash=hash_password(password)
-    )
+        name=body.name.strip(), username=_username_free(db, body.username), phone=body.phone, role=body.role,
+        password_hash=hash_password(body.password), must_change_password=False,
+    )  # fmt: skip
     db.add(u)
     db.flush()
     audit(db, "user.create", me.user, request, target_user_id=u.id, role=u.role)
     db.commit()
     db.refresh(u)
-    return NewPasswordOut(user=_user_out(db, u), temporary_password=password)
+    return _user_out(db, u)
 
 
 @router.patch("/users/{public_id}", response_model=UserOut)
@@ -292,6 +292,8 @@ def edit_user(public_id: str, body: UserEdit, db: DbSession, request: Request, m
         raise AppError(422, "not_yourself", "You can't remove your own admin access or switch yourself off")
     if losing_admin and _active_admins(db) <= 1:
         raise AppError(422, "last_admin", "There must always be at least one active admin")
+    if "username" in changes:
+        changes["username"] = _username_free(db, changes["username"], but=u)
     for key, value in changes.items():
         setattr(u, key, value)
     if changes.get("active") is False or "role" in changes:
@@ -301,16 +303,16 @@ def edit_user(public_id: str, body: UserEdit, db: DbSession, request: Request, m
     return _user_out(db, u)
 
 
-@router.post("/users/{public_id}/reset-password", response_model=NewPasswordOut)
-def reset_password(public_id: str, db: DbSession, request: Request, me: _as(P.USERS_MANAGE)):
+@router.put("/users/{public_id}/password", response_model=UserOut)
+def set_password(public_id: str, body: PasswordSet, db: DbSession, request: Request, me: _as(P.USERS_MANAGE)):
+    """A new password chosen by the admin. The person is signed out everywhere and logs in with the new one."""
     u = _find_user(db, public_id)
-    password = _temp_password()
-    u.password_hash = hash_password(password)
-    u.must_change_password = True
+    u.password_hash = hash_password(body.password)
+    u.must_change_password = False
     u.token_version += 1
-    audit(db, "user.reset_password", me.user, request, target_user_id=u.id)
+    audit(db, "user.set_password", me.user, request, target_user_id=u.id)
     db.commit()
-    return NewPasswordOut(user=_user_out(db, u), temporary_password=password)
+    return _user_out(db, u)
 
 
 @router.post("/users/{public_id}/sign-out", response_model=UserOut)

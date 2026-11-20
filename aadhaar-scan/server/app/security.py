@@ -15,7 +15,6 @@ from app.models import User
 
 _hasher = PasswordHasher()
 ALGORITHM = "HS256"
-MIN_PASSWORD = 8
 
 
 def hash_password(password: str) -> str:
@@ -30,10 +29,9 @@ def check_password(password: str, hashed: str) -> bool:
 
 
 def validate_new_password(password: str) -> None:
-    if len(password) < MIN_PASSWORD:
-        raise AppError(422, "weak_password", f"Use at least {MIN_PASSWORD} characters")
-    if password.isdigit() or password.isalpha():
-        raise AppError(422, "weak_password", "Use both letters and numbers")
+    """Any password the admin chooses: only an empty one is refused."""
+    if not password:
+        raise AppError(422, "empty_password", "Enter a password")
 
 
 def issue_token(user: User) -> tuple[str, datetime]:

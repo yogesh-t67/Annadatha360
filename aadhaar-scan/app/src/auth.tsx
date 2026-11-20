@@ -11,7 +11,7 @@ type AuthState = {
   ready: boolean;
   me: Me | null;
   switchOff: ApiError | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   refreshMe: () => Promise<void>;
   logout: () => Promise<void>;
@@ -86,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (token.current) setMe(await api.me());
   }, []);
   const login = useCallback(
-    async (email: string, password: string) => keep(await api.login(email.trim(), password)),
+    async (username: string, password: string) => keep(await api.login(username.trim(), password)),
     [keep],
   );
   const changePassword = useCallback(

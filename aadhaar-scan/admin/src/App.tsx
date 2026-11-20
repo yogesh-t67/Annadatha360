@@ -66,7 +66,7 @@ function Layout() {
           ))}
         </nav>
         <div className="who">
-          <span className="who-name" title={me?.email}>
+          <span className="who-name" title={me ? `@${me.username}` : undefined}>
             {me?.name}
             <small>{me?.role === 'admin' ? 'Admin' : 'Staff'}</small>
           </span>

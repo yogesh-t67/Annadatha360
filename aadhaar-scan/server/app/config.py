@@ -23,7 +23,8 @@ class Settings(BaseSettings):
     lookup_key: str = ""
 
     # The first admin, created on start-up when there are no users yet. Change the password after the first login.
-    first_admin_email: str = ""
+    first_admin_username: str = ""
+    first_admin_email: str = ""  # older name for first_admin_username
     first_admin_password: str = ""
     first_admin_name: str = "Admin"
 

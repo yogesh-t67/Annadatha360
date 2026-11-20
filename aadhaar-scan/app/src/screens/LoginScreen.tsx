@@ -14,7 +14,7 @@ const LOGO = require('../../assets/logo.jpg');
 export function LoginScreen() {
   const { login } = useAuth();
   const insets = useSafeAreaInsets();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,14 +23,14 @@ export function LoginScreen() {
   const scroll = useRef<ScrollView>(null);
 
   const submit = async () => {
-    if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+    if (!username.trim() || !password) {
+      setError('Enter your username and password.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await login(email, password);
+      await login(username, password);
     } catch (e) {
       if (!isSwitchOff(e)) setError(errorMessage(e));
       setBusy(false);
@@ -62,14 +62,13 @@ export function LoginScreen() {
           <Text style={styles.sub}>Log in with your staff account</Text>
 
           <Input
-            icon="mail-outline"
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
+            icon="person-outline"
+            label="Username"
+            value={username}
+            onChangeText={setUsername}
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete="email"
-            keyboardType="email-address"
+            autoComplete="username"
             textContentType="username"
             returnKeyType="next"
             submitBehavior="submit"

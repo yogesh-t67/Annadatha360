@@ -89,7 +89,7 @@ export function ProfileScreen({ navigation }: AppScreen<'Profile'>) {
   };
 
   const confirmLogout = () =>
-    Alert.alert('Log out?', 'You will need your email and password to log in again.', [
+    Alert.alert('Log out?', 'You will need your username and password to log in again.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Log out', style: 'destructive', onPress: () => void logout() },
     ]);
@@ -107,7 +107,7 @@ export function ProfileScreen({ navigation }: AppScreen<'Profile'>) {
           <View style={styles.headGlow} />
           <Avatar name={me?.name} size={72} light />
           <Text style={styles.headName}>{me?.name}</Text>
-          <Text style={styles.headEmail}>{me?.email}</Text>
+          <Text style={styles.headEmail}>@{me?.username}</Text>
           <View style={styles.headPills}>
             <View style={styles.pill}>
               <Icon name="person-outline" size={13} color={colors.mint} />
@@ -187,7 +187,11 @@ export function ProfileScreen({ navigation }: AppScreen<'Profile'>) {
       {/* Account */}
       <FadeIn delay={300}>
         <SectionCard title="Account" icon="settings-outline">
-          <ActionRow icon="key-outline" label="Change password" onPress={() => navigation.navigate('Password')} />
+          {me?.role === 'admin' ? (
+            <ActionRow icon="key-outline" label="Change password" onPress={() => navigation.navigate('Password')} />
+          ) : (
+            <Text style={styles.passwordNote}>To change your password, ask your admin.</Text>
+          )}
           <ActionRow icon="log-out-outline" label="Log out" onPress={confirmLogout} danger last />
         </SectionCard>
       </FadeIn>
@@ -249,6 +253,7 @@ const styles = StyleSheet.create({
   head: { borderRadius: radius.xl, padding: space.xl, alignItems: 'center', gap: 6, overflow: 'hidden', ...shadow.lifted },
   headGlow: { position: 'absolute', right: -60, top: -60, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(127,224,168,0.12)' },
   headName: { color: colors.white, fontSize: font.title, fontWeight: '800', marginTop: space.sm },
+  passwordNote: { fontSize: font.small, color: colors.faint, paddingVertical: space.md },
   headEmail: { color: 'rgba(255,255,255,0.8)', fontSize: font.label },
   headPills: { flexDirection: 'row', gap: space.sm, marginTop: space.sm, flexWrap: 'wrap', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

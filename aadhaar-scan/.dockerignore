@@ -6,3 +6,5 @@ admin/dist/
 server/.venv/
 server/tests/
 **/__pycache__/
+models/
+backups/

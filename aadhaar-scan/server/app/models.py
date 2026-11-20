@@ -23,7 +23,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     public_id: Mapped[str] = mapped_column(String(36), unique=True, default=new_public_id)
     name: Mapped[str] = mapped_column(String(120))
-    email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lower-case
+    username: Mapped[str] = mapped_column(String(254), unique=True)  # what they log in with; stored lower-case
     phone: Mapped[str | None] = mapped_column(String(20))
     role: Mapped[str] = mapped_column(String(20))  # admin | staff
     password_hash: Mapped[str] = mapped_column(String(255))

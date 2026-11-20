@@ -1206,22 +1206,14 @@ textarea {
   margin-top: 0;
 }
 
-.temp-pw {
+.pw-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 14px 0;
-  padding: 12px 14px;
-  border: 1px dashed var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
+  gap: 8px;
 }
-.temp-pw code {
+.pw-row input {
   flex: 1;
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
-  color: var(--text);
-  user-select: all;
+  min-width: 0;
 }
 
 /* --- Access ------------------------------------------------------------------------------------- */

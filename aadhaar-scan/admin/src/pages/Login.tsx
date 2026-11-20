@@ -5,7 +5,7 @@ import { ErrorNote } from '../ui';
 
 export default function Login() {
   const { login, notice } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +19,7 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(username.trim(), password);
     } catch (err) {
       setError(errorText(err));
       setPassword('');
@@ -44,8 +44,8 @@ export default function Login() {
         {notice && !error && <div className="note note-info">{notice}</div>}
         <ErrorNote text={error} />
         <label className="field">
-          <span>Email</span>
-          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <span>Username</span>
+          <input autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
         </label>
         <label className="field">
           <span>Password</span>

@@ -9,3 +9,5 @@ app/node_modules/
 app/.expo/
 app/android/
 app/ios/
+models/
+backups/

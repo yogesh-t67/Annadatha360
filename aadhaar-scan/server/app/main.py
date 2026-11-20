@@ -32,16 +32,17 @@ def create_first_admin() -> None:
     with session_factory()() as db:
         if (db.scalar(select(func.count(User.id))) or 0) > 0:
             return
-        if not (s.first_admin_email and s.first_admin_password):
-            log.warning("No users yet: set FIRST_ADMIN_EMAIL and FIRST_ADMIN_PASSWORD to create the first admin")
+        username = (s.first_admin_username or s.first_admin_email).strip().lower()
+        if not (username and s.first_admin_password):
+            log.warning("No users yet: set FIRST_ADMIN_USERNAME and FIRST_ADMIN_PASSWORD to create the first admin")
             return
         db.add(
             User(
                 name=s.first_admin_name,
-                email=s.first_admin_email.strip().lower(),
+                username=username,
                 role="admin",
                 password_hash=hash_password(s.first_admin_password),
-                must_change_password=True,
+                must_change_password=False,
             )
         )
         try:
@@ -49,7 +50,7 @@ def create_first_admin() -> None:
         except IntegrityError:  # another worker created it at the same moment
             db.rollback()
             return
-        log.warning("Created the first admin %s: change the password after logging in", s.first_admin_email)
+        log.warning("Created the first admin %s", username)
 
 
 @asynccontextmanager

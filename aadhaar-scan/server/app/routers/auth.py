@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 from sqlalchemy import func, select
 
 from app import access
@@ -25,16 +25,17 @@ router = APIRouter(prefix="/api", tags=["auth"])
 
 
 class LoginIn(BaseModel):
-    email: str = Field(max_length=254)
+    # "email" is still accepted from app builds made before usernames
+    username: str = Field(max_length=254, validation_alias=AliasChoices("username", "email"))
     password: str = Field(max_length=200)
 
 
 class MeOut(BaseModel):
     id: str
     name: str
-    email: str
+    username: str
     role: str
-    must_change_password: bool
+    must_change_password: bool  # always False now: the admin sets passwords; kept for older app builds
     permissions: list[str]
     switches: dict[str, bool]
 
@@ -55,7 +56,7 @@ def me_out(db, user: User, perms=None) -> MeOut:
     return MeOut(
         id=user.public_id,
         name=user.name,
-        email=user.email,
+        username=user.username,
         role=user.role,
         must_change_password=user.must_change_password,
         permissions=sorted(str(p) for p in perms),
@@ -65,15 +66,15 @@ def me_out(db, user: User, perms=None) -> MeOut:
 
 @router.post("/auth/login", response_model=LoginOut)
 def login(body: LoginIn, db: DbSession, request: Request):
-    email = body.email.strip().lower()
-    keys = (f"email:{email}", f"ip:{client_ip(request)}")
+    username = body.username.strip().lower()
+    keys = (f"user:{username}", f"ip:{client_ip(request)}")
     check_login_allowed(*keys)
-    user = db.scalar(select(User).where(User.email == email))
+    user = db.scalar(select(User).where(User.username == username))
     if user is None or not check_password(body.password, user.password_hash):
         note_failed_login(*keys)
         audit(db, "login.failed", user, request)
         db.commit()
-        raise AppError(401, "wrong_login", "Wrong email or password")
+        raise AppError(401, "wrong_login", "Wrong username or password")
     if not user.active:
         raise AppError(403, "account_off", "This account is switched off. Ask your admin.")
     if user.role != "admin" and not access.switch_on(db, "staff_app"):
@@ -139,7 +140,9 @@ def my_stats(me: Me, db: DbSession):
 
 @router.post("/me/password", response_model=LoginOut)
 def change_password(body: PasswordIn, me: Me, db: DbSession, request: Request):
-    """Also signs out every other device (the new token is the only one that works)."""
+    """Admins only: staff passwords are set by the admin. Also signs out every other device."""
+    if me.user.role != "admin":
+        raise AppError(403, "admin_sets_passwords", "Only the admin can change passwords. Ask your admin.")
     if not check_password(body.current_password, me.user.password_hash):
         raise AppError(422, "wrong_password", "The current password is wrong")
     validate_new_password(body.new_password)

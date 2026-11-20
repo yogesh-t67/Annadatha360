@@ -123,7 +123,7 @@ export function errorText(e: unknown): string {
 export interface Me {
   id: string;
   name: string;
-  email: string;
+  username: string;
   role: string;
   must_change_password: boolean;
   permissions: string[];
@@ -207,7 +207,7 @@ export interface Stats {
 export interface UserOut {
   id: string;
   name: string;
-  email: string;
+  username: string;
   phone: string | null;
   role: 'admin' | 'staff';
   active: boolean;
@@ -215,11 +215,6 @@ export interface UserOut {
   last_login_at: string | null;
   created_at: string;
   scans: number;
-}
-
-export interface NewPasswordOut {
-  user: UserOut;
-  temporary_password: string;
 }
 
 export interface AccessState {

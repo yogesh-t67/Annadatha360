@@ -55,11 +55,11 @@ def db():
         yield s
 
 
-def make_user(email: str, role: str = "staff", name: str | None = None) -> User:
+def make_user(username: str, role: str = "staff", name: str | None = None) -> User:
     with session_factory()() as s:
         u = User(
-            name=name or email.split("@")[0].title(),
-            email=email,
+            name=name or username.split("@")[0].title(),
+            username=username,
             role=role,
             password_hash=hash_password(PASSWORD),
             must_change_password=False,
@@ -70,8 +70,8 @@ def make_user(email: str, role: str = "staff", name: str | None = None) -> User:
         return u
 
 
-def login(client, email: str) -> dict:
-    r = client.post("/api/auth/login", json={"email": email, "password": PASSWORD})
+def login(client, username: str) -> dict:
+    r = client.post("/api/auth/login", json={"username": username, "password": PASSWORD})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
 

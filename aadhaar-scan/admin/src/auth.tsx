@@ -5,7 +5,7 @@ interface AuthState {
   me: Me | null;
   loading: boolean;
   notice: string | null; // why we're back at the login page
-  login: (email: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
@@ -51,7 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     me,
     loading,
     notice,
-    login: async (email, password) => accept(await api<LoginOut>('/auth/login', 'POST', { email, password })),
+    login: async (username, password) => accept(await api<LoginOut>('/auth/login', 'POST', { username, password })),
     changePassword: async (current, next) =>
       accept(await api<LoginOut>('/me/password', 'POST', { current_password: current, new_password: next })),
     logout: () => {

@@ -19,7 +19,7 @@ export type MyStats = {
 export type Me = {
   id: string;
   name: string;
-  email: string;
+  username: string;
   role: string;
   must_change_password: boolean;
   permissions: string[];
@@ -261,10 +261,10 @@ async function finish<T>(path: string, res: Response, opts: Options): Promise<T>
 // --- Endpoints ----------------------------------------------------------------------------------
 
 export const api = {
-  login: (email: string, password: string) =>
+  login: (username: string, password: string) =>
     request<LoginOut>('/api/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { username, password },
       token: null,
     }),
 

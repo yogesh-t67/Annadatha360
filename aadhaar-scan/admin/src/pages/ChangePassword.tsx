@@ -51,13 +51,13 @@ export default function ChangePassword({ forced }: { forced?: boolean }) {
       </label>
       <label className="field">
         <span>New password</span>
-        <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} />
+        <input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
       </label>
       <label className="field">
         <span>New password again</span>
         <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
       </label>
-      <p className="muted small">At least 8 characters, with letters and numbers. Changing it signs you out on every other device.</p>
+      <p className="muted small">Any password you like. Changing it signs you out on every other device.</p>
       <button className="btn btn-primary btn-block" disabled={busy}>
         {busy ? 'Saving…' : 'Save new password'}
       </button>
