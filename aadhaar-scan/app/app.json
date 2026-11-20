@@ -41,6 +41,12 @@
     "icon": "./assets/icon.png",
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "2c3dede9-b086-47e6-8c67-d6aeb87a703b"
+      }
+    },
+    "owner": "yogeshdu"
   }
 }
