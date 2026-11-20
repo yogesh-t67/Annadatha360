@@ -135,3 +135,21 @@ def test_nothing_is_taken_from_a_reading_that_saw_another_card():
     fast = a_scan("front", name=None)
     out, used = merge(fast, a_scan("front", name=PanField("X", 0.95, False), not_aadhaar=True))
     assert out.name is None and used == []
+
+
+def test_a_clean_address_beats_one_with_junk_from_the_regional_column():
+    fast = a_scan(address=PanField("4-12, Main Road, Brodipet, o)5), 0 5S5 - 522002Guntur, Andhra Pradesh - 522002",
+                                   0.9, False), pincode="522002")  # fmt: skip
+    accurate = a_scan(address=PanField("4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002", 0.95, False),
+                      pincode="522002", district="Guntur")  # fmt: skip
+    out, used = merge(fast, accurate)
+    assert out.address.value.startswith("4-12, Main Road, Brodipet, Guntur") and "address" in used
+
+
+def test_a_much_shorter_or_pincode_less_accurate_address_is_not_taken():
+    fast = a_scan(address=PanField("4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002", 0.9, False),
+                  pincode="522002")  # fmt: skip
+    assert merge(fast, a_scan(address=PanField("Guntur", 0.95, False), pincode="522002"))[1] == []
+    fast2 = a_scan(address=PanField("Main Road, Guntur - 522002", 0.9, False), pincode="522002")
+    no_pin = a_scan(address=PanField("Main Road, Brodipet, Guntur, Andhra Pradesh", 0.95, False), pincode=None)
+    assert merge(fast2, no_pin)[1] == []

@@ -4,7 +4,8 @@ reader's (PaddleOCR-VL). Neither is right every time; together they cover each o
 - Number: the one that passes the Aadhaar check digit (Verhoeff); the fast reader's when both or neither do.
 - Name, father's name, date of birth, gender: the fast reader's (it knows where each line sits on the card), unless
   it found nothing or wasn't sure; then the accurate reader's.
-- Address: the one with a pincode and more words; its pincode, district, state and "S/O" go with it.
+- Address: the accurate reader's (cleaner), unless it lacks the pincode or is much shorter; its pincode, district,
+  state and "S/O" go with it.
 Whether the photo is an Aadhaar card at all, and which side it shows, stay the fast reader's call.
 """
 
@@ -30,9 +31,22 @@ def _better(fast: PanField | None, accurate: PanField | None) -> tuple[PanField 
     return fast, False
 
 
-def _address_score(scan: Scan) -> tuple[bool, int]:
+def _words(scan: Scan) -> int:
     value = scan.address.value if scan.address else None
-    return bool(scan.pincode), len(re.findall(r"[A-Za-z]{2,}", value or ""))
+    return len(re.findall(r"[A-Za-z]{2,}", value or ""))
+
+
+def _accurate_address_better(fast: Scan, accurate: Scan) -> bool:
+    """The accurate reader's address, unless it lacks the pincode the fast one has, or is much shorter.
+
+    Word counts alone mislead: the fast reader often turns the Telugu column into Latin junk ("o)5), 0 5S5") that
+    still counts, while the accurate reader keeps the two languages apart.
+    """
+    if not _words(accurate):
+        return False
+    if bool(accurate.pincode) != bool(fast.pincode):
+        return bool(accurate.pincode)
+    return _words(accurate) >= 0.7 * _words(fast)
 
 
 _UNREADABLE = {
@@ -62,7 +76,7 @@ def merge(fast: Scan, accurate: Scan | None) -> tuple[Scan, list[str]]:
             setattr(fast, key, value)
             if took:
                 used.append(key)
-    elif _address_score(accurate) > _address_score(fast):
+    elif _accurate_address_better(fast, accurate):
         fast.address, fast.pincode = accurate.address, accurate.pincode
         fast.district, fast.state = accurate.district, accurate.state
         if accurate.father_name and accurate.father_name.value:
