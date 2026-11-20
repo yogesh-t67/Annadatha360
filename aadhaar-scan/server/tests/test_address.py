@@ -76,3 +76,40 @@ def test_one_column_letter_layout():
     ]
     a = read_address(ordered(letter))
     assert a.pincode == "522002" and "Main Road" in a.address.value and "Brodipet, Guntur" in a.address.value
+
+
+# --- The district -------------------------------------------------------------------------------------------------
+
+import pytest  # noqa: E402
+
+from app.reader.districts import find_district  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    ("address", "state", "district"),
+    [
+        # No label: UIDAI's order ends "…, District, State - PIN"
+        ("4-12, Main Road, Brodipet, Guntur, Andhra Pradesh - 522002", "Andhra Pradesh", "Guntur"),
+        ("Flat 201, Ameerpet, Hyderabad, Telangana - 500016", "Telangana", "Hyderabad"),
+        # Labelled, with the mandal as "Sub District" (never taken for the district)
+        ("VTC: Pedakakani, PO: Pedakakani, Sub District: Pedakakani, District: Guntur, State: Andhra Pradesh, "
+         "PIN Code: 522509", "Andhra Pradesh", "Guntur"),
+        ("H.No 3-45, Tenali Mandal, Guntur Dist, Andhra Pradesh - 522201", "Andhra Pradesh", "Guntur"),
+        # OCR slips and old names are matched to the known district, as printed
+        ("2-1, Gandhi Nagar, Gunfur, Andhra Pradesh - 522002", "Andhra Pradesh", "Guntur"),
+        ("Main Bazar, Kadiri, Anantapur, Andhra Pradesh - 515591", "Andhra Pradesh", "Anantapur"),
+        ("Plot 9, Shamshabad, Rangareddi, Telangana 501218", "Telangana", "Rangareddi"),
+        # The district nearest the state wins over a village with a district's name
+        ("Medak Road, Kowdipally, Medak, Telangana - 502316", "Telangana", "Medak"),
+        # Another state: the part just before it
+        ("12 MG Road, Indiranagar, Bengaluru Urban, Karnataka - 560038", "Karnataka", "Bengaluru Urban"),
+        # Nothing to go by
+        ("", None, None),
+    ],
+)
+def test_the_district_is_found(address, state, district):
+    assert find_district(address, state) == district
+
+
+def test_the_two_column_card_has_its_district():
+    assert read_address(ordered(TWO_COLUMNS)).district == "Guntur"

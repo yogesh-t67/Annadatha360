@@ -5,6 +5,7 @@ photo shows, and the printed address on the back. The reading pipeline itself is
 import re
 from dataclasses import dataclass
 
+from app.reader.districts import find_district
 from app.reader.pan import LOW_CONFIDENCE, OcrLine, PanField
 
 # --- Photo quality (explains WHY a field couldn't be read) ------------------------------------------------------
@@ -244,9 +245,8 @@ def _address_from(block: list[OcrLine], pincode: str) -> BackAddress:
         text = text[m.end() :].strip(" ,")  # the address itself, without "S/O: Name,"
     upper = text.upper()
     state = next((s for s in STATES if s.upper() in upper), None)
-    dist = re.search(r"\bDIST(?:RICT)?\s*[:.\-]?\s*([A-Za-z][A-Za-z .]+?)\s*(?:,|-|$)", text, re.I)
     score = min(ln.score for ln in block)
     return BackAddress(
         PanField(text or None, round(score, 2), score < LOW_CONFIDENCE), pincode,
-        care_of, dist.group(1).strip().title() if dist else None, state,
+        care_of, find_district(text, state), state,
     )  # fmt: skip
