@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile,
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 
-from app.api.deps import CurrentFarmer, DbSession, ensure_crop_exists
+from app.api.deps import CurrentFarmer, DbSession, OptionalFarmer, ensure_crop_exists
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.models import Field
@@ -325,12 +325,22 @@ def _owned_photo(db, farmer, photo_id: int) -> FarmerPhoto:
 @router.get("/photos/{photo_id}", response_class=Response)
 def get_photo(
     photo_id: int,
-    farmer: CurrentFarmer,
+    farmer: OptionalFarmer,
     db: DbSession,
     storage: Storage,
     size: Literal["full", "thumb"] = "full",
+    exp: int | None = None,
+    sig: str | None = None,
 ):
-    p = _owned_photo(db, farmer, photo_id)
+    """With the signed link from the entry (exp + sig), or the owner's bearer token."""
+    if svc.photo_link_ok(photo_id, size, exp, sig):
+        p = db.get(FarmerPhoto, photo_id)
+        if p is None:
+            raise not_found("photo")
+    elif farmer is None:
+        raise AppError(401, "unauthorized", "Missing bearer token or valid photo link")
+    else:
+        p = _owned_photo(db, farmer, photo_id)
     data = storage.get(p.thumb_key if size == "thumb" else p.storage_key)
     # Private to this farmer: the phone may cache it, shared caches may not.
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

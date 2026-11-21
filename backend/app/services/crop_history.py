@@ -5,8 +5,11 @@ private document storage under keys only the server knows. They are served only 
 buyers' view (crop listings) will get short-lived links later.
 """
 
+import hashlib
+import hmac
 import io
 import logging
+import time
 import uuid
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -15,6 +18,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.i18n import resolve
 from app.models import Diagnosis, Farmer, Order, OrderItem, Product
@@ -106,6 +110,30 @@ def delete_photo_files(storage: DocumentStorage, photos: list[FarmerPhoto]) -> N
                 log.warning("Could not delete photo file %s", key)
 
 
+# ---------- photo links ----------
+
+DAY = 86_400
+
+
+def _photo_sig(photo_id: int, size: str, exp: int) -> str:
+    key = get_settings().jwt_secret.encode()
+    return hmac.new(key, f"crop-photo:{photo_id}:{size}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def photo_url(photo_id: int, size: str = "full", now: float | None = None) -> str:
+    """A link that works without the login token for 1–2 days (phones load images without our headers). The
+    expiry is rounded to a day, so the link stays the same all day and the phone's image cache keeps working."""
+    exp = (int(now or time.time()) // DAY + 2) * DAY
+    sig = _photo_sig(photo_id, size, exp)
+    return f"/api/v1/crop-history/photos/{photo_id}?size={size}&exp={exp}&sig={sig}"
+
+
+def photo_link_ok(photo_id: int, size: str, exp: int | None, sig: str | None) -> bool:
+    if not exp or not sig or exp < time.time():
+        return False
+    return hmac.compare_digest(sig, _photo_sig(photo_id, size, exp))
+
+
 # ---------- responses ----------
 
 
@@ -130,8 +158,8 @@ def record_out(db: Session, r: CropRecord, lang: str) -> CropRecordOut:
         photos=[
             PhotoOut(
                 id=p.id,
-                url=f"/api/v1/crop-history/photos/{p.id}",
-                thumb_url=f"/api/v1/crop-history/photos/{p.id}?size=thumb",
+                url=photo_url(p.id),
+                thumb_url=photo_url(p.id, "thumb"),
                 width=p.width,
                 height=p.height,
             )

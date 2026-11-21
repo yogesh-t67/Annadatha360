@@ -140,7 +140,12 @@ export function useVoiceRecorder(onRecorded: (uri: string) => void, { autoStopOn
   // Leaving the screen mid-recording: discard it.
   useEffect(
     () => () => {
-      if (recorder.isRecording) recorder.stop().catch(() => undefined);
+      // The recorder may already be released when the screen goes away; touching it then throws.
+      try {
+        if (recorder.isRecording) recorder.stop().catch(() => undefined);
+      } catch {
+        // already gone: nothing to stop
+      }
     },
     [recorder],
   );

@@ -404,3 +404,22 @@ def test_snap_with_the_farmers_details_skips_the_ai(client, farmer, label_ai):
     label_ai.fake.responses[0].content[1].text = json.dumps({"kind": "disease", "name": "Blast"})
     r = _snap(client, headers, kind="fertilizer").json()
     assert (r["kind"], r["name"]) == ("fertilizer", "")
+
+
+def test_photo_links_work_without_login_but_only_as_given(client, farmer):
+    import time as _time
+
+    from app.services.crop_history import photo_url
+
+    headers, _ = farmer
+    r = _add(client, headers, photos=[jpeg(300, 300)], kind="fertilizer", name="DAP").json()
+    p = r["photos"][0]
+    assert "sig=" in p["url"] and "size=thumb" in p["thumb_url"]
+    assert client.get(p["thumb_url"]).status_code == 200  # no Authorization header: phones load images this way
+    assert client.get(p["url"]).status_code == 200
+    # Changed size, another photo id, a bad signature, or an expired link: refused.
+    assert client.get(p["thumb_url"].replace("size=thumb", "size=full")).status_code == 401
+    assert client.get(p["url"].replace(f"/photos/{p['id']}?", f"/photos/{p['id'] + 1}?")).status_code == 401
+    assert client.get(p["url"][:-4] + "0000").status_code == 401
+    old = photo_url(p["id"], now=_time.time() - 3 * 86_400)
+    assert client.get(old).status_code == 401
