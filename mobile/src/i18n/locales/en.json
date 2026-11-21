@@ -501,7 +501,8 @@
     "takePhoto": "Take photo",
     "kind": {
       "fertilizer": "Fertiliser",
-      "disease": "Disease / pest"
+      "disease": "Disease / pest",
+      "photo": "Field photo"
     },
     "quick": {
       "urea": "Urea",
@@ -525,22 +526,12 @@
     },
     "other": "Other",
     "typeName": "Type the name",
-    "more": "+ More",
-    "less": "− Less",
-    "dayEarlier": "One day earlier",
-    "dayLater": "One day later",
-    "farm": "Farm",
-    "quantity": "Quantity",
-    "unit": {
-      "kg": "kg",
-      "g": "gram",
-      "bag": "bag",
-      "litre": "litre",
-      "ml": "ml",
-      "packet": "packet"
-    },
-    "treatment": "Treatment",
-    "notes": "Notes",
+    "change": "Change",
+    "speakNote": "Speak a note",
+    "stopNote": "Stop",
+    "noteSaving": "Saving…",
+    "micDenied": "Allow the microphone in your phone settings to speak a note.",
+    "uploading": "Uploading…",
     "removePhotoTitle": "Remove this photo?",
     "remove": "Remove",
     "cancel": "Cancel",
@@ -548,7 +539,6 @@
     "delete": "Delete",
     "deleteTitle": "Delete this entry?",
     "viewPhoto": "View photo",
-    "badQuantity": "Enter the quantity as a number, like 2 or 1.5",
     "today": "Today",
     "yesterday": "Yesterday",
     "months": {

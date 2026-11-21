@@ -170,7 +170,8 @@ export interface DiagnosisOut {
 
 // ---- Crop history (docs/api/crop-history.md) ----
 
-export type CropRecordKind = 'fertilizer' | 'disease';
+/** photo: a field photo the AI couldn't name (the farmer can relabel it). */
+export type CropRecordKind = 'fertilizer' | 'disease' | 'photo';
 export type CropRecordUnit = 'kg' | 'g' | 'bag' | 'litre' | 'ml' | 'packet';
 export type Season = 'kharif' | 'rabi' | 'summer';
 
@@ -196,7 +197,7 @@ export interface CropRecordOut {
   unit: CropRecordUnit | null;
   treatment: string | null;
   notes: string | null;
-  source: 'farmer' | 'diagnosis' | 'shop';
+  source: 'snap' | 'farmer' | 'diagnosis' | 'shop';
   /** Bought through the app's shop. */
   verified: boolean;
   diagnosis_id: number | null;
@@ -205,6 +206,7 @@ export interface CropRecordOut {
 }
 
 export interface CropRecordFields {
+  kind?: CropRecordKind;
   happened_on?: string;
   field_id?: number | null;
   name?: string;

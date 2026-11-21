@@ -1,5 +1,6 @@
 """The farmer's crop history (docs/api/crop-history.md): fertilisers used, problems faced, their photos."""
 
+import logging
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -14,10 +15,27 @@ from app.core.i18n import resolve
 from app.models import Field
 from app.models.crop_history import CropRecord, FarmerPhoto
 from app.modules.documents.storage import DocumentStorage, get_document_storage
-from app.schemas.crop_history import CropRecordOut, CropRecordUpdate, RecordKind, ShopPurchaseOut, Unit
+from app.schemas.crop_history import AnyKind, CropRecordOut, CropRecordUpdate, RecordKind, ShopPurchaseOut, Unit
 from app.services import crop_history as svc
+from app.services.ai import crop_photo
+from app.services.ai.claude import get_ai_client
 
 router = APIRouter(prefix="/crop-history", tags=["crop history"])
+log = logging.getLogger("annadata.crop_history")
+AiClient = Annotated[object, Depends(get_ai_client)]
+
+
+def optional_ai_client():
+    """The AI client, or None when AI isn't set up: a photo is saved even then (unnamed)."""
+    try:
+        return get_ai_client()
+    except AppError:
+        return None
+
+
+OptionalAiClient = Annotated[object | None, Depends(optional_ai_client)]
+AUDIO_TYPES = {"audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac", "audio/mpeg", "audio/wav", "audio/x-wav",
+               "audio/ogg", "audio/webm", "audio/3gpp"}  # fmt: skip
 
 Storage = Annotated[DocumentStorage, Depends(get_document_storage)]
 _unit = TypeAdapter(Unit)
@@ -52,7 +70,7 @@ def _clean(text: str | None) -> str | None:
 def list_records(
     farmer: CurrentFarmer,
     db: DbSession,
-    kind: RecordKind | None = None,
+    kind: AnyKind | None = None,
     field_id: int | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
 ):
@@ -70,6 +88,92 @@ def list_records(
 def list_shop_purchases(farmer: CurrentFarmer, db: DbSession):
     """Fertilisers bought in the app's shop that aren't in the history yet: adding one makes a verified entry."""
     return svc.shop_purchases(db, farmer)
+
+
+@router.post("/snap", response_model=CropRecordOut, status_code=status.HTTP_201_CREATED)
+def snap(
+    response: Response,
+    farmer: CurrentFarmer,
+    db: DbSession,
+    storage: Storage,
+    client: OptionalAiClient,
+    photo: Annotated[UploadFile, File(description="JPEG, PNG or WebP, ≤ 10 MB")],
+    client_id: Annotated[str | None, Form(max_length=40)] = None,
+    taken_on: Annotated[date | None, Form()] = None,
+    field_id: Annotated[int | None, Form()] = None,
+    crop_code: Annotated[str | None, Form()] = None,
+):
+    """The farmer just took a photo: it's saved, and the AI names it (fertiliser bag → the product, sick plant →
+    the problem, anything else → an unnamed field photo). Photos taken offline arrive later with the phone's
+    `client_id`; sending the same one again returns the entry already made instead of a second one."""
+    client_id = _clean(client_id)
+    if client_id:
+        existing = db.scalar(select(CropRecord).where(CropRecord.client_id == client_id))
+        if existing is not None:
+            if existing.farmer_id != farmer.id:
+                raise AppError(409, "client_id_taken", "Use a new client_id")
+            response.status_code = status.HTTP_200_OK
+            return svc.record_out(db, existing, farmer.preferred_language)
+    field = None
+    try:
+        field = _field(db, farmer, field_id)
+    except AppError:
+        field = None  # a farm deleted while the photo waited offline: keep the photo anyway
+    try:
+        ensure_crop_exists(db, crop_code)
+    except AppError:
+        crop_code = None
+    happened_on = taken_on or svc.today_ist()
+    if happened_on > svc.today_ist():
+        happened_on = svc.today_ist()  # a phone clock running ahead
+    record = CropRecord(
+        farmer_id=farmer.id,
+        field_id=field.id if field else None,
+        crop_code=crop_code or (field.crop_code if field else None),
+        kind="photo",
+        happened_on=happened_on,
+        name="",
+        source="snap",
+        client_id=client_id,
+    )
+    db.add(record)
+    saved = svc.save_photo(db, storage, farmer, photo.file.read(svc.MAX_PHOTO_BYTES + 1), record)
+    db.commit()
+    db.refresh(record)
+
+    # Name it. Any AI trouble (down, over budget, unreadable) leaves an unnamed photo the farmer can label.
+    try:
+        if client is None:
+            raise AppError(503, "ai_not_configured", "AI is not configured")
+        crop = svc.crop_ref(db, record.crop_code, "en")
+        label = crop_photo.label_photo(db, client, farmer, storage.get(saved.storage_key), crop.name if crop else None)
+        record.kind, record.name = label.kind, label.name
+        db.commit()
+    except AppError as exc:
+        log.info("Crop photo %s left unlabelled: %s", record.id, exc.code)
+        db.rollback()
+    db.refresh(record)
+    return svc.record_out(db, record, farmer.preferred_language)
+
+
+@router.post("/{record_id}/voice", response_model=CropRecordOut)
+def voice_note(
+    record_id: int,
+    farmer: CurrentFarmer,
+    db: DbSession,
+    client: AiClient,
+    audio: Annotated[UploadFile, File(description="Spoken note (M4A/AAC/MP3/WAV/OGG), ≤ 5 MB")],
+):
+    """A spoken note about the photo → text, added to the entry's notes."""
+    record = _owned(db, farmer, record_id)
+    media_type = (audio.content_type or "").split(";")[0].strip().lower()
+    if media_type not in AUDIO_TYPES or media_type in ("audio/m4a", "audio/x-m4a"):
+        media_type = "audio/mp4"  # phones send M4A, sometimes labelled application/octet-stream
+    text = crop_photo.transcribe(db, client, farmer, audio.file.read(crop_photo.MAX_AUDIO_BYTES + 1), media_type)
+    record.notes = "\n".join([record.notes, text])[:1000] if record.notes else text
+    db.commit()
+    db.refresh(record)
+    return svc.record_out(db, record, farmer.preferred_language)
 
 
 @router.post("", response_model=CropRecordOut, status_code=status.HTTP_201_CREATED)
@@ -146,8 +250,16 @@ def get_record(record_id: int, farmer: CurrentFarmer, db: DbSession):
 def update_record(record_id: int, body: CropRecordUpdate, farmer: CurrentFarmer, db: DbSession):
     record = _owned(db, farmer, record_id)
     patch = body.model_dump(exclude_unset=True)
-    if "name" in patch and record.source == "shop" and patch["name"] != record.name:
+    if record.source == "shop" and (
+        ("name" in patch and patch["name"] != record.name) or ("kind" in patch and patch["kind"] != record.kind)
+    ):
         raise AppError(422, "verified_name_locked", "A shop purchase's name can't be changed")
+    if patch.get("kind") is not None and patch["kind"] != record.kind:
+        record.kind = patch["kind"]
+        if record.kind == "photo":
+            record.name = ""
+        if record.kind != "disease":
+            record.treatment = None
     if "field_id" in patch:
         field = _field(db, farmer, patch["field_id"])
         record.field_id = field.id if field else None
@@ -157,7 +269,8 @@ def update_record(record_id: int, body: CropRecordUpdate, farmer: CurrentFarmer,
         _check_date(patch["happened_on"])
         record.happened_on = patch["happened_on"]
     if patch.get("name") is not None:
-        record.name = patch["name"].strip() or record.name
+        # Only an unnamed field photo may have no name.
+        record.name = patch["name"].strip() or ("" if record.kind == "photo" else record.name)
     for key in ("quantity", "unit"):
         if key in patch:
             setattr(record, key, patch[key])

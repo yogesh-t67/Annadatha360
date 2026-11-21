@@ -10,8 +10,10 @@ from app.db.base import Base, TimestampMixin
 class CropRecord(TimestampMixin, Base):
     """One entry in a farmer's crop history: a fertiliser they used, or a disease/pest problem they faced.
 
-    Source: "farmer" (typed in by the farmer), "diagnosis" (made by Crop Diagnosis when it found a problem) or
-    "shop" (a fertiliser bought through the app's shop: a verified purchase, its name can't be changed).
+    Kind: "fertilizer", "disease", or "photo" (a field photo the AI couldn't name; the farmer can relabel it).
+    Source: "snap" (the farmer just took a photo; the AI named it), "farmer" (typed in), "diagnosis" (made by Crop
+    Diagnosis when it found a problem) or "shop" (a fertiliser bought through the app's shop: a verified purchase,
+    its name can't be changed).
     """
 
     __tablename__ = "crop_records"
@@ -20,14 +22,16 @@ class CropRecord(TimestampMixin, Base):
     farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
     field_id: Mapped[int | None] = mapped_column(ForeignKey("fields.id", ondelete="SET NULL"), index=True)
     crop_code: Mapped[str | None] = mapped_column(ForeignKey("crops.code"))
-    kind: Mapped[str] = mapped_column(String(12))  # fertilizer | disease
+    kind: Mapped[str] = mapped_column(String(12))  # fertilizer | disease | photo
     happened_on: Mapped[date] = mapped_column(Date)
     name: Mapped[str] = mapped_column(String(120))  # the fertiliser, or the problem
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     unit: Mapped[str | None] = mapped_column(String(10))  # kg | g | bag | litre | ml | packet
     treatment: Mapped[str | None] = mapped_column(Text)  # disease: what the farmer did about it
     notes: Mapped[str | None] = mapped_column(Text)
-    source: Mapped[str] = mapped_column(String(10), default="farmer")  # farmer | diagnosis | shop
+    source: Mapped[str] = mapped_column(String(10), default="farmer")  # snap | farmer | diagnosis | shop
+    # The phone's id for a photo taken offline and uploaded later: a retried upload never makes two entries.
+    client_id: Mapped[str | None] = mapped_column(String(40), unique=True)
     diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id", ondelete="SET NULL"), unique=True)
     order_item_id: Mapped[int | None] = mapped_column(ForeignKey("order_items.id", ondelete="SET NULL"), unique=True)
 

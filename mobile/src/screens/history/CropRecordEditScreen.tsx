@@ -1,104 +1,75 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { RouteProp, useRoute } from '@react-navigation/native';
-import { BadgeCheck, Bug, Camera, Check, ChevronLeft, ChevronRight, Lock, Pencil, Sprout, Trash2, TriangleAlert, X } from 'lucide-react-native';
+import { BadgeCheck, Camera, Check, Lock, Mic, Pencil, Square, Trash2, TriangleAlert, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
 import { Button, Text, TextField } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
-import { SelectField } from '../../components/SelectField';
 import { Notice } from '../../components/Notice';
 import { AuthImage } from '../../components/AuthImage';
-import { cropImages } from '../../data/farm';
 import {
   addCropRecordPhoto,
-  createCropRecord,
+  addCropVoiceNote,
   deleteCropPhoto,
   deleteCropRecord,
   getCropRecord,
-  getShopPurchases,
   updateCropRecord,
 } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import type { CropPhotoOut, CropRecordKind, CropRecordOut, CropRecordUnit, ShopPurchaseOut } from '../../api/types';
-import { farmName, useFarmStore } from '../../store/farmStore';
+import type { CropPhotoOut, CropRecordKind, CropRecordOut } from '../../api/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import type { FeatureStackParamList } from '../../navigation/types';
-import { addDays, formatDay, today } from './historyFormat';
+import { useVoiceRecorder } from '../../voice/useVoiceRecorder';
+import { formatDay } from './historyFormat';
 import { getPhoto } from './photoCapture';
+import { KIND_ICON } from './CropHistoryScreen';
 
 const MAX_PHOTOS = 4;
-const TILE = 120;
-const UNITS: CropRecordUnit[] = ['bag', 'kg', 'litre', 'ml', 'g', 'packet'];
-/** Tap-to-fill names, so farmers don't have to type. */
+const KINDS: CropRecordKind[] = ['fertilizer', 'disease', 'photo'];
+/** Tap-to-fill names when fixing a label, so farmers don't have to type. */
 const QUICK: Record<CropRecordKind, string[]> = {
   fertilizer: ['urea', 'dap', 'mop', 'npk102626', 'npk2020', 'ssp', 'zinc', 'gypsum', 'neemCake', 'compost'],
   disease: ['blast', 'leafSpot', 'stemBorer', 'suckingPests', 'bollworm', 'wilt', 'rootRot', 'yellowing'],
+  photo: [],
 };
 
-/**
- * A new entry (arrives with the photo just taken) or an existing one: photos, fertiliser or disease, tap a name,
- * Save. Date = today and farm = the current farm unless changed under "More".
- */
+/** One crop-history entry: its photos, what it is (fix with a tap), a spoken note, delete. */
 export function CropRecordEditScreen() {
   const { t } = useTranslation();
   const { navigation } = useAppNavigation();
   const { params } = useRoute<RouteProp<FeatureStackParamList, 'CropRecordEdit'>>();
-  const recordId = params?.recordId;
-  const editing = recordId !== undefined;
-  const farms = useFarmStore((s) => s.farms);
-  const activeFarmId = useFarmStore((s) => s.activeFarmId);
+  const recordId = params.recordId;
 
   const [record, setRecord] = useState<CropRecordOut | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [kind, setKind] = useState<CropRecordKind | null>(params?.kind ?? null);
+  const [fixing, setFixing] = useState(false);
+  const [kind, setKind] = useState<CropRecordKind>('photo');
   const [name, setName] = useState('');
   const [typing, setTyping] = useState(false);
-  const [purchase, setPurchase] = useState<ShopPurchaseOut | null>(null);
-  const [purchases, setPurchases] = useState<ShopPurchaseOut[]>([]);
-  const [photos, setPhotos] = useState<CropPhotoOut[]>([]);
-  const [newPhotos, setNewPhotos] = useState<string[]>(params?.photoUri ? [params.photoUri] : []);
-  const [more, setMore] = useState(false);
-  const [farmId, setFarmId] = useState<string | null>(activeFarmId);
-  const [day, setDay] = useState(today());
-  const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState<CropRecordUnit>('bag');
-  const [treatment, setTreatment] = useState('');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<'label' | 'photo' | 'note' | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
-  const [viewing, setViewing] = useState<{ path?: string; uri?: string } | null>(null);
+  const [viewing, setViewing] = useState<CropPhotoOut | null>(null);
 
-  const locked = !!record?.verified || purchase !== null; // a shop purchase's name comes from the order
-
-  function fill(r: CropRecordOut) {
-    setRecord(r);
-    setKind(r.kind);
-    setName(r.name);
-    setFarmId(r.field_id ? (farms.find((f) => f.serverId === r.field_id)?.id ?? null) : null);
-    setDay(r.happened_on);
-    setQuantity(r.quantity ? String(Number(r.quantity)) : '');
-    if (r.unit) setUnit(r.unit);
-    setTreatment(r.treatment ?? '');
-    setNotes(r.notes ?? '');
-    setPhotos(r.photos);
-    // A name that isn't one of the buttons: show it in the text box.
-    setTyping(!QUICK[r.kind].some((k) => t(`history.quick.${k}`) === r.name));
-  }
+  const recorder = useVoiceRecorder(async (uri) => {
+    setBusy('note');
+    setErrorKey(null);
+    try {
+      setRecord(await addCropVoiceNote(recordId, uri));
+    } catch (e) {
+      setErrorKey(errorMessageKey(e));
+    } finally {
+      setBusy(null);
+    }
+  });
 
   function load() {
-    if (editing) {
-      getCropRecord(recordId)
-        .then(fill)
-        .catch((e) => setLoadError(errorMessageKey(e)));
-    } else {
-      getShopPurchases()
-        .then(setPurchases)
-        .catch(() => undefined); // optional: no error for it
-    }
+    getCropRecord(recordId)
+      .then(setRecord)
+      .catch((e) => setLoadError(errorMessageKey(e)));
   }
 
   useEffect(() => {
@@ -106,21 +77,43 @@ export function CropRecordEditScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordId]);
 
-  function chooseKind(k: CropRecordKind) {
-    if (k === kind) return;
-    setKind(k);
-    setName('');
-    setPurchase(null);
-    setTyping(false);
+  function startFix() {
+    if (!record) return;
+    setKind(record.kind);
+    setName(record.name);
+    setTyping(!!record.name && !QUICK[record.kind].some((k) => t(`history.quick.${k}`) === record.name));
+    setFixing(true);
+  }
+
+  async function saveLabel() {
+    setBusy('label');
+    setErrorKey(null);
+    try {
+      setRecord(await updateCropRecord(recordId, { kind, name: kind === 'photo' ? '' : name.trim() }));
+      setFixing(false);
+    } catch (e) {
+      setErrorKey(errorMessageKey(e));
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function addPhoto() {
     const uri = await getPhoto('camera');
     setDenied(uri === 'denied');
-    if (uri && uri !== 'denied') setNewPhotos((p) => [...p, uri]);
+    if (!uri || uri === 'denied') return;
+    setBusy('photo');
+    setErrorKey(null);
+    try {
+      setRecord(await addCropRecordPhoto(recordId, uri));
+    } catch (e) {
+      setErrorKey(errorMessageKey(e));
+    } finally {
+      setBusy(null);
+    }
   }
 
-  function removeSavedPhoto(photo: CropPhotoOut) {
+  function removePhoto(photo: CropPhotoOut) {
     Alert.alert(t('history.removePhotoTitle'), '', [
       { text: t('history.cancel'), style: 'cancel' },
       {
@@ -128,53 +121,10 @@ export function CropRecordEditScreen() {
         style: 'destructive',
         onPress: () =>
           deleteCropPhoto(photo.id)
-            .then(() => setPhotos((p) => p.filter((x) => x.id !== photo.id)))
+            .then(() => setRecord((r) => (r ? { ...r, photos: r.photos.filter((p) => p.id !== photo.id) } : r)))
             .catch((e) => setErrorKey(errorMessageKey(e))),
       },
     ]);
-  }
-
-  async function save() {
-    if (!kind || !name.trim()) return;
-    const qty = quantity.trim().replace(',', '.');
-    if (qty && !(Number(qty) > 0)) {
-      setMore(true);
-      setErrorKey('history.badQuantity');
-      return;
-    }
-    const farm = farms.find((f) => f.id === farmId);
-    const fields = {
-      happened_on: day,
-      field_id: farm?.serverId ?? null,
-      name: locked ? undefined : name.trim(),
-      quantity: qty || null,
-      unit: qty ? unit : null,
-      treatment: kind === 'disease' ? treatment.trim() || null : undefined,
-      notes: notes.trim() || null,
-    };
-    setSaving(true);
-    setErrorKey(null);
-    try {
-      if (editing) {
-        await updateCropRecord(recordId, fields);
-        for (const uri of newPhotos) await addCropRecordPhoto(recordId, uri);
-      } else {
-        await createCropRecord(
-          kind,
-          {
-            ...fields,
-            crop_code: farm && !farm.serverId ? farm.crop : undefined, // a farm not saved on the server yet
-            order_item_id: purchase?.order_item_id,
-          },
-          newPhotos,
-        );
-      }
-      navigation.goBack();
-    } catch (e) {
-      setErrorKey(errorMessageKey(e));
-    } finally {
-      setSaving(false);
-    }
   }
 
   function confirmDelete() {
@@ -184,14 +134,14 @@ export function CropRecordEditScreen() {
         text: t('history.delete'),
         style: 'destructive',
         onPress: () =>
-          deleteCropRecord(recordId!)
+          deleteCropRecord(recordId)
             .then(() => navigation.goBack())
             .catch((e) => setErrorKey(errorMessageKey(e))),
       },
     ]);
   }
 
-  if (editing && !record) {
+  if (!record) {
     return (
       <ScreenContainer showBack>
         {loadError ? (
@@ -210,176 +160,222 @@ export function CropRecordEditScreen() {
     );
   }
 
-  const photoCount = photos.length + newPhotos.length;
-  const shopChips = kind === 'fertilizer' && !editing ? purchases : [];
+  const Icon = KIND_ICON[record.kind];
+  const [first, ...rest] = record.photos;
 
   return (
     <ScreenContainer showBack>
       {/* Photos */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingTop: 8 }}>
-        {photos.map((p) => (
-          <PhotoTile key={p.id} onView={() => setViewing({ path: p.url })} onRemove={() => removeSavedPhoto(p)}>
-            <AuthImage path={p.thumb_url} style={{ width: TILE, height: TILE, borderRadius: theme.radius.md }} />
-          </PhotoTile>
-        ))}
-        {newPhotos.map((uri) => (
-          <PhotoTile key={uri} onView={() => setViewing({ uri })} onRemove={() => setNewPhotos((p) => p.filter((x) => x !== uri))}>
-            <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: TILE, height: TILE, borderRadius: theme.radius.md }} />
-          </PhotoTile>
-        ))}
-        {photoCount < MAX_PHOTOS ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('history.takePhoto')}
-            onPress={addPhoto}
-            style={({ pressed }) => ({
-              width: TILE,
-              height: TILE,
-              borderRadius: theme.radius.md,
-              borderWidth: 2,
-              borderStyle: 'dashed',
-              borderColor: theme.color.surface.brand,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: pressed ? theme.color.surface.brandSoft : theme.color.surface.base,
-            })}
-          >
-            <Camera size={36} color={theme.color.surface.brand} strokeWidth={2} />
-          </Pressable>
-        ) : null}
-      </ScrollView>
-      {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
-
-      {/* Fertiliser or disease */}
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <KindButton icon={Sprout} label={t('history.kind.fertilizer')} on={kind === 'fertilizer'} disabled={editing} onPress={() => chooseKind('fertilizer')} />
-        <KindButton icon={Bug} label={t('history.kind.disease')} on={kind === 'disease'} disabled={editing} onPress={() => chooseKind('disease')} />
-      </View>
-
-      {/* Name: tap one */}
-      {kind && locked ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-          <Text variant="h2" style={{ flexShrink: 1 }}>
-            {name}
-          </Text>
-          <BadgeCheck size={theme.iconSize.row} color={theme.color.status.successText} strokeWidth={2.5} />
-          {purchase ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('history.remove')}
-              hitSlop={8}
-              onPress={() => {
-                setPurchase(null);
-                setName('');
-              }}
-            >
-              <X size={theme.iconSize.row} color={theme.color.text.muted} strokeWidth={2.5} />
-            </Pressable>
-          ) : null}
-        </View>
-      ) : kind ? (
-        <View style={{ gap: theme.spacing.sm }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
-            {shopChips.map((p) => (
-              <Chip
-                key={`shop-${p.order_item_id}`}
-                label={`${p.name} (${p.pack_size})`}
-                icon={BadgeCheck}
-                on={false}
-                onPress={() => {
-                  setPurchase(p);
-                  setName(`${p.name} (${p.pack_size})`);
-                  setQuantity(String(p.quantity));
-                  setUnit('packet');
-                  setTyping(false);
-                }}
-              />
-            ))}
-            {QUICK[kind].map((key) => {
-              const label = t(`history.quick.${key}`);
-              return (
-                <Chip
-                  key={key}
-                  label={label}
-                  on={!typing && name === label}
-                  onPress={() => {
-                    setName(label);
-                    setTyping(false);
-                  }}
-                />
-              );
-            })}
-            <Chip
-              label={t('history.other')}
-              icon={Pencil}
-              on={typing}
-              onPress={() => {
-                setTyping(true);
-                setName('');
-              }}
-            />
-          </View>
-          {typing ? (
-            <TextField value={name} onChangeText={setName} placeholder={t('history.typeName')} maxLength={120} autoFocus={!editing} />
-          ) : null}
-        </View>
-      ) : null}
-
-      {/* More details: hidden unless wanted */}
-      {kind ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setMore((m) => !m)}
-          hitSlop={8}
-          style={{ alignSelf: 'flex-start', paddingVertical: theme.spacing.xxs }}
-        >
-          <Text variant="bodyStrong" color={theme.color.surface.brandDeep}>
-            {more ? t('history.less') : t('history.more')}
-          </Text>
+      {first ? (
+        <Pressable accessibilityRole="imagebutton" accessibilityLabel={t('history.viewPhoto')} onPress={() => setViewing(first)}>
+          <AuthImage path={first.url} resizeMode="cover" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: theme.radius.lg }} />
         </Pressable>
       ) : null}
-
-      {kind && more ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-            <StepButton icon={ChevronLeft} label={t('history.dayEarlier')} onPress={() => setDay(addDays(day, -1))} />
-            <Text variant="bodyStrong" align="center" style={{ flex: 1 }}>
-              {formatDay(day, t)}
-            </Text>
-            <StepButton icon={ChevronRight} label={t('history.dayLater')} disabled={day >= today()} onPress={() => setDay(addDays(day, 1))} />
-          </View>
-
-          <SelectField
-            label={t('history.farm')}
-            value={farmId}
-            placeholder={t('history.farm')}
-            options={farms.map((f) => ({ value: f.id, label: `${farmName(farms, f, t)} · ${t(`crops.${f.crop}`)}`, image: cropImages[f.crop] }))}
-            onChange={setFarmId}
-          />
-
-          {kind === 'fertilizer' ? (
-            <View style={{ gap: theme.spacing.xs }}>
-              <TextField label={t('history.quantity')} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" maxLength={8} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
-                {UNITS.map((u) => (
-                  <Chip key={u} label={t(`history.unit.${u}`)} on={unit === u} onPress={() => setUnit(u)} />
-                ))}
-              </View>
+      {rest.length > 0 || record.photos.length < MAX_PHOTOS ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingTop: 6 }}>
+          {rest.map((p) => (
+            <View key={p.id}>
+              <Pressable accessibilityRole="imagebutton" accessibilityLabel={t('history.viewPhoto')} onPress={() => setViewing(p)}>
+                <AuthImage path={p.thumb_url} style={{ width: 80, height: 80, borderRadius: theme.radius.md }} />
+              </Pressable>
+              <RemoveDot onPress={() => removePhoto(p)} />
             </View>
-          ) : (
-            <TextField label={t('history.treatment')} value={treatment} onChangeText={setTreatment} multiline maxLength={1000} />
-          )}
-
-          <TextField label={t('history.notes')} value={notes} onChangeText={setNotes} multiline maxLength={1000} />
-        </View>
+          ))}
+          {record.photos.length < MAX_PHOTOS ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('history.takePhoto')}
+              onPress={addPhoto}
+              disabled={busy !== null}
+              style={({ pressed }) => ({
+                width: 80,
+                height: 80,
+                borderRadius: theme.radius.md,
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                borderColor: theme.color.surface.brand,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? theme.color.surface.brandSoft : theme.color.surface.base,
+              })}
+            >
+              {busy === 'photo' ? <ActivityIndicator color={theme.color.surface.brand} /> : <Camera size={28} color={theme.color.surface.brand} />}
+            </Pressable>
+          ) : null}
+        </ScrollView>
       ) : null}
+      {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
 
+      {/* What it is */}
+      {!fixing ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${record.name || t('history.kind.photo')}. ${t('history.change')}`}
+          disabled={record.verified}
+          onPress={startFix}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.spacing.sm,
+            padding: theme.spacing.sm,
+            borderRadius: theme.radius.lg,
+            backgroundColor: pressed ? theme.color.surface.sunken : theme.color.surface.base,
+            borderWidth: 1,
+            borderColor: theme.color.border.default,
+          })}
+        >
+          <Icon size={28} color={record.kind === 'disease' ? theme.color.status.warningText : theme.color.surface.brand} strokeWidth={2.25} />
+          <View style={{ flex: 1 }}>
+            <Text variant="h2">{record.name || t('history.kind.photo')}</Text>
+            <Text variant="caption" color={theme.color.text.muted}>
+              {formatDay(record.happened_on, t)}
+            </Text>
+          </View>
+          {record.verified ? (
+            <BadgeCheck size={theme.iconSize.row} color={theme.color.status.successText} strokeWidth={2.5} />
+          ) : (
+            <Pencil size={theme.iconSize.row} color={theme.color.text.muted} strokeWidth={2.25} />
+          )}
+        </Pressable>
+      ) : (
+        <View style={{ gap: theme.spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+            {KINDS.map((k) => {
+              const KIcon = KIND_ICON[k];
+              const on = kind === k;
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => {
+                    setKind(k);
+                    setName('');
+                    setTyping(false);
+                  }}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    gap: 2,
+                    paddingVertical: theme.spacing.xs,
+                    borderRadius: theme.radius.lg,
+                    borderWidth: on ? 2 : 1,
+                    borderColor: on ? theme.color.surface.brand : theme.color.border.default,
+                    backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base,
+                  }}
+                >
+                  <KIcon size={26} color={on ? theme.color.surface.brandDeep : theme.color.text.muted} strokeWidth={2} />
+                  <Text variant="caption" weight="bold" align="center">
+                    {t(`history.kind.${k}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {kind !== 'photo' ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+              {QUICK[kind].map((key) => {
+                const label = t(`history.quick.${key}`);
+                return (
+                  <Chip
+                    key={key}
+                    label={label}
+                    on={!typing && name === label}
+                    onPress={() => {
+                      setName(label);
+                      setTyping(false);
+                    }}
+                  />
+                );
+              })}
+              <Chip
+                label={t('history.other')}
+                icon={Pencil}
+                on={typing}
+                onPress={() => {
+                  setTyping(true);
+                  setName('');
+                }}
+              />
+            </View>
+          ) : null}
+          {kind !== 'photo' && typing ? (
+            <TextField value={name} onChangeText={setName} placeholder={t('history.typeName')} maxLength={120} autoFocus />
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <Button label={t('history.cancel')} variant="secondary" compact onPress={() => setFixing(false)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                label={t('history.save')}
+                icon={Check}
+                compact
+                loading={busy === 'label'}
+                disabled={busy !== null || (kind !== 'photo' && !name.trim())}
+                onPress={saveLabel}
+              />
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Spoken note */}
+      {record.notes ? (
+        <Text variant="body" style={{ paddingHorizontal: theme.spacing.xxs }}>
+          {record.notes}
+        </Text>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={recorder.recording ? t('history.stopNote') : t('history.speakNote')}
+        disabled={busy !== null && !recorder.recording}
+        onPress={() => (recorder.recording ? recorder.stop() : recorder.start())}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: theme.spacing.sm,
+          minHeight: 64,
+          borderRadius: theme.radius.full,
+          backgroundColor: recorder.recording
+            ? theme.color.status.dangerText
+            : pressed
+              ? theme.color.surface.brandSoft
+              : theme.color.surface.base,
+          borderWidth: recorder.recording ? 0 : 2,
+          borderColor: theme.color.surface.brand,
+        })}
+      >
+        {busy === 'note' ? (
+          <ActivityIndicator color={theme.color.surface.brand} />
+        ) : recorder.recording ? (
+          <Square size={24} color={theme.color.text.inverse} strokeWidth={2.5} />
+        ) : (
+          <Mic size={28} color={theme.color.surface.brand} strokeWidth={2.25} />
+        )}
+        <Text variant="bodyStrong" color={recorder.recording ? theme.color.text.inverse : theme.color.surface.brandDeep}>
+          {busy === 'note'
+            ? t('history.noteSaving')
+            : recorder.recording
+              ? `${t('history.stopNote')} · ${recorder.seconds}s`
+              : t('history.speakNote')}
+        </Text>
+      </Pressable>
+      {recorder.error === 'not-allowed' ? <Notice icon={Lock} message={t('history.micDenied')} /> : null}
       {errorKey ? <Notice icon={TriangleAlert} message={t(errorKey)} /> : null}
 
-      <Button label={t('history.save')} icon={Check} loading={saving} disabled={saving || !kind || !name.trim()} onPress={save} />
-      {editing ? (
-        <Button label={t('history.delete')} icon={Trash2} variant="secondary" compact disabled={saving} onPress={confirmDelete} />
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        onPress={confirmDelete}
+        hitSlop={8}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs, alignSelf: 'center', padding: theme.spacing.sm }}
+      >
+        <Trash2 size={18} color={theme.color.status.dangerText} strokeWidth={2.25} />
+        <Text variant="bodyStrong" color={theme.color.status.dangerText}>
+          {t('history.delete')}
+        </Text>
+      </Pressable>
 
       <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
         <Pressable
@@ -388,50 +384,12 @@ export function CropRecordEditScreen() {
           onPress={() => setViewing(null)}
           style={{ flex: 1, backgroundColor: theme.color.surface.overlay, justifyContent: 'center', padding: theme.spacing.sm }}
         >
-          {viewing?.path ? (
-            <AuthImage path={viewing.path} resizeMode="contain" style={{ width: '100%', height: '80%', backgroundColor: 'transparent' }} />
+          {viewing ? (
+            <AuthImage path={viewing.url} resizeMode="contain" style={{ width: '100%', height: '80%', backgroundColor: 'transparent' }} />
           ) : null}
-          {viewing?.uri ? <Image source={{ uri: viewing.uri }} resizeMode="contain" style={{ width: '100%', height: '80%' }} /> : null}
         </Pressable>
       </Modal>
     </ScreenContainer>
-  );
-}
-
-function KindButton({
-  icon: Icon,
-  label,
-  on,
-  disabled,
-  onPress,
-}: {
-  icon: LucideIcon;
-  label: string;
-  on: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: on, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flex: 1,
-        alignItems: 'center',
-        gap: theme.spacing.xxs,
-        paddingVertical: theme.spacing.sm,
-        borderRadius: theme.radius.lg,
-        borderWidth: on ? 2 : 1,
-        borderColor: on ? theme.color.surface.brand : theme.color.border.default,
-        backgroundColor: on ? theme.color.surface.brandSoft : pressed ? theme.color.surface.sunken : theme.color.surface.base,
-        opacity: disabled && !on ? 0.4 : 1,
-      })}
-    >
-      <Icon size={32} color={on ? theme.color.surface.brandDeep : theme.color.text.muted} strokeWidth={2} />
-      <Text variant="bodyStrong">{label}</Text>
-    </Pressable>
   );
 }
 
@@ -461,56 +419,27 @@ function Chip({ label, on, onPress, icon: Icon }: { label: string; on: boolean; 
   );
 }
 
-function StepButton({ icon: Icon, label, onPress, disabled }: { icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean }) {
+function RemoveDot({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
+      accessibilityLabel={t('history.remove')}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: theme.touchTarget.minimum,
-        height: theme.touchTarget.minimum,
+      hitSlop={8}
+      style={{
+        position: 'absolute',
+        top: -6,
+        right: -6,
+        width: 26,
+        height: 26,
+        borderRadius: theme.radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: theme.radius.full,
-        borderWidth: 1,
-        borderColor: theme.color.border.default,
-        backgroundColor: pressed ? theme.color.surface.sunken : theme.color.surface.base,
-        opacity: disabled ? 0.4 : 1,
-      })}
+        backgroundColor: theme.color.status.dangerText,
+      }}
     >
-      <Icon size={theme.iconSize.row} color={theme.color.surface.brandDeep} strokeWidth={2.5} />
+      <X size={14} color={theme.color.text.inverse} strokeWidth={3} />
     </Pressable>
-  );
-}
-
-function PhotoTile({ children, onView, onRemove }: { children: React.ReactNode; onView: () => void; onRemove: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <View>
-      <Pressable accessibilityRole="imagebutton" accessibilityLabel={t('history.viewPhoto')} onPress={onView}>
-        {children}
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('history.remove')}
-        onPress={onRemove}
-        hitSlop={8}
-        style={{
-          position: 'absolute',
-          top: -6,
-          right: -6,
-          width: 28,
-          height: 28,
-          borderRadius: theme.radius.full,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: theme.color.status.dangerText,
-        }}
-      >
-        <X size={16} color={theme.color.text.inverse} strokeWidth={3} />
-      </Pressable>
-    </View>
   );
 }

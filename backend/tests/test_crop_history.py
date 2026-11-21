@@ -253,3 +253,140 @@ def test_dates_default_to_today_and_list_is_newest_first(client, farmer):
     a = _add(client, headers, kind="fertilizer", name="Old", happened_on=str(date.today() - timedelta(days=40))).json()
     b = _add(client, headers, kind="fertilizer", name="New").json()
     assert [x["id"] for x in client.get(API, headers=headers).json()] == [b["id"], a["id"]]
+
+
+# ---------- one-tap photos ----------
+
+
+class LabelAI:
+    """Answers the photo-label and voice-note calls like the AI would."""
+
+    def __init__(self, label=None, transcript="రెండు రోజులు మందు కొట్టాను", error=None):
+        from tests.test_assistant import FakeClaude, _response
+
+        self.label = label or {"kind": "fertilizer", "name": "Coromandel 10-26-26"}
+        self.fake = FakeClaude(_response(text=json.dumps(self.label, ensure_ascii=False)), error=error)
+        self.transcript = transcript
+
+
+@pytest.fixture
+def label_ai():
+    from app.api.v1.crop_history import optional_ai_client
+    from app.main import app
+    from app.services.ai.claude import get_ai_client
+
+    ai = LabelAI()
+    app.dependency_overrides[optional_ai_client] = lambda: ai.fake
+    app.dependency_overrides[get_ai_client] = lambda: ai.fake
+    return ai
+
+
+def _snap(client, headers, image=None, **form):
+    return client.post(
+        f"{API}/snap", headers=headers, files={"photo": ("p.jpg", image or jpeg(800, 600), "image/jpeg")}, data=form
+    )
+
+
+def test_snap_names_a_fertilizer_bag(client, farmer, label_ai):
+    headers, fid = farmer
+    res = _snap(client, headers, field_id=str(fid), client_id="phone-1")
+    assert res.status_code == 201, res.text
+    r = res.json()
+    assert r["kind"] == "fertilizer" and r["name"] == "Coromandel 10-26-26" and r["source"] == "snap"
+    assert r["crop"]["code"] == "paddy" and len(r["photos"]) == 1 and r["happened_on"]
+    req = label_ai.fake.requests[0]
+    assert (
+        req["messages"][0]["content"][0]["type"] == "image"
+        and "paddy" in req["messages"][0]["content"][1]["text"].lower()
+    )
+
+    # The same upload again (the phone retried after a dropped connection): no second entry.
+    again = _snap(client, headers, field_id=str(fid), client_id="phone-1")
+    assert again.status_code == 200 and again.json()["id"] == r["id"]
+    assert len(client.get(API, headers=headers).json()) == 1
+
+
+def test_snap_names_a_disease_and_unclear_photos_stay_unnamed(client, farmer, label_ai):
+    headers, _ = farmer
+    label_ai.fake.responses[0].content[1].text = json.dumps({"kind": "disease", "name": "అగ్గి తెగులు"})
+    assert _snap(client, headers).json()["kind"] == "disease"
+    label_ai.fake.responses[0].content[1].text = json.dumps({"kind": "other", "name": "Green field"})
+    r = _snap(client, headers).json()
+    assert r["kind"] == "photo" and r["name"] == ""
+
+
+def test_snap_keeps_the_photo_when_ai_fails(client, farmer, db_session):
+    from app.api.v1.crop_history import optional_ai_client
+    from app.main import app
+
+    headers, _ = farmer
+    app.dependency_overrides[optional_ai_client] = lambda: None  # AI not set up
+    r = _snap(client, headers).json()
+    assert r["kind"] == "photo" and len(r["photos"]) == 1
+
+    import anthropic
+    import httpx
+
+    err = anthropic.APIConnectionError(request=httpx.Request("POST", "https://x"))
+    ai = LabelAI(error=err)
+    app.dependency_overrides[optional_ai_client] = lambda: ai.fake
+    r = _snap(client, headers).json()
+    assert r["kind"] == "photo" and len(r["photos"]) == 1
+
+
+def test_snap_offline_details(client, farmer, label_ai, login):
+    headers, _ = farmer
+    # Taken offline yesterday on a farm that has since been deleted; the phone's clock may run ahead.
+    yesterday = str(date.today() - timedelta(days=1))
+    r = _snap(client, headers, taken_on=yesterday, field_id="99999").json()
+    assert r["happened_on"] == yesterday and r["field_id"] is None
+    future = _snap(client, headers, taken_on="2099-01-01").json()
+    assert future["happened_on"] <= str(date.today() + timedelta(days=1))
+    # Another farmer can't reuse (or read through) someone's client_id.
+    _snap(client, headers, client_id="mine")
+    other, _ = login("9123456780")
+    assert _snap(client, other, client_id="mine").status_code == 409
+
+
+def test_relabel_and_voice_note(client, farmer, label_ai, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_provider", "gemini")  # voice notes need an AI that hears audio
+    headers, _ = farmer
+    label_ai.fake.responses[0].content[1].text = json.dumps({"kind": "other", "name": ""})
+    r = _snap(client, headers).json()
+    res = client.patch(f"{API}/{r['id']}", headers=headers, json={"kind": "disease", "name": "Leaf spot"})
+    assert res.status_code == 200 and res.json()["kind"] == "disease" and res.json()["name"] == "Leaf spot"
+    back = client.patch(f"{API}/{r['id']}", headers=headers, json={"kind": "photo"}).json()
+    assert back["kind"] == "photo" and back["name"] == ""
+
+    label_ai.fake.responses[0].content[1].text = json.dumps({"transcript": label_ai.transcript}, ensure_ascii=False)
+    files = {"audio": ("note.m4a", b"\x00" * 2000, "audio/m4a")}
+    res = client.post(f"{API}/{r['id']}/voice", headers=headers, files=files)
+    assert res.status_code == 200, res.text
+    assert res.json()["notes"] == label_ai.transcript
+    req = label_ai.fake.requests[-1]
+    assert req["messages"][0]["content"][1]["source"]["media_type"] == "audio/mp4"
+    res = client.post(f"{API}/{r['id']}/voice", headers=headers, files=files)
+    assert res.json()["notes"] == f"{label_ai.transcript}\n{label_ai.transcript}"
+
+
+def test_voice_note_needs_speech(client, farmer, label_ai, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_provider", "gemini")  # voice notes need an AI that hears audio
+    headers, _ = farmer
+    r = _snap(client, headers).json()
+    label_ai.fake.responses[0].content[1].text = json.dumps({"transcript": ""})
+    res = client.post(f"{API}/{r['id']}/voice", headers=headers, files={"audio": ("n.m4a", b"\x00" * 10, "audio/mp4")})
+    assert res.status_code == 422 and res.json()["error"]["code"] == "no_speech"
+
+
+def test_voice_note_needs_an_ai_that_hears(client, farmer, label_ai, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_provider", "anthropic")
+    headers, _ = farmer
+    r = _snap(client, headers).json()
+    res = client.post(f"{API}/{r['id']}/voice", headers=headers, files={"audio": ("n.m4a", b"\x00" * 10, "audio/mp4")})
+    assert res.status_code == 422 and res.json()["error"]["code"] == "voice_not_supported"

@@ -38,6 +38,7 @@ def upgrade() -> None:
         sa.Column('source', sa.String(length=10), nullable=False),
         sa.Column('diagnosis_id', sa.Integer(), nullable=True),
         sa.Column('order_item_id', sa.Integer(), nullable=True),
+        sa.Column('client_id', sa.String(length=40), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.ForeignKeyConstraint(['crop_code'], ['crops.code'], name=op.f('fk_crop_records_crop_code_crops')),
@@ -48,6 +49,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id', name=op.f('pk_crop_records')),
         sa.UniqueConstraint('diagnosis_id', name=op.f('uq_crop_records_diagnosis_id')),
         sa.UniqueConstraint('order_item_id', name=op.f('uq_crop_records_order_item_id')),
+        sa.UniqueConstraint('client_id', name=op.f('uq_crop_records_client_id')),
     )
     op.create_index(op.f('ix_crop_records_farmer_id'), 'crop_records', ['farmer_id'], unique=False)
     op.create_index(op.f('ix_crop_records_field_id'), 'crop_records', ['field_id'], unique=False)

@@ -66,17 +66,26 @@ class FakeClaudeClient:
     def _create(self, *, model: str, system=None, output_config=None, **_):
         lang = _language(system)
         fmt = (output_config or {}).get("format") or {}
-        if "transcript" in (fmt.get("schema") or {}).get("properties", {}):  # spoken question
+        props = (fmt.get("schema") or {}).get("properties", {})
+        if "kind" in props:  # crop-history photo label
+            return _reply(model, json.dumps({"kind": "fertilizer", "name": "Urea"}))
+        if "transcript" in props and "answer" not in props:  # crop-history voice note
+            return _reply(model, json.dumps({"transcript": "[test] spoken note"}))
+        if "transcript" in props:  # spoken question
             text = json.dumps({"transcript": "[test] spoken question", "answer": CHAT_REPLY[lang]}, ensure_ascii=False)
         else:
             text = _diagnosis_json(lang) if fmt else CHAT_REPLY[lang]
-        return SimpleNamespace(
-            content=[SimpleNamespace(type="text", text=text)],
-            stop_reason="end_turn",
-            stop_details=None,
-            model=model,
-            usage=SimpleNamespace(
-                input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0
-            ),
-            _request_id="fake",
-        )
+        return _reply(model, text)
+
+
+def _reply(model: str, text: str):
+    return SimpleNamespace(
+        content=[SimpleNamespace(type="text", text=text)],
+        stop_reason="end_turn",
+        stop_details=None,
+        model=model,
+        usage=SimpleNamespace(
+            input_tokens=0, output_tokens=0, cache_creation_input_tokens=0, cache_read_input_tokens=0
+        ),
+        _request_id="fake",
+    )

@@ -31,8 +31,8 @@ export type FeatureStackParamList = {
   ProfileAddress: undefined;
   /** Fertilisers used and problems faced, season by season (profile menu → My crop history). */
   CropHistory: undefined;
-  /** A new crop-history entry (with the photo just taken) or an existing one (recordId). */
-  CropRecordEdit: { recordId?: number; photoUri?: string; kind?: 'fertilizer' | 'disease' } | undefined;
+  /** One crop-history entry: big photos, its label (fix it with a tap), a spoken note. */
+  CropRecordEdit: { recordId: number };
 };
 /** Feature screens that open without parameters (what `open()` and the Services list can go to). */
 export type FeatureScreen = {

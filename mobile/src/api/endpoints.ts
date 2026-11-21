@@ -195,6 +195,24 @@ export function addCropRecordPhoto(id: number, uri: string) {
 }
 export const deleteCropPhoto = (photoId: number) => api<void>(`/crop-history/photos/${photoId}`, { method: 'DELETE' });
 
+/** One-tap photo: saved, and the server's AI names it. `clientId` makes a retried upload safe. */
+export function snapCropPhoto(p: { uri: string; clientId: string; takenOn: string; fieldId?: number; cropCode?: string }) {
+  const form = new FormData();
+  form.append('photo', photoPart(p.uri, 0));
+  form.append('client_id', p.clientId);
+  form.append('taken_on', p.takenOn);
+  if (p.fieldId !== undefined) form.append('field_id', String(p.fieldId));
+  if (p.cropCode) form.append('crop_code', p.cropCode);
+  return api<CropRecordOut>('/crop-history/snap', { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
+}
+
+/** A spoken note about an entry → text added to its notes. */
+export function addCropVoiceNote(id: number, recordingUri: string) {
+  const form = new FormData();
+  form.append('audio', { uri: recordingUri, name: 'note.m4a', type: 'audio/mp4' } as unknown as Blob);
+  return api<CropRecordOut>(`/crop-history/${id}/voice`, { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
+}
+
 // ---- AI assistant (docs/api/assistant.md) ----
 
 /** Spoken question: the AI hears the recording; `message.content` is what it heard, `reply` the answer. */

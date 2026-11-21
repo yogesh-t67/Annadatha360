@@ -1,10 +1,12 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { CircleCheck, Pencil, Plus } from 'lucide-react-native';
+import { Camera, ChevronRight, CircleCheck, History, Lock, Pencil, Plus } from 'lucide-react-native';
 
 import { theme } from '../../theme';
-import { Text } from '../../components/primitives';
+import { Button, Text } from '../../components/primitives';
+import { Notice } from '../../components/Notice';
+import { useCropSnap } from '../history/useCropSnap';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { CropImage } from '../../components/CropImage';
 import { Farm, farmName, useFarmStore } from '../../store/farmStore';
@@ -20,6 +22,7 @@ export function MyFarmScreen() {
   const farms = useFarmStore((s) => s.farms);
   const activeFarmId = useFarmStore((s) => s.activeFarmId);
   const selectFarm = useFarmStore((s) => s.selectFarm);
+  const { snap, denied } = useCropSnap();
 
   return (
     <ScreenContainer>
@@ -66,6 +69,29 @@ export function MyFarmScreen() {
             {t('farm.addFarm')}
           </Text>
         </Pressable>
+      </View>
+
+      {/* Crop history: one tap on the camera; the photo goes to My crop history by itself */}
+      <View style={{ gap: theme.spacing.xs }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('CropHistory')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, minHeight: theme.touchTarget.minimum }}
+        >
+          <History size={theme.iconSize.row} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
+          <Text variant="label" weight="bold" style={{ flex: 1 }}>
+            {t('history.title')}
+          </Text>
+          <ChevronRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
+        </Pressable>
+        <Button
+          label={t('history.takePhoto')}
+          icon={Camera}
+          onPress={async () => {
+            if (await snap()) navigation.navigate('CropHistory');
+          }}
+        />
+        {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
       </View>
     </ScreenContainer>
   );

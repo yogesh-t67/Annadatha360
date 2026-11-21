@@ -1,8 +1,8 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
-import { BadgeCheck, Bug, Camera, Images, Lock, Smartphone, Sprout, TriangleAlert } from 'lucide-react-native';
+import { BadgeCheck, Bug, Camera, CloudUpload, Image as ImageIcon, Lock, Smartphone, Sprout, TriangleAlert } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
@@ -13,27 +13,35 @@ import { AuthImage } from '../../components/AuthImage';
 import { getCropHistory } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
 import { useSession } from '../../api/useSession';
-import type { CropRecordOut } from '../../api/types';
+import type { CropRecordKind, CropRecordOut } from '../../api/types';
+import { useSnapQueue } from '../../store/snapQueue';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { formatDay } from './historyFormat';
-import { getPhoto } from './photoCapture';
+import { useCropSnap } from './useCropSnap';
 
-/** The farmer's crop history: one camera button, then a list of photos with a name and a date. */
+export const KIND_ICON: Record<CropRecordKind, LucideIcon> = { fertilizer: Sprout, disease: Bug, photo: ImageIcon };
+
+type Tile =
+  | { key: string; day: string; pending: true; uri: string }
+  | { key: string; day: string; pending: false; record: CropRecordOut };
+
+/** The crop history as a photo wall, by date, with one big camera button. Taking the photo is all it needs. */
 export function CropHistoryScreen() {
   const { t } = useTranslation();
   const { navigation } = useAppNavigation();
   const { needsVerify, refresh } = useSession();
+  const { snap, denied } = useCropSnap();
+  const pending = useSnapQueue((s) => s.pending);
   const [records, setRecords] = useState<CropRecordOut[] | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [denied, setDenied] = useState(false);
 
   const load = useCallback(async () => {
     if ((await refresh()) === 'signedOut') return;
     setLoading(true);
-    setErrorKey(null);
     try {
       setRecords(await getCropHistory());
+      setErrorKey(null);
     } catch (e) {
       setErrorKey(errorMessageKey(e));
     } finally {
@@ -41,18 +49,13 @@ export function CropHistoryScreen() {
     }
   }, [refresh]);
 
-  // Reload whenever the screen comes back (after adding or editing an entry).
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
-
-  async function add(source: 'camera' | 'gallery') {
-    const uri = await getPhoto(source);
-    setDenied(uri === 'denied');
-    if (uri && uri !== 'denied') navigation.navigate('CropRecordEdit', { photoUri: uri });
-  }
+  // A waiting photo just uploaded: show it with its name.
+  useEffect(() => useSnapQueue.subscribe((s, prev) => s.uploads !== prev.uploads && void load()), [load]);
 
   if (needsVerify) {
     return (
@@ -60,43 +63,45 @@ export function CropHistoryScreen() {
         <Text variant="h1">{t('history.title')}</Text>
         <Card tone="soft">
           <Text variant="body">{t('history.signInNeeded')}</Text>
-          <Button
-            label={t('voice.verifyNow')}
-            icon={Smartphone}
-            compact
-            onPress={() => navigation.navigate('VerifyPhone', { returnTo: 'back' })}
-          />
+          <Button label={t('voice.verifyNow')} icon={Smartphone} compact onPress={() => navigation.navigate('VerifyPhone', { returnTo: 'back' })} />
         </Card>
       </ScreenContainer>
     );
   }
 
+  const tiles: Tile[] = [
+    ...[...pending].reverse().map((p): Tile => ({ key: p.clientId, day: p.takenOn, pending: true, uri: p.uri })),
+    ...(records ?? []).map((r): Tile => ({ key: String(r.id), day: r.happened_on, pending: false, record: r })),
+  ];
+  const days: { day: string; tiles: Tile[] }[] = [];
+  for (const tile of tiles) {
+    const last = days[days.length - 1];
+    if (last?.day === tile.day) last.tiles.push(tile);
+    else days.push({ day: tile.day, tiles: [tile] });
+  }
+
   return (
-    <ScreenContainer showBack>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-        <Text variant="h1" style={{ flex: 1 }}>
-          {t('history.title')}
-        </Text>
-        <RoundButton icon={Images} label={t('diagnosis.gallery')} onPress={() => add('gallery')} />
-        <RoundButton icon={Camera} label={t('history.takePhoto')} onPress={() => add('camera')} big />
-      </View>
+    <ScreenContainer
+      showBack
+      footer={<Button label={t('history.takePhoto')} icon={Camera} onPress={snap} />}
+    >
+      <Text variant="h1">{t('history.title')}</Text>
 
       {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
-      {errorKey ? <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={load} retrying={loading} /> : null}
+      {errorKey && !records ? <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={load} retrying={loading} /> : null}
 
-      {records === null && loading ? (
+      {records === null && loading && !pending.length ? (
         <ActivityIndicator size="large" color={theme.color.surface.brand} style={{ marginTop: theme.spacing.lg }} />
       ) : null}
 
-      {records !== null && records.length === 0 ? (
+      {records !== null && tiles.length === 0 ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('history.takePhoto')}
-          onPress={() => add('camera')}
+          onPress={snap}
           style={({ pressed }) => ({
             alignItems: 'center',
-            gap: theme.spacing.sm,
-            paddingVertical: theme.spacing.xl,
+            paddingVertical: theme.spacing.xxl,
             borderRadius: theme.radius.lg,
             borderWidth: 2,
             borderStyle: 'dashed',
@@ -104,102 +109,81 @@ export function CropHistoryScreen() {
             backgroundColor: pressed ? theme.color.surface.brandSoft : theme.color.surface.base,
           })}
         >
-          <Camera size={48} color={theme.color.surface.brand} strokeWidth={2} />
-          <Text variant="bodyStrong" color={theme.color.surface.brandDeep}>
-            {t('history.takePhoto')}
-          </Text>
+          <Camera size={64} color={theme.color.surface.brand} strokeWidth={1.75} />
         </Pressable>
       ) : null}
 
-      <View style={{ gap: theme.spacing.xs }}>
-        {(records ?? []).map((r) => (
-          <Row key={r.id} record={r} onPress={() => navigation.navigate('CropRecordEdit', { recordId: r.id })} />
-        ))}
-      </View>
+      {days.map((d) => (
+        <View key={d.day} style={{ gap: theme.spacing.xs }}>
+          <Text variant="caption" weight="bold" color={theme.color.text.muted}>
+            {formatDay(d.day, t)}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+            {d.tiles.map((tile) => (
+              <PhotoTile
+                key={tile.key}
+                tile={tile}
+                onPress={tile.pending ? undefined : () => navigation.navigate('CropRecordEdit', { recordId: tile.record.id })}
+              />
+            ))}
+          </View>
+        </View>
+      ))}
     </ScreenContainer>
   );
 }
 
-function Row({ record: r, onPress }: { record: CropRecordOut; onPress: () => void }) {
+function PhotoTile({ tile, onPress }: { tile: Tile; onPress?: () => void }) {
   const { t } = useTranslation();
-  const Icon: LucideIcon = r.kind === 'fertilizer' ? Sprout : Bug;
-  const photo = r.photos[0];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${t(`history.kind.${r.kind}`)}: ${r.name}, ${formatDay(r.happened_on, t)}`}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.sm,
-        padding: theme.spacing.xs,
-        borderRadius: theme.radius.lg,
-        borderWidth: 1,
-        borderColor: theme.color.border.default,
-        backgroundColor: pressed ? theme.color.surface.sunken : theme.color.surface.base,
-      })}
-    >
-      {photo ? (
-        <AuthImage path={photo.thumb_url} style={{ width: 64, height: 64, borderRadius: theme.radius.md }} />
-      ) : (
-        <View
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: theme.radius.md,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: theme.color.surface.sunken,
-          }}
-        >
-          <Icon size={28} color={theme.color.text.muted} strokeWidth={2} />
-        </View>
-      )}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
-          <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {r.name}
-          </Text>
-          {r.verified ? <BadgeCheck size={16} color={theme.color.status.successText} strokeWidth={2.5} /> : null}
-        </View>
-        <Text variant="caption" color={theme.color.text.muted}>
-          {formatDay(r.happened_on, t)}
+  const imageStyle = { width: '100%' as const, aspectRatio: 1, borderRadius: theme.radius.md };
+  let image: React.ReactNode;
+  let label: React.ReactNode;
+
+  if (tile.pending) {
+    image = <Image source={{ uri: tile.uri }} accessibilityIgnoresInvertColors style={imageStyle} />;
+    label = (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
+        <CloudUpload size={16} color={theme.color.text.muted} strokeWidth={2.25} />
+        <Text variant="caption" color={theme.color.text.muted} numberOfLines={1}>
+          {t('history.uploading')}
         </Text>
       </View>
-      <Icon
-        size={theme.iconSize.row}
-        color={r.kind === 'fertilizer' ? theme.color.surface.brand : theme.color.status.warningText}
-        strokeWidth={2.25}
-      />
-    </Pressable>
-  );
-}
+    );
+  } else {
+    const r = tile.record;
+    const Icon = KIND_ICON[r.kind];
+    const photo = r.photos[0];
+    image = photo ? (
+      <AuthImage path={photo.thumb_url} style={imageStyle} />
+    ) : (
+      <View style={[imageStyle, { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.surface.sunken }]}>
+        <Icon size={40} color={theme.color.text.muted} strokeWidth={1.75} />
+      </View>
+    );
+    label = (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
+        <Icon
+          size={16}
+          color={r.kind === 'disease' ? theme.color.status.warningText : theme.color.surface.brand}
+          strokeWidth={2.5}
+        />
+        <Text variant="caption" weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+          {r.name || t('history.kind.photo')}
+        </Text>
+        {r.verified ? <BadgeCheck size={14} color={theme.color.status.successText} strokeWidth={2.5} /> : null}
+      </View>
+    );
+  }
 
-function RoundButton({ icon: Icon, label, onPress, big }: { icon: LucideIcon; label: string; onPress: () => void; big?: boolean }) {
-  const size = big ? 56 : theme.touchTarget.minimum;
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
       onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: theme.radius.full,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: big
-          ? pressed
-            ? theme.color.surface.brandDeep
-            : theme.color.surface.brand
-          : pressed
-            ? theme.color.surface.sunken
-            : theme.color.surface.brandSoft,
-      })}
+      style={({ pressed }) => ({ width: '47.5%', gap: theme.spacing.xxs, opacity: pressed ? 0.8 : 1 })}
     >
-      <Icon size={big ? 28 : theme.iconSize.row} color={big ? theme.color.text.inverse : theme.color.surface.brandDeep} strokeWidth={2.25} />
+      {image}
+      {label}
     </Pressable>
   );
 }

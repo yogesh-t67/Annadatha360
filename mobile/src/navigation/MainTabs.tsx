@@ -27,6 +27,7 @@ import { ProfilePersonalScreen } from '../screens/profile/ProfilePersonalScreen'
 import { ProfileAddressScreen } from '../screens/profile/ProfileAddressScreen';
 import { CropHistoryScreen } from '../screens/history/CropHistoryScreen';
 import { CropRecordEditScreen } from '../screens/history/CropRecordEditScreen';
+import { useSnapUploader } from '../screens/history/useCropSnap';
 import {
   AskStackParamList,
   FarmStackParamList,
@@ -130,6 +131,7 @@ const tabs: { name: keyof MainTabParamList; component: React.ComponentType; icon
 
 export function MainTabs() {
   const { t, i18n } = useTranslation();
+  useSnapUploader(); // crop photos taken without signal upload by themselves
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   // The bar needs a set height, so it grows by however much the label line grows with the farmer's text size.
