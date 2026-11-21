@@ -29,6 +29,10 @@ export type FeatureStackParamList = {
   Profile: undefined;
   ProfilePersonal: undefined;
   ProfileAddress: undefined;
+  /** Fertilisers used and problems faced, season by season (profile menu → My crop history). */
+  CropHistory: undefined;
+  /** Add (no recordId) or edit one crop-history entry. */
+  CropRecordEdit: { kind: 'fertilizer' | 'disease'; recordId?: number };
 };
 /** Feature screens that open without parameters (what `open()` and the Services list can go to). */
 export type FeatureScreen = {

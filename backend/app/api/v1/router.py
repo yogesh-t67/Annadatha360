@@ -5,6 +5,7 @@ from app.api.v1 import (
     advisory,
     assistant,
     auth,
+    crop_history,
     crops,
     diagnosis,
     farm,
@@ -41,6 +42,7 @@ api_router.include_router(market.router)
 api_router.include_router(assistant.router)
 api_router.include_router(tts.router)
 api_router.include_router(diagnosis.router)
+api_router.include_router(crop_history.router)
 api_router.include_router(shop.router)
 api_router.include_router(schemes.router)
 api_router.include_router(services.router)

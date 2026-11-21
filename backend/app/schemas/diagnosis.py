@@ -53,6 +53,8 @@ class DiagnosisOut(BaseModel):
     notes: str | None
     result: DiagnosisResult
     created_at: datetime
+    # Set when the problem it found was added to the farmer's crop history (with the photo).
+    history_record_id: int | None = None
 
 
 def strict_json_schema(model: type[BaseModel]) -> dict:

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { BadgeCheck, ChevronRight, CircleAlert, MapPin, Pencil, Phone, Plus, Sprout, UserRound } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, CircleAlert, History, MapPin, Pencil, Phone, Plus, Sprout, UserRound } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
@@ -158,6 +158,20 @@ export function ProfileScreen() {
         ))}
         <Button label={t('farm.addFarm')} variant="soft" compact icon={Plus} onPress={() => editFarm()} />
       </Section>
+
+      {/* Fertilisers used and problems faced, with photos */}
+      <Card onPress={() => open('CropHistory')} accessibilityLabel={t('history.title')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+          <History size={theme.iconSize.row} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong">{t('history.title')}</Text>
+            <Text variant="caption" color={theme.color.text.muted}>
+              {t('history.profileHint')}
+            </Text>
+          </View>
+          <ChevronRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
+        </View>
+      </Card>
     </ScreenContainer>
   );
 }

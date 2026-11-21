@@ -25,6 +25,8 @@ import { AdDetailScreen } from '../screens/features/AdDetailScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { ProfilePersonalScreen } from '../screens/profile/ProfilePersonalScreen';
 import { ProfileAddressScreen } from '../screens/profile/ProfileAddressScreen';
+import { CropHistoryScreen } from '../screens/history/CropHistoryScreen';
+import { CropRecordEditScreen } from '../screens/history/CropRecordEditScreen';
 import {
   AskStackParamList,
   FarmStackParamList,
@@ -53,6 +55,8 @@ const featureScreens: { name: keyof FeatureStackParamList; component: React.Comp
   { name: 'Profile', component: ProfileScreen },
   { name: 'ProfilePersonal', component: ProfilePersonalScreen },
   { name: 'ProfileAddress', component: ProfileAddressScreen },
+  { name: 'CropHistory', component: CropHistoryScreen },
+  { name: 'CropRecordEdit', component: CropRecordEditScreen as React.ComponentType },
 ];
 
 type AnyStack = ReturnType<typeof createNativeStackNavigator<FeatureStackParamList>>;

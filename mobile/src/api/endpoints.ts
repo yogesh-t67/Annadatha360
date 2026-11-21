@@ -1,10 +1,13 @@
 import { api } from './client';
-import { AI_TIMEOUT_MS } from './config';
+import { AI_TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from './config';
 import { clearTokens, getRefreshToken, saveTokens } from './tokens';
 import type {
   AdOut,
   AdPageOut,
   AskOut,
+  CropRecordFields,
+  CropRecordKind,
+  CropRecordOut,
   DiagnosisOut,
   Farmer,
   FarmerUpdate,
@@ -18,6 +21,7 @@ import type {
   PlaceOut,
   SchemeDetail,
   SchemeSummary,
+  ShopPurchaseOut,
 } from './types';
 
 // ---- Auth (docs/api/auth.md) ----
@@ -155,6 +159,41 @@ export function createDiagnosis(
   if (opts.notes?.trim()) form.append('notes', opts.notes.trim().slice(0, 500));
   return api<DiagnosisOut>('/diagnoses', { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
 }
+
+// ---- Crop history (docs/api/crop-history.md) ----
+
+const photoPart = (uri: string, i: number) =>
+  ({ uri, name: `photo${i}.jpg`, type: 'image/jpeg' }) as unknown as Blob;
+
+export const getCropHistory = (kind?: CropRecordKind) =>
+  api<CropRecordOut[]>(`/crop-history${kind ? `?kind=${kind}` : ''}`);
+export const getCropRecord = (id: number) => api<CropRecordOut>(`/crop-history/${id}`);
+export const getShopPurchases = () => api<ShopPurchaseOut[]>('/crop-history/shop-purchases');
+
+export function createCropRecord(
+  kind: CropRecordKind,
+  fields: CropRecordFields & { crop_code?: string; order_item_id?: number },
+  photoUris: string[] = [],
+) {
+  const form = new FormData();
+  form.append('kind', kind);
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined && value !== null && String(value).trim() !== '') form.append(key, String(value).trim());
+  }
+  photoUris.forEach((uri, i) => form.append('photos', photoPart(uri, i)));
+  return api<CropRecordOut>('/crop-history', { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS });
+}
+
+export const updateCropRecord = (id: number, patch: CropRecordFields) =>
+  api<CropRecordOut>(`/crop-history/${id}`, { method: 'PATCH', body: patch });
+export const deleteCropRecord = (id: number) => api<void>(`/crop-history/${id}`, { method: 'DELETE' });
+
+export function addCropRecordPhoto(id: number, uri: string) {
+  const form = new FormData();
+  form.append('photo', photoPart(uri, 0));
+  return api<CropRecordOut>(`/crop-history/${id}/photos`, { method: 'POST', body: form, timeoutMs: UPLOAD_TIMEOUT_MS });
+}
+export const deleteCropPhoto = (photoId: number) => api<void>(`/crop-history/photos/${photoId}`, { method: 'DELETE' });
 
 // ---- AI assistant (docs/api/assistant.md) ----
 

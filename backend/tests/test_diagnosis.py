@@ -33,7 +33,7 @@ RESULT = {
 
 
 @pytest.fixture
-def claude():
+def claude(storage):  # storage: a problem found saves the photo to the crop history
     fake = FakeClaude(_response(text=json.dumps(RESULT, ensure_ascii=False)))
     app.dependency_overrides[get_ai_client] = lambda: fake
     forecast_cache.clear()

@@ -164,6 +164,63 @@ export interface DiagnosisOut {
   notes: string | null;
   result: DiagnosisResult;
   created_at: string;
+  /** Set when the problem found was added to the farmer's crop history (with the photo). */
+  history_record_id?: number | null;
+}
+
+// ---- Crop history (docs/api/crop-history.md) ----
+
+export type CropRecordKind = 'fertilizer' | 'disease';
+export type CropRecordUnit = 'kg' | 'g' | 'bag' | 'litre' | 'ml' | 'packet';
+export type Season = 'kharif' | 'rabi' | 'summer';
+
+export interface CropPhotoOut {
+  id: number;
+  /** Server paths (/api/v1/...); load with the bearer token, see components/AuthImage. */
+  url: string;
+  thumb_url: string;
+  width: number;
+  height: number;
+}
+
+export interface CropRecordOut {
+  id: number;
+  kind: CropRecordKind;
+  happened_on: string; // YYYY-MM-DD
+  season: Season;
+  season_year: number;
+  field_id: number | null;
+  crop: CropRef | null;
+  name: string;
+  quantity: string | null; // decimal as text, e.g. "2.00"
+  unit: CropRecordUnit | null;
+  treatment: string | null;
+  notes: string | null;
+  source: 'farmer' | 'diagnosis' | 'shop';
+  /** Bought through the app's shop. */
+  verified: boolean;
+  diagnosis_id: number | null;
+  photos: CropPhotoOut[];
+  created_at: string;
+}
+
+export interface CropRecordFields {
+  happened_on?: string;
+  field_id?: number | null;
+  name?: string;
+  quantity?: string | null;
+  unit?: CropRecordUnit | null;
+  treatment?: string | null;
+  notes?: string | null;
+}
+
+export interface ShopPurchaseOut {
+  order_item_id: number;
+  order_id: number;
+  name: string;
+  pack_size: string;
+  quantity: number;
+  ordered_on: string;
 }
 
 export interface ForecastOut {

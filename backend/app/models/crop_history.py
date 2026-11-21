@@ -1,0 +1,54 @@
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TimestampMixin
+
+
+class CropRecord(TimestampMixin, Base):
+    """One entry in a farmer's crop history: a fertiliser they used, or a disease/pest problem they faced.
+
+    Source: "farmer" (typed in by the farmer), "diagnosis" (made by Crop Diagnosis when it found a problem) or
+    "shop" (a fertiliser bought through the app's shop: a verified purchase, its name can't be changed).
+    """
+
+    __tablename__ = "crop_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
+    field_id: Mapped[int | None] = mapped_column(ForeignKey("fields.id", ondelete="SET NULL"), index=True)
+    crop_code: Mapped[str | None] = mapped_column(ForeignKey("crops.code"))
+    kind: Mapped[str] = mapped_column(String(12))  # fertilizer | disease
+    happened_on: Mapped[date] = mapped_column(Date)
+    name: Mapped[str] = mapped_column(String(120))  # the fertiliser, or the problem
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    unit: Mapped[str | None] = mapped_column(String(10))  # kg | g | bag | litre | ml | packet
+    treatment: Mapped[str | None] = mapped_column(Text)  # disease: what the farmer did about it
+    notes: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(10), default="farmer")  # farmer | diagnosis | shop
+    diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id", ondelete="SET NULL"), unique=True)
+    order_item_id: Mapped[int | None] = mapped_column(ForeignKey("order_items.id", ondelete="SET NULL"), unique=True)
+
+    photos: Mapped[list["FarmerPhoto"]] = relationship(
+        back_populates="record", cascade="all, delete-orphan", order_by="FarmerPhoto.id"
+    )
+
+
+class FarmerPhoto(TimestampMixin, Base):
+    """A photo in the farmer's profile. The image is re-encoded on upload (no location or other EXIF data kept),
+    stored encrypted in the private document storage (never a public URL), with a small copy for lists."""
+
+    __tablename__ = "farmer_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
+    record_id: Mapped[int | None] = mapped_column(ForeignKey("crop_records.id", ondelete="CASCADE"), index=True)
+    storage_key: Mapped[str] = mapped_column(String(60))
+    thumb_key: Mapped[str] = mapped_column(String(60))
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    bytes: Mapped[int] = mapped_column(Integer)
+
+    record: Mapped[CropRecord | None] = relationship(back_populates="photos")

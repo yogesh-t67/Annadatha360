@@ -3,7 +3,7 @@ import { Animated, Easing, Modal, Pressable, ScrollView, Switch, useWindowDimens
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import Constants from 'expo-constants';
-import { BadgeCheck, ChevronRight, CircleAlert, Globe, LogOut, MapPin, Mic, Sprout, UserRound, Volume2, X } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, CircleAlert, Globe, History, LogOut, MapPin, Mic, Sprout, UserRound, Volume2, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../theme';
@@ -174,6 +174,7 @@ export function ProfileMenu({ open, onClose }: { open: boolean; onClose: () => v
               label={t('menu.myFarms', { count: farmCount })}
               onPress={() => close(() => navigation.navigate('FarmTab', { screen: 'MyFarm' }))}
             />
+            <Row icon={History} label={t('history.title')} onPress={() => close(() => openScreen('CropHistory'))} />
           </Group>
 
           <Group title={t('menu.app')}>

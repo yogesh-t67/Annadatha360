@@ -10,6 +10,7 @@ import {
   CircleHelp,
   Eye,
   Flower2,
+  History,
   Images,
   Leaf,
   Lock,
@@ -327,6 +328,7 @@ export function CropDiagnosisScreen() {
           onListen={listen}
           onRetake={startOver}
           onExpert={() => open('Expert')}
+          onHistory={() => open('CropHistory')}
         />
       ) : null}
     </ScreenContainer>
@@ -340,6 +342,7 @@ function DiagnosisResultView({
   onListen,
   onRetake,
   onExpert,
+  onHistory,
 }: {
   diagnosis: DiagnosisOut;
   crop: string;
@@ -347,6 +350,7 @@ function DiagnosisResultView({
   onListen: (text: string) => void;
   onRetake: () => void;
   onExpert: () => void;
+  onHistory: () => void;
 }) {
   const { t } = useTranslation();
   const r = diagnosis.result;
@@ -484,6 +488,18 @@ function DiagnosisResultView({
           {LIVE_FEATURES.expertCallback ? (
             <Button label={t('services.expert')} icon={Phone} compact onPress={onExpert} />
           ) : null}
+        </Card>
+      ) : null}
+
+      {diagnosis.history_record_id ? (
+        <Card tone="soft">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+            <History size={theme.iconSize.row} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
+            <Text variant="bodyStrong" style={{ flex: 1 }}>
+              {t('history.savedFromDiagnosis')}
+            </Text>
+          </View>
+          <Button label={t('history.open')} variant="soft" compact onPress={onHistory} />
         </Card>
       ) : null}
 

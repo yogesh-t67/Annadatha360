@@ -6,9 +6,12 @@ from sqlalchemy import select
 from app.api.deps import CurrentFarmer, DbSession, ensure_crop_exists
 from app.core.errors import not_found
 from app.models import Diagnosis, Field
+from app.models.crop_history import CropRecord
+from app.modules.documents.storage import DocumentStorage, get_document_storage
 from app.schemas.diagnosis import DiagnosisOut, DiagnosisResult
 from app.services.ai.claude import get_ai_client
 from app.services.ai.diagnosis import MAX_IMAGE_BYTES, diagnose
+from app.services.crop_history import record_from_diagnosis
 from app.services.serializers import crop_ref
 from app.services.weather import WeatherProvider, get_weather_provider
 
@@ -24,6 +27,7 @@ def _out(db, d: Diagnosis, lang: str) -> DiagnosisOut:
         notes=d.notes,
         result=DiagnosisResult.model_validate(d.result),
         created_at=d.created_at,
+        history_record_id=db.scalar(select(CropRecord.id).where(CropRecord.diagnosis_id == d.id)),
     )
 
 
@@ -40,6 +44,7 @@ def create_diagnosis(
     db: DbSession,
     client: Annotated[object, Depends(get_ai_client)],
     weather: Annotated[WeatherProvider, Depends(get_weather_provider)],
+    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
     image: Annotated[UploadFile, File(description="JPEG, PNG or WebP, ≤ 5 MB")],
     field_id: Annotated[int | None, Form()] = None,
     crop_code: Annotated[str | None, Form()] = None,
@@ -53,6 +58,7 @@ def create_diagnosis(
     ensure_crop_exists(db, crop_code)
     data = image.file.read(MAX_IMAGE_BYTES + 1)  # read one byte past the limit to detect oversize cheaply
     record = diagnose(db, client, farmer, field, crop_code, (notes or "").strip() or None, data, weather)
+    record_from_diagnosis(db, storage, farmer, record, data)  # a problem found → the crop history, with the photo
     return _out(db, record, farmer.preferred_language)
 
 
