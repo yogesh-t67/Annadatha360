@@ -563,7 +563,8 @@
     "notes": "Notes",
     "diseasePlaceholder": "Disease name",
     "fertilizerPlaceholder": "Fertiliser name",
-    "notesPlaceholder": "Anything you want to remember"
+    "notesPlaceholder": "Anything you want to remember",
+    "saved": "Saved ({{count}})"
   },
   "menu": {
     "open": "Open menu",

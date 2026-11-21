@@ -563,7 +563,8 @@
     "notes": "గమనికలు",
     "diseasePlaceholder": "తెగులు పేరు",
     "fertilizerPlaceholder": "ఎరువు పేరు",
-    "notesPlaceholder": "మీరు గుర్తుంచుకోవాలనుకునేది ఏదైనా"
+    "notesPlaceholder": "మీరు గుర్తుంచుకోవాలనుకునేది ఏదైనా",
+    "saved": "సేవ్ చేసినవి ({{count}})"
   },
   "menu": {
     "open": "మెనూ తెరవండి",

@@ -5,13 +5,11 @@ import { Bug, Camera, Check, Lock, Sprout, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
-import { Button, Text, TextField } from '../../components/primitives';
-import { ScreenContainer } from '../../components/ScreenContainer';
+import { Button, Card, Text, TextField } from '../../components/primitives';
 import { Notice } from '../../components/Notice';
 import { CropImage } from '../../components/CropImage';
 import { farmName, useFarmStore } from '../../store/farmStore';
 import { flushSnaps, newClientId, useSnapQueue } from '../../store/snapQueue';
-import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { getPhoto } from './photoCapture';
 import { today } from './historyFormat';
 
@@ -24,12 +22,12 @@ const QUICK: Record<Kind, string[]> = {
 };
 
 /**
- * Add to the crop history, top to bottom: photo, which crop, disease or fertiliser (optional), notes (optional).
- * Saved on the phone at once and uploaded when there is signal; with no name, the server's AI names it.
+ * The top of My crop history, top to bottom: photo, which crop, disease or fertiliser (optional), notes
+ * (optional), Save. Saved on the phone at once and uploaded when there is signal; with no name, the server's AI
+ * names it. After Save the form empties for the next one.
  */
-export function CropAddScreen() {
+export function CropAddForm() {
   const { t } = useTranslation();
-  const { navigation } = useAppNavigation();
   const farms = useFarmStore((s) => s.farms);
   const activeFarmId = useFarmStore((s) => s.activeFarmId);
 
@@ -58,17 +56,20 @@ export function CropAddScreen() {
       uris: photos,
       takenOn: today(),
       fieldId: farm?.serverId,
-      cropCode: farm && !farm.serverId ? farm.crop : undefined,
+      cropCode: farm?.crop,
       kind: kind ?? undefined,
       name: kind ? name.trim() || undefined : undefined,
       notes: notes.trim() || undefined,
     });
     flushSnaps();
-    navigation.navigate('CropHistory');
+    setPhotos([]);
+    setKind(null);
+    setName('');
+    setNotes('');
   }
 
   return (
-    <ScreenContainer showBack footer={<Button label={t('history.save')} icon={Check} disabled={!photos.length} onPress={save} />}>
+    <Card style={{ gap: theme.spacing.md }}>
       {/* 1. Photo */}
       {photos.length === 0 ? (
         <Pressable
@@ -79,7 +80,7 @@ export function CropAddScreen() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: theme.spacing.xs,
-            aspectRatio: 4 / 3,
+            height: 160,
             borderRadius: theme.radius.lg,
             borderWidth: 2,
             borderStyle: 'dashed',
@@ -97,7 +98,7 @@ export function CropAddScreen() {
           <Image
             source={{ uri: photos[0] }}
             accessibilityIgnoresInvertColors
-            style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: theme.radius.lg }}
+            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: theme.radius.lg }}
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingTop: 6 }}>
             {photos.map((uri) => (
@@ -237,7 +238,9 @@ export function CropAddScreen() {
       <Section title={t('history.notes')}>
         <TextField value={notes} onChangeText={setNotes} placeholder={t('history.notesPlaceholder')} multiline maxLength={1000} />
       </Section>
-    </ScreenContainer>
+
+      <Button label={t('history.save')} icon={Check} disabled={!photos.length} onPress={save} />
+    </Card>
   );
 }
 

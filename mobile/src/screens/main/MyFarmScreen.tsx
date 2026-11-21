@@ -82,7 +82,7 @@ export function MyFarmScreen() {
           </Text>
           <ChevronRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
         </Pressable>
-        <Button label={t('history.add')} icon={Camera} onPress={() => navigation.navigate('CropAdd')} />
+        <Button label={t('history.add')} icon={Camera} onPress={() => navigation.navigate('CropHistory')} />
       </View>
     </ScreenContainer>
   );
