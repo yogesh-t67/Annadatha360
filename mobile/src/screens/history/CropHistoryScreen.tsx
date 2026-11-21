@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
-import { BadgeCheck, Bug, Camera, CloudUpload, Image as ImageIcon, Lock, Smartphone, Sprout, TriangleAlert } from 'lucide-react-native';
+import { BadgeCheck, Bug, Camera, CloudUpload, Image as ImageIcon, Smartphone, Sprout, TriangleAlert } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
@@ -17,12 +17,11 @@ import type { CropRecordKind, CropRecordOut } from '../../api/types';
 import { useSnapQueue } from '../../store/snapQueue';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { formatDay } from './historyFormat';
-import { useCropSnap } from './useCropSnap';
 
 export const KIND_ICON: Record<CropRecordKind, LucideIcon> = { fertilizer: Sprout, disease: Bug, photo: ImageIcon };
 
 type Tile =
-  | { key: string; day: string; pending: true; uri: string }
+  | { key: string; day: string; pending: true; uri?: string }
   | { key: string; day: string; pending: false; record: CropRecordOut };
 
 /** The crop history as a photo wall, by date, with one big camera button. Taking the photo is all it needs. */
@@ -30,7 +29,7 @@ export function CropHistoryScreen() {
   const { t } = useTranslation();
   const { navigation } = useAppNavigation();
   const { needsVerify, refresh } = useSession();
-  const { snap, denied } = useCropSnap();
+  const add = () => navigation.navigate('CropAdd');
   const pending = useSnapQueue((s) => s.pending);
   const [records, setRecords] = useState<CropRecordOut[] | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -70,7 +69,7 @@ export function CropHistoryScreen() {
   }
 
   const tiles: Tile[] = [
-    ...[...pending].reverse().map((p): Tile => ({ key: p.clientId, day: p.takenOn, pending: true, uri: p.uri })),
+    ...[...pending].reverse().map((p): Tile => ({ key: p.clientId, day: p.takenOn, pending: true, uri: p.uris[0] })),
     ...(records ?? []).map((r): Tile => ({ key: String(r.id), day: r.happened_on, pending: false, record: r })),
   ];
   const days: { day: string; tiles: Tile[] }[] = [];
@@ -83,11 +82,10 @@ export function CropHistoryScreen() {
   return (
     <ScreenContainer
       showBack
-      footer={<Button label={t('history.takePhoto')} icon={Camera} onPress={snap} />}
+      footer={<Button label={t('history.add')} icon={Camera} onPress={add} />}
     >
       <Text variant="h1">{t('history.title')}</Text>
 
-      {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
       {errorKey && !records ? <Notice icon={TriangleAlert} message={t(errorKey)} onRetry={load} retrying={loading} /> : null}
 
       {records === null && loading && !pending.length ? (
@@ -97,8 +95,8 @@ export function CropHistoryScreen() {
       {records !== null && tiles.length === 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('history.takePhoto')}
-          onPress={snap}
+          accessibilityLabel={t('history.add')}
+          onPress={add}
           style={({ pressed }) => ({
             alignItems: 'center',
             paddingVertical: theme.spacing.xxl,
@@ -140,7 +138,11 @@ function PhotoTile({ tile, onPress }: { tile: Tile; onPress?: () => void }) {
   let label: React.ReactNode;
 
   if (tile.pending) {
-    image = <Image source={{ uri: tile.uri }} accessibilityIgnoresInvertColors style={imageStyle} />;
+    image = tile.uri ? (
+      <Image source={{ uri: tile.uri }} accessibilityIgnoresInvertColors style={imageStyle} />
+    ) : (
+      <View style={[imageStyle, { backgroundColor: theme.color.surface.sunken }]} />
+    );
     label = (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xxs }}>
         <CloudUpload size={16} color={theme.color.text.muted} strokeWidth={2.25} />

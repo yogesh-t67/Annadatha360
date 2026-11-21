@@ -556,7 +556,14 @@
       "11": "డిసెం"
     },
     "savedFromDiagnosis": "మీ పంట చరిత్రలో సేవ్ అయింది",
-    "open": "తెరవండి"
+    "open": "తెరవండి",
+    "add": "ఫోటో చేర్చండి",
+    "whichCrop": "ఏ పంట?",
+    "details": "తెగులు లేదా ఎరువు",
+    "notes": "గమనికలు",
+    "diseasePlaceholder": "తెగులు పేరు",
+    "fertilizerPlaceholder": "ఎరువు పేరు",
+    "notesPlaceholder": "మీరు గుర్తుంచుకోవాలనుకునేది ఏదైనా"
   },
   "menu": {
     "open": "మెనూ తెరవండి",

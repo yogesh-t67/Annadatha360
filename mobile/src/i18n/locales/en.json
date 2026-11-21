@@ -556,7 +556,14 @@
       "11": "Dec"
     },
     "savedFromDiagnosis": "Saved to your crop history",
-    "open": "Open"
+    "open": "Open",
+    "add": "Add photo",
+    "whichCrop": "Which crop?",
+    "details": "Disease or fertiliser",
+    "notes": "Notes",
+    "diseasePlaceholder": "Disease name",
+    "fertilizerPlaceholder": "Fertiliser name",
+    "notesPlaceholder": "Anything you want to remember"
   },
   "menu": {
     "open": "Open menu",

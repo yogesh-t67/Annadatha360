@@ -390,3 +390,17 @@ def test_voice_note_needs_an_ai_that_hears(client, farmer, label_ai, monkeypatch
     r = _snap(client, headers).json()
     res = client.post(f"{API}/{r['id']}/voice", headers=headers, files={"audio": ("n.m4a", b"\x00" * 10, "audio/mp4")})
     assert res.status_code == 422 and res.json()["error"]["code"] == "voice_not_supported"
+
+
+def test_snap_with_the_farmers_details_skips_the_ai(client, farmer, label_ai):
+    headers, fid = farmer
+    r = _snap(client, headers, field_id=str(fid), kind="disease", name=" Leaf spot ", notes=" east corner ").json()
+    assert (r["kind"], r["name"], r["notes"], r["crop"]["code"]) == ("disease", "Leaf spot", "east corner", "paddy")
+    assert label_ai.fake.requests == []
+
+    # Only the type chosen: the AI fills in the name if it agrees, otherwise the farmer's type stays, unnamed.
+    r = _snap(client, headers, kind="fertilizer").json()
+    assert (r["kind"], r["name"]) == ("fertilizer", "Coromandel 10-26-26")
+    label_ai.fake.responses[0].content[1].text = json.dumps({"kind": "disease", "name": "Blast"})
+    r = _snap(client, headers, kind="fertilizer").json()
+    assert (r["kind"], r["name"]) == ("fertilizer", "")

@@ -102,10 +102,14 @@ def snap(
     taken_on: Annotated[date | None, Form()] = None,
     field_id: Annotated[int | None, Form()] = None,
     crop_code: Annotated[str | None, Form()] = None,
+    kind: Annotated[RecordKind | None, Form()] = None,
+    name: Annotated[str | None, Form(max_length=120)] = None,
+    notes: Annotated[str | None, Form(max_length=1000)] = None,
 ):
-    """The farmer just took a photo: it's saved, and the AI names it (fertiliser bag → the product, sick plant →
-    the problem, anything else → an unnamed field photo). Photos taken offline arrive later with the phone's
-    `client_id`; sending the same one again returns the entry already made instead of a second one."""
+    """A photo with whatever the farmer filled in (crop, fertiliser or disease and its name, notes). When they gave
+    no name, the AI names it from the photo (fertiliser bag → the product, sick plant → the problem, anything else →
+    an unnamed field photo). Photos taken offline arrive later with the phone's `client_id`; sending the same one
+    again returns the entry already made instead of a second one."""
     client_id = _clean(client_id)
     if client_id:
         existing = db.scalar(select(CropRecord).where(CropRecord.client_id == client_id))
@@ -130,9 +134,10 @@ def snap(
         farmer_id=farmer.id,
         field_id=field.id if field else None,
         crop_code=crop_code or (field.crop_code if field else None),
-        kind="photo",
+        kind=kind or "photo",
         happened_on=happened_on,
-        name="",
+        name=_clean(name) or "",
+        notes=_clean(notes),
         source="snap",
         client_id=client_id,
     )
@@ -141,14 +146,17 @@ def snap(
     db.commit()
     db.refresh(record)
 
-    # Name it. Any AI trouble (down, over budget, unreadable) leaves an unnamed photo the farmer can label.
+    # No name given: the AI names it. Any AI trouble (down, over budget, unreadable) leaves it unnamed.
+    if record.name:
+        return svc.record_out(db, record, farmer.preferred_language)
     try:
         if client is None:
             raise AppError(503, "ai_not_configured", "AI is not configured")
         crop = svc.crop_ref(db, record.crop_code, "en")
         label = crop_photo.label_photo(db, client, farmer, storage.get(saved.storage_key), crop.name if crop else None)
-        record.kind, record.name = label.kind, label.name
-        db.commit()
+        if kind is None or label.kind == kind:  # the farmer's own choice of fertiliser/disease wins
+            record.kind, record.name = label.kind, label.name
+            db.commit()
     except AppError as exc:
         log.info("Crop photo %s left unlabelled: %s", record.id, exc.code)
         db.rollback()

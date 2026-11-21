@@ -27,6 +27,7 @@ import { ProfilePersonalScreen } from '../screens/profile/ProfilePersonalScreen'
 import { ProfileAddressScreen } from '../screens/profile/ProfileAddressScreen';
 import { CropHistoryScreen } from '../screens/history/CropHistoryScreen';
 import { CropRecordEditScreen } from '../screens/history/CropRecordEditScreen';
+import { CropAddScreen } from '../screens/history/CropAddScreen';
 import { useSnapUploader } from '../screens/history/useCropSnap';
 import {
   AskStackParamList,
@@ -57,6 +58,7 @@ const featureScreens: { name: keyof FeatureStackParamList; component: React.Comp
   { name: 'ProfilePersonal', component: ProfilePersonalScreen },
   { name: 'ProfileAddress', component: ProfileAddressScreen },
   { name: 'CropHistory', component: CropHistoryScreen },
+  { name: 'CropAdd', component: CropAddScreen },
   { name: 'CropRecordEdit', component: CropRecordEditScreen as React.ComponentType },
 ];
 

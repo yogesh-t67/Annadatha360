@@ -31,6 +31,8 @@ export type FeatureStackParamList = {
   ProfileAddress: undefined;
   /** Fertilisers used and problems faced, season by season (profile menu → My crop history). */
   CropHistory: undefined;
+  /** Add to the crop history: photo, crop, disease/fertiliser, notes. */
+  CropAdd: undefined;
   /** One crop-history entry: big photos, its label (fix it with a tap), a spoken note. */
   CropRecordEdit: { recordId: number };
 };

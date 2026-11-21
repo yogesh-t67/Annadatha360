@@ -195,14 +195,26 @@ export function addCropRecordPhoto(id: number, uri: string) {
 }
 export const deleteCropPhoto = (photoId: number) => api<void>(`/crop-history/photos/${photoId}`, { method: 'DELETE' });
 
-/** One-tap photo: saved, and the server's AI names it. `clientId` makes a retried upload safe. */
-export function snapCropPhoto(p: { uri: string; clientId: string; takenOn: string; fieldId?: number; cropCode?: string }) {
+/** A new entry with its first photo; with no name the server's AI names it. `clientId` makes a retried upload safe. */
+export function snapCropPhoto(p: {
+  uri: string;
+  clientId: string;
+  takenOn: string;
+  fieldId?: number;
+  cropCode?: string;
+  kind?: 'fertilizer' | 'disease';
+  name?: string;
+  notes?: string;
+}) {
   const form = new FormData();
   form.append('photo', photoPart(p.uri, 0));
   form.append('client_id', p.clientId);
   form.append('taken_on', p.takenOn);
   if (p.fieldId !== undefined) form.append('field_id', String(p.fieldId));
   if (p.cropCode) form.append('crop_code', p.cropCode);
+  if (p.kind) form.append('kind', p.kind);
+  if (p.name?.trim()) form.append('name', p.name.trim());
+  if (p.notes?.trim()) form.append('notes', p.notes.trim());
   return api<CropRecordOut>('/crop-history/snap', { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
 }
 
