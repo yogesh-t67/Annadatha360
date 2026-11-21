@@ -497,85 +497,12 @@
   },
   "history": {
     "title": "My crop history",
-    "subtitle": "Fertilisers you used and problems your crops had, with photos. Buyers will see this when you sell your crop.",
     "signInNeeded": "Verify your phone number to keep your crop history.",
-    "addFertilizer": "Add fertiliser",
-    "addDisease": "Add problem",
-    "filter": {
-      "all": "All",
-      "fertilizer": "Fertilisers",
-      "disease": "Diseases & pests"
-    },
-    "empty": "Nothing added yet",
-    "emptyFilter": {
-      "fertilizer": "No fertilisers added yet",
-      "disease": "No problems added yet"
-    },
-    "emptyHint": "Add each fertiliser you use and each disease or pest you see. Problems found by Crop Diagnosis are added by themselves.",
+    "takePhoto": "Take photo",
     "kind": {
       "fertilizer": "Fertiliser",
-      "disease": "Disease or pest"
+      "disease": "Disease / pest"
     },
-    "verified": "Bought in app",
-    "fromDiagnosis": "Crop Diagnosis",
-    "treatment": "Treatment",
-    "season": {
-      "kharif": "Kharif {{year}}",
-      "rabi": "Rabi {{year}}–{{next}}",
-      "summer": "Summer {{year}}"
-    },
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "months": {
-      "0": "Jan",
-      "1": "Feb",
-      "2": "Mar",
-      "3": "Apr",
-      "4": "May",
-      "5": "Jun",
-      "6": "Jul",
-      "7": "Aug",
-      "8": "Sep",
-      "9": "Oct",
-      "10": "Nov",
-      "11": "Dec"
-    },
-    "unit": {
-      "kg": "kg",
-      "g": "gram",
-      "bag": "bag",
-      "litre": "litre",
-      "ml": "ml",
-      "packet": "packet"
-    },
-    "unitCount": {
-      "kg_one": "{{n}} kg",
-      "kg_other": "{{n}} kg",
-      "g_one": "{{n}} g",
-      "g_other": "{{n}} g",
-      "bag_one": "{{n}} bag",
-      "bag_other": "{{n}} bags",
-      "litre_one": "{{n}} litre",
-      "litre_other": "{{n}} litres",
-      "ml_one": "{{n}} ml",
-      "ml_other": "{{n}} ml",
-      "packet_one": "{{n}} packet",
-      "packet_other": "{{n}} packets"
-    },
-    "add": {
-      "fertilizer": "Add fertiliser",
-      "disease": "Add a disease or pest"
-    },
-    "edit": {
-      "fertilizer": "Fertiliser",
-      "disease": "Disease or pest"
-    },
-    "fromShop": "Bought in the app",
-    "fromShopHint": "Pick one to add it with a \"Bought in app\" mark. Buyers trust these more.",
-    "fertilizerName": "Which fertiliser?",
-    "diseaseName": "Which disease or pest?",
-    "verifiedHint": "Bought in the app: the name can't be changed.",
-    "fromDiagnosisHint": "Added by Crop Diagnosis. You can change the name and add what you did about it.",
     "quick": {
       "urea": "Urea",
       "dap": "DAP",
@@ -596,38 +523,50 @@
       "rootRot": "Root rot",
       "yellowing": "Yellow leaves"
     },
-    "farm": "Which farm?",
-    "chooseFarm": "Choose a farm",
-    "whenUsed": "When did you use it?",
-    "whenSeen": "When did you see it?",
+    "other": "Other",
+    "typeName": "Type the name",
+    "more": "+ More",
+    "less": "− Less",
     "dayEarlier": "One day earlier",
     "dayLater": "One day later",
-    "ago": {
-      "0": "Today",
-      "-1": "Yesterday",
-      "-7": "1 week ago",
-      "-30": "1 month ago"
+    "farm": "Farm",
+    "quantity": "Quantity",
+    "unit": {
+      "kg": "kg",
+      "g": "gram",
+      "bag": "bag",
+      "litre": "litre",
+      "ml": "ml",
+      "packet": "packet"
     },
-    "quantity": "How much? (optional)",
-    "treatmentQuestion": "What did you do about it? (optional)",
-    "notes": "Notes (optional)",
-    "photos": "Photos ({{count}}/{{max}})",
-    "photoHintFertilizer": "A photo of the bag or of the field.",
-    "photoHintDisease": "A close photo of the sick leaves, stem or fruit.",
-    "viewPhoto": "View photo",
+    "treatment": "Treatment",
+    "notes": "Notes",
     "removePhotoTitle": "Remove this photo?",
     "remove": "Remove",
     "cancel": "Cancel",
     "save": "Save",
     "delete": "Delete",
     "deleteTitle": "Delete this entry?",
-    "deleteBody": "It and its photos will be removed from your crop history.",
-    "nameNeededFertilizer": "Type or tap the fertiliser you used",
-    "nameNeededDisease": "Type or tap the disease or pest",
+    "viewPhoto": "View photo",
     "badQuantity": "Enter the quantity as a number, like 2 or 1.5",
-    "profileHint": "Fertilisers and diseases, with photos",
-    "savedFromDiagnosis": "Saved to your crop history with this photo",
-    "open": "Open crop history"
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "months": {
+      "0": "Jan",
+      "1": "Feb",
+      "2": "Mar",
+      "3": "Apr",
+      "4": "May",
+      "5": "Jun",
+      "6": "Jul",
+      "7": "Aug",
+      "8": "Sep",
+      "9": "Oct",
+      "10": "Nov",
+      "11": "Dec"
+    },
+    "savedFromDiagnosis": "Saved to your crop history",
+    "open": "Open"
   },
   "menu": {
     "open": "Open menu",

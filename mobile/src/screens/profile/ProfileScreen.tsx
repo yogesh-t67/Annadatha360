@@ -163,12 +163,9 @@ export function ProfileScreen() {
       <Card onPress={() => open('CropHistory')} accessibilityLabel={t('history.title')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
           <History size={theme.iconSize.row} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="bodyStrong">{t('history.title')}</Text>
-            <Text variant="caption" color={theme.color.text.muted}>
-              {t('history.profileHint')}
-            </Text>
-          </View>
+          <Text variant="bodyStrong" style={{ flex: 1 }}>
+            {t('history.title')}
+          </Text>
           <ChevronRight size={theme.iconSize.inline} color={theme.color.text.muted} strokeWidth={2.25} />
         </View>
       </Card>
