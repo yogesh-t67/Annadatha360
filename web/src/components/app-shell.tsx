@@ -11,6 +11,7 @@ import {
   Megaphone,
   Package,
   ScrollText,
+  Sprout,
   Store,
   UserCog,
   Users,
@@ -35,6 +36,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; permission?: str
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/vendors", label: "Vendors", icon: Store, permission: "vendors.view" },
+  { href: "/admin/farmers", label: "Farmers", icon: Sprout, permission: "farmers.view" },
   { href: "/admin/listings", label: "Listings", icon: Package, permission: "catalog.review" },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },

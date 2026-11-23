@@ -30,16 +30,26 @@ def create_access_token(farmer_id: int) -> tuple[str, int]:
     settings = get_settings()
     ttl = settings.access_token_ttl_minutes * 60
     now = utcnow()
-    payload = {"sub": str(farmer_id), "iat": now, "exp": now + timedelta(seconds=ttl), "typ": "access"}
+    payload = {
+        "sub": str(farmer_id),
+        "iat": now,
+        "iat_ms": int(now.timestamp() * 1000),  # to the millisecond: "sign out of all phones" (api/deps.signed_out)
+        "exp": now + timedelta(seconds=ttl),
+        "typ": "access",
+    }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm), ttl
 
 
 def decode_access_token(token: str) -> int | None:
+    payload = access_token_payload(token)
+    return int(payload["sub"]) if payload else None
+
+
+def access_token_payload(token: str) -> dict | None:
+    """The token's claims (sub, iat, exp) when it is a valid access token, else None."""
     settings = get_settings()
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         return None
-    if payload.get("typ") != "access":
-        return None
-    return int(payload["sub"])
+    return payload if payload.get("typ") == "access" else None

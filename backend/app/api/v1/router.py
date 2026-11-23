@@ -21,6 +21,7 @@ from app.api.v1 import (
 from app.modules.audit import router as erp_audit
 from app.modules.catalog import router as erp_catalog
 from app.modules.documents import router as erp_documents
+from app.modules.farmers_admin import router as erp_admin_farmers
 from app.modules.iam import router as erp_iam
 from app.modules.idverify import records as erp_idrecords
 from app.modules.idverify import router as erp_idverify
@@ -63,3 +64,4 @@ api_router.include_router(erp_catalog.router)
 api_router.include_router(erp_promotions.router)
 api_router.include_router(erp_idverify.router)
 api_router.include_router(erp_idrecords.router)
+api_router.include_router(erp_admin_farmers.router)

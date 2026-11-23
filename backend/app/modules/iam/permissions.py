@@ -20,6 +20,9 @@ class P(StrEnum):
     PROMOTIONS_VIEW = "promotions.view"  # every paid promotion and payment
     PROMOTIONS_RATES = "promotions.rates"  # change the promotion rate card
     PROMOTIONS_REMOVE = "promotions.remove"  # take a paid ad down (kept in the history)
+    FARMERS_VIEW = "farmers.view"  # farmers, their farms and history (phone numbers masked)
+    FARMERS_CONTACT = "farmers.contact"  # see a farmer's full phone number (each look is logged)
+    FARMERS_EDIT = "farmers.edit"  # edit a farmer, change their phone, sign them out, block them
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"
@@ -43,7 +46,12 @@ ROLES: dict[str, Role] = {
     for r in (
         Role("super_admin", "platform", "Super Admin", _PLATFORM),
         # Ops can see vendors and approve products, but not KYC documents or vendor approval (Super Admin only).
-        Role("ops", "platform", "Operations", frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW})),
+        Role(
+            "ops",
+            "platform",
+            "Operations",
+            frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW, P.FARMERS_VIEW}),
+        ),
         Role(
             "vendor_owner",
             "vendor",

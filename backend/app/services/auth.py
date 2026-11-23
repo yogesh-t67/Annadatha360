@@ -105,6 +105,8 @@ def verify_otp(db: Session, phone: str, code: str) -> tuple[Farmer, bool]:
 
     farmer = db.scalar(select(Farmer).where(Farmer.phone == phone))
     if farmer is not None:
+        if farmer.blocked_at is not None:
+            raise AppError(403, "account_blocked", "This account is blocked. Contact Annadata.")
         return farmer, False
     try:
         farmer = Farmer(phone=phone)
@@ -153,6 +155,9 @@ def issue_tokens(db: Session, farmer_id: int) -> dict:
 def rotate_refresh_token(db: Session, refresh_token: str) -> dict:
     row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_secret(refresh_token)))
     if row is None or row.revoked_at is not None or _as_utc(row.expires_at) < utcnow():
+        raise AppError(401, "invalid_refresh_token", "Session expired. Please log in again.")
+    farmer = db.get(Farmer, row.farmer_id)
+    if farmer is None or farmer.blocked_at is not None:
         raise AppError(401, "invalid_refresh_token", "Session expired. Please log in again.")
     row.revoked_at = utcnow()
     db.commit()

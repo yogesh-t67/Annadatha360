@@ -1,3 +1,4 @@
+from datetime import UTC
 from typing import Annotated
 
 from fastapi import Depends, Header
@@ -5,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.core.security import decode_access_token
+from app.core.security import access_token_payload, decode_access_token
 from app.db.session import get_db
 from app.models import Crop, Farmer
 
@@ -24,9 +25,13 @@ def get_current_farmer(
 ) -> Farmer:
     if credentials is None:
         raise AppError(401, "unauthorized", "Missing bearer token")
-    farmer_id = decode_access_token(credentials.credentials)
-    farmer = db.get(Farmer, farmer_id) if farmer_id is not None else None
+    payload = access_token_payload(credentials.credentials)
+    farmer = db.get(Farmer, int(payload["sub"])) if payload else None
     if farmer is None:
+        raise AppError(401, "invalid_token", "Invalid or expired access token")
+    if farmer.blocked_at is not None:  # before the sign-out check: the app can then tell the farmer why
+        raise AppError(403, "account_blocked", "This account is blocked. Contact Annadata.")
+    if signed_out(farmer, payload.get("iat_ms") or payload.get("iat", 0) * 1000):
         raise AppError(401, "invalid_token", "Invalid or expired access token")
     # The app sends the language its UI is showing on every request. Follow it, so content and AI replies
     # match the screen even if an earlier preferred_language update was lost (offline, server restart).
@@ -38,6 +43,16 @@ def get_current_farmer(
 
 
 CurrentFarmer = Annotated[Farmer, Depends(get_current_farmer)]
+
+
+def signed_out(farmer: Farmer, issued_at_ms) -> bool:
+    """True when an admin signed the farmer out of every phone after this token was issued."""
+    revoked = farmer.sessions_revoked_at
+    if revoked is None or not issued_at_ms:
+        return False
+    if revoked.tzinfo is None:  # SQLite (tests) gives back naive UTC
+        revoked = revoked.replace(tzinfo=UTC)
+    return int(issued_at_ms) < int(revoked.timestamp() * 1000)  # milliseconds
 
 
 def get_optional_farmer(
