@@ -21,7 +21,7 @@ MAX_AUDIO_BYTES = 5 * 1024 * 1024
 PHOTO_SCHEMA = {
     "type": "object",
     "properties": {
-        "kind": {"type": "string", "enum": ["fertilizer", "disease", "other"]},
+        "kind": {"type": "string", "enum": ["fertilizer", "pesticide", "disease", "other"]},
         "name": {"type": "string"},
     },
     "required": ["kind", "name"],
@@ -41,9 +41,10 @@ LANGUAGE = {"te": "Telugu", "en": "English"}
 def _photo_system(lang: str) -> str:
     return f"""\
 You label photos an Indian farmer adds to their crop history. Decide what the photo shows:
-- "fertilizer": a fertiliser, manure, pesticide or other farm-input bag, bottle or packet. name = the product as
-  printed (e.g. "Urea", "DAP 18-46-0", "Coromandel 10-26-26"), brand first if printed. Keep product names and
-  numbers as printed.
+- "fertilizer": a fertiliser or manure bag or packet. name = the product as printed (e.g. "Urea", "DAP 18-46-0",
+  "Coromandel 10-26-26"), brand first if printed. Keep product names and numbers as printed.
+- "pesticide": an insecticide, fungicide, herbicide or bio-pesticide bottle or packet. name = brand and the active
+  ingredient with its strength as printed (e.g. "Coragen Chlorantraniliprole 18.5% SC").
 - "disease": a crop plant with a visible disease, pest or deficiency. name = the most likely problem, short
   (e.g. "Leaf blast", "Pink bollworm", "Nitrogen deficiency").
 - "other": anything else (healthy crop, field, harvest, people, unclear photo). name = "".
@@ -53,7 +54,7 @@ Never guess a product that isn't readable: use "other" when unsure."""
 
 @dataclass
 class PhotoLabel:
-    kind: str  # fertilizer | disease | photo
+    kind: str  # fertilizer | pesticide | disease | photo
     name: str
 
 
@@ -94,7 +95,7 @@ def label_photo(db: Session, client, farmer: Farmer, image: bytes, crop_name: st
     except (ValueError, KeyError, TypeError) as exc:
         log.warning("Crop photo label was not valid JSON: %s", exc)
         raise AppError(503, "ai_unavailable", "Could not read the photo") from exc
-    if kind not in ("fertilizer", "disease") or not name:
+    if kind not in ("fertilizer", "pesticide", "disease") or not name:
         return PhotoLabel("photo", "")
     return PhotoLabel(kind, name)
 

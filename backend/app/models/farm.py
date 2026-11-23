@@ -22,6 +22,8 @@ class CropPlan(TimestampMixin, Base):
     expected_harvest_date: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(12), default="planned")  # planned | active | harvested | abandoned
     notes: Mapped[str | None] = mapped_column(Text)
+    # Crop Passport link the farmer shared (anyone with it can see the season's record, never the phone number).
+    share_token: Mapped[str | None] = mapped_column(String(32), unique=True)
 
     tasks: Mapped[list["PlanTask"]] = relationship(
         back_populates="plan", cascade="all, delete-orphan", order_by="PlanTask.due_date, PlanTask.id"

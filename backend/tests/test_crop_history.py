@@ -114,7 +114,7 @@ def _png() -> bytes:
         ({"kind": "fertilizer"}, [], 422, "name_required"),
         ({"kind": "fertilizer", "name": "DAP", "unit": "barrel"}, [], 422, "invalid_unit"),
         ({"kind": "fertilizer", "name": "DAP", "happened_on": "2099-01-01"}, [], 422, "date_in_future"),
-        ({"kind": "harvest", "name": "x"}, [], 422, "validation_error"),
+        ({"kind": "spaceship", "name": "x"}, [], 422, "validation_error"),
         ({"kind": "fertilizer", "name": "DAP"}, [b"not an image"], 415, "unsupported_image"),
         ({"kind": "fertilizer", "name": "DAP"}, [jpeg(10, 10)] * 5, 422, "too_many_photos"),
         ({"kind": "fertilizer", "name": "DAP", "field_id": "99999"}, [], 404, "field_not_found"),

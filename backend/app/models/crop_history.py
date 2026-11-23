@@ -8,9 +8,11 @@ from app.db.base import Base, TimestampMixin
 
 
 class CropRecord(TimestampMixin, Base):
-    """One entry in a farmer's crop history: a fertiliser they used, or a disease/pest problem they faced.
+    """One entry in a farmer's crop history: what they did on the crop, or a problem they faced.
 
-    Kind: "fertilizer", "disease", or "photo" (a field photo the AI couldn't name; the farmer can relabel it).
+    Kind: "sowing" (seed / variety; starts the season), "fertilizer", "pesticide", "disease", "irrigation",
+    "harvest" (ends the season and locks its entries), or "photo" (a field photo the AI couldn't name).
+    Entries on a farm belong to that farm's season (plan_id): together they are the season's Crop Passport.
     Source: "snap" (the farmer just took a photo; the AI named it), "farmer" (typed in), "diagnosis" (made by Crop
     Diagnosis when it found a problem) or "shop" (a fertiliser bought through the app's shop: a verified purchase,
     its name can't be changed).
@@ -22,7 +24,11 @@ class CropRecord(TimestampMixin, Base):
     farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
     field_id: Mapped[int | None] = mapped_column(ForeignKey("fields.id", ondelete="SET NULL"), index=True)
     crop_code: Mapped[str | None] = mapped_column(ForeignKey("crops.code"))
-    kind: Mapped[str] = mapped_column(String(12))  # fertilizer | disease | photo
+    # sowing | fertilizer | pesticide | disease | irrigation | harvest | photo
+    kind: Mapped[str] = mapped_column(String(12))
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("crop_plans.id", ondelete="SET NULL"), index=True)
+    # The rule-book product the farmer picked (pesticide / fertiliser); otherwise matched from the name.
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("agro_products.id", ondelete="SET NULL"))
     happened_on: Mapped[date] = mapped_column(Date)
     name: Mapped[str] = mapped_column(String(120))  # the fertiliser, or the problem
     quantity: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))

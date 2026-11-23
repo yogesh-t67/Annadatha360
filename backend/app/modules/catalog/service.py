@@ -28,7 +28,8 @@ def selling_vendor(db: Session, principal: Principal) -> Vendor:
 
 
 def approved_categories(vendor: Vendor) -> list[str]:
-    return [c.code for c in vendor.capabilities if c.status == "approved"]
+    # Buying crops isn't something to list for farmers.
+    return [c.code for c in vendor.capabilities if c.status == "approved" and c.code in rules.LISTABLE]
 
 
 def get_own_listing(db: Session, vendor: Vendor, public_id: str) -> CatalogListing:

@@ -137,7 +137,23 @@ def photo_link_ok(photo_id: int, size: str, exp: int | None, sig: str | None) ->
 # ---------- responses ----------
 
 
-def record_out(db: Session, r: CropRecord, lang: str) -> CropRecordOut:
+def record_out(db: Session, r: CropRecord, lang: str, book=None) -> CropRecordOut:
+    """`book`: the rule book, when listing many entries (loaded once)."""
+    from app.modules.croprules.service import RuleBook, check_record, season_records, season_safety
+    from app.modules.produce.passport import locked
+
+    book = book or RuleBook.load(db)
+    crop = crop_ref(db, r.crop_code, lang)
+    check = check_record(book, r, crop.name if crop else None, lang)
+    advice = list(check.advice)
+    if r.kind == "harvest" and r.plan_id:
+        from app.models import CropPlan
+
+        plan = db.get(CropPlan, r.plan_id)
+        if plan is not None:
+            safety, _ = season_safety(book, plan, season_records(db, plan), crop.name if crop else None, lang,
+                                      today_ist())  # fmt: skip
+            advice += [a for a in safety.advice if a.safe_from is None or a.safe_from > r.happened_on]
     season, year = season_of(r.happened_on)
     return CropRecordOut(
         id=r.id,
@@ -146,7 +162,7 @@ def record_out(db: Session, r: CropRecord, lang: str) -> CropRecordOut:
         season=season,
         season_year=year,
         field_id=r.field_id,
-        crop=crop_ref(db, r.crop_code, lang),
+        crop=crop,
         name=r.name,
         quantity=r.quantity,
         unit=r.unit,
@@ -155,6 +171,12 @@ def record_out(db: Session, r: CropRecord, lang: str) -> CropRecordOut:
         source=r.source,
         verified=r.source == "shop",
         diagnosis_id=r.diagnosis_id,
+        plan_id=r.plan_id,
+        product_id=check.product.id if check.product else None,
+        product=check.product.name if check.product else None,
+        advice=advice,
+        safe_from=check.safe_from,
+        locked=locked(db, r),
         photos=[
             PhotoOut(
                 id=p.id,
@@ -236,7 +258,10 @@ def record_from_diagnosis(
         diagnosis_id=diagnosis.id,
     )
     try:
+        from app.modules.produce.passport import attach_season
+
         db.add(record)
+        attach_season(db, record)
         save_photo(db, storage, farmer, image, record)
         db.commit()
     except Exception:  # (the farmer still gets their diagnosis)

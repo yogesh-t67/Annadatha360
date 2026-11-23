@@ -14,8 +14,19 @@ from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.models import Field
 from app.models.crop_history import CropRecord, FarmerPhoto
+from app.modules.croprules.models import AgroProduct
+from app.modules.croprules.service import RuleBook
 from app.modules.documents.storage import DocumentStorage, get_document_storage
-from app.schemas.crop_history import AnyKind, CropRecordOut, CropRecordUpdate, RecordKind, ShopPurchaseOut, Unit
+from app.modules.produce.passport import attach_season, locked
+from app.schemas.crop_history import (
+    NAME_REQUIRED,
+    AnyKind,
+    CropRecordOut,
+    CropRecordUpdate,
+    RecordKind,
+    ShopPurchaseOut,
+    Unit,
+)
 from app.services import crop_history as svc
 from app.services.ai import crop_photo
 from app.services.ai.claude import get_ai_client
@@ -46,6 +57,22 @@ def _owned(db, farmer, record_id: int) -> CropRecord:
     if r is None or r.farmer_id != farmer.id:
         raise not_found("record")
     return r
+
+
+def _editable(db, farmer, record_id: int) -> CropRecord:
+    r = _owned(db, farmer, record_id)
+    if locked(db, r):
+        raise AppError(409, "season_locked", "This season is finished; its entries can't be changed")
+    return r
+
+
+def _product(db, product_id: int | None) -> AgroProduct | None:
+    if product_id is None:
+        return None
+    p = db.get(AgroProduct, product_id)
+    if p is None:
+        raise not_found("product")
+    return p
 
 
 def _field(db, farmer, field_id: int | None) -> Field | None:
@@ -81,7 +108,8 @@ def list_records(
     if field_id is not None:
         q = q.where(CropRecord.field_id == field_id)
     rows = db.scalars(q.order_by(CropRecord.happened_on.desc(), CropRecord.id.desc()).limit(limit))
-    return [svc.record_out(db, r, farmer.preferred_language) for r in rows]
+    book = RuleBook.load(db)
+    return [svc.record_out(db, r, farmer.preferred_language, book) for r in rows]
 
 
 @router.get("/shop-purchases", response_model=list[ShopPurchaseOut])
@@ -105,6 +133,9 @@ def snap(
     kind: Annotated[RecordKind | None, Form()] = None,
     name: Annotated[str | None, Form(max_length=120)] = None,
     notes: Annotated[str | None, Form(max_length=1000)] = None,
+    product_id: Annotated[int | None, Form(description="Rule-book product (pesticide / fertiliser)")] = None,
+    quantity: Annotated[Decimal | None, Form(gt=0, max_digits=10, decimal_places=2)] = None,
+    unit: Annotated[Unit | None, Form()] = None,
 ):
     """A photo with whatever the farmer filled in (crop, fertiliser or disease and its name, notes). When they gave
     no name, the AI names it from the photo (fertiliser bag → the product, sick plant → the problem, anything else →
@@ -140,8 +171,18 @@ def snap(
         notes=_clean(notes),
         source="snap",
         client_id=client_id,
+        quantity=quantity,
+        unit=unit,
     )
+    try:
+        product = _product(db, product_id) if kind in ("pesticide", "fertilizer") else None
+    except AppError:
+        product = None  # removed from the rule book while the photo waited offline
+    if product is not None:
+        record.product_id = product.id
+        record.name = record.name or product.name
     db.add(record)
+    attach_season(db, record)
     saved = svc.save_photo(db, storage, farmer, photo.file.read(svc.MAX_PHOTO_BYTES + 1), record)
     db.commit()
     db.refresh(record)
@@ -156,6 +197,7 @@ def snap(
         label = crop_photo.label_photo(db, client, farmer, storage.get(saved.storage_key), crop.name if crop else None)
         if kind is None or label.kind == kind:  # the farmer's own choice of fertiliser/disease wins
             record.kind, record.name = label.kind, label.name
+            attach_season(db, record)
             db.commit()
     except AppError as exc:
         log.info("Crop photo %s left unlabelled: %s", record.id, exc.code)
@@ -173,7 +215,7 @@ def voice_note(
     audio: Annotated[UploadFile, File(description="Spoken note (M4A/AAC/MP3/WAV/OGG), ≤ 5 MB")],
 ):
     """A spoken note about the photo → text, added to the entry's notes."""
-    record = _owned(db, farmer, record_id)
+    record = _editable(db, farmer, record_id)
     media_type = (audio.content_type or "").split(";")[0].strip().lower()
     if media_type not in AUDIO_TYPES or media_type in ("audio/m4a", "audio/x-m4a"):
         media_type = "audio/mp4"  # phones send M4A, sometimes labelled application/octet-stream
@@ -199,6 +241,7 @@ def create_record(
     field_id: Annotated[int | None, Form()] = None,
     crop_code: Annotated[str | None, Form()] = None,
     order_item_id: Annotated[int | None, Form()] = None,
+    product_id: Annotated[int | None, Form(description="Rule-book product (pesticide / fertiliser)")] = None,
     photos: Annotated[list[UploadFile] | None, File(description="Up to 4 JPEG/PNG/WebP photos")] = None,
 ):
     field = _field(db, farmer, field_id)
@@ -228,6 +271,10 @@ def create_record(
         notes=_clean(notes),
         source="farmer",
     )
+    product = _product(db, product_id) if kind in ("pesticide", "fertilizer") else None
+    if product is not None:
+        record.product_id = product.id
+        record.name = record.name or product.name
     if order_item_id is not None:
         if kind != "fertilizer":
             raise AppError(422, "shop_purchase_fertilizer_only", "Only fertilisers can come from shop purchases")
@@ -238,10 +285,11 @@ def create_record(
         record.source = "shop"
         if quantity is None:
             record.quantity, record.unit = Decimal(item.quantity), "packet"
-    if not record.name:
-        raise AppError(422, "name_required", "Say which fertiliser or which problem")
+    if not record.name and kind in NAME_REQUIRED:
+        raise AppError(422, "name_required", "Say which fertiliser, pesticide or problem")
 
     db.add(record)
+    attach_season(db, record)
     for upload in photos:
         svc.save_photo(db, storage, farmer, upload.file.read(svc.MAX_PHOTO_BYTES + 1), record)
     db.commit()
@@ -256,7 +304,7 @@ def get_record(record_id: int, farmer: CurrentFarmer, db: DbSession):
 
 @router.patch("/{record_id}", response_model=CropRecordOut)
 def update_record(record_id: int, body: CropRecordUpdate, farmer: CurrentFarmer, db: DbSession):
-    record = _owned(db, farmer, record_id)
+    record = _editable(db, farmer, record_id)
     patch = body.model_dump(exclude_unset=True)
     if record.source == "shop" and (
         ("name" in patch and patch["name"] != record.name) or ("kind" in patch and patch["kind"] != record.kind)
@@ -286,6 +334,15 @@ def update_record(record_id: int, body: CropRecordUpdate, farmer: CurrentFarmer,
         record.treatment = _clean(patch["treatment"])
     if "notes" in patch:
         record.notes = _clean(patch["notes"])
+    if "product_id" in patch:
+        product = _product(db, patch["product_id"])
+        record.product_id = product.id if product else None
+        if product is not None and not patch.get("name"):
+            record.name = product.name
+    if record.kind not in ("pesticide", "fertilizer"):
+        record.product_id = None
+    if {"field_id", "kind", "happened_on"} & patch.keys():
+        attach_season(db, record)
     db.commit()
     db.refresh(record)
     return svc.record_out(db, record, farmer.preferred_language)
@@ -293,7 +350,7 @@ def update_record(record_id: int, body: CropRecordUpdate, farmer: CurrentFarmer,
 
 @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_record(record_id: int, farmer: CurrentFarmer, db: DbSession, storage: Storage):
-    record = _owned(db, farmer, record_id)
+    record = _editable(db, farmer, record_id)
     photos = list(record.photos)
     db.delete(record)
     db.commit()
@@ -308,7 +365,7 @@ def add_photo(
     storage: Storage,
     photo: Annotated[UploadFile, File(description="JPEG, PNG or WebP, ≤ 10 MB")],
 ):
-    record = _owned(db, farmer, record_id)
+    record = _editable(db, farmer, record_id)
     svc.save_photo(db, storage, farmer, photo.file.read(svc.MAX_PHOTO_BYTES + 1), record)
     db.commit()
     db.refresh(record)
@@ -349,6 +406,8 @@ def get_photo(
 @router.delete("/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_photo(photo_id: int, farmer: CurrentFarmer, db: DbSession, storage: Storage):
     p = _owned_photo(db, farmer, photo_id)
+    if p.record is not None and locked(db, p.record):
+        raise AppError(409, "season_locked", "This season is finished; its entries can't be changed")
     db.delete(p)
     db.commit()
     svc.delete_photo_files(storage, [p])

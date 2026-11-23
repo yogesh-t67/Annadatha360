@@ -11,7 +11,7 @@ from app.services.districts import DISTRICTS
 class Capability:
     code: str
     name: str
-    group: str  # "products" (cart + orders) | "rental" | "services" | "labour" (bookings)
+    group: str  # "products" (cart + orders) | "rental" | "services" | "labour" (bookings) | "buying" (crops)
     licences: tuple[str, ...] = ()  # licence types that must be on file, valid, before approval
 
 
@@ -31,6 +31,8 @@ CAPABILITIES: dict[str, Capability] = {
         Capability("farm_services", "Farm services (ploughing, soil testing, transport)", "services"),
         Capability("drone_spraying", "Drone spraying", "services", ("drone_pilot_certificate", "drone_uin")),
         Capability("labour", "Labour teams", "labour"),
+        # Not something sold to farmers: the vendor buys farmers' crops (Buy crops in the ERP, app/modules/produce).
+        Capability("crop_buying", "Buying crops from farmers", "buying"),
     )
 }
 

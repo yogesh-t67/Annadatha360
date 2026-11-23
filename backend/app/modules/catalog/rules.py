@@ -8,6 +8,9 @@ from app.modules.vendors.rules import CAPABILITIES
 KIND_BY_GROUP = {"products": "product", "rental": "rental", "services": "service", "labour": "labour"}
 
 
+LISTABLE = {code for code, c in CAPABILITIES.items() if c.group in KIND_BY_GROUP}
+
+
 def kind_for(capability_code: str) -> str:
     return KIND_BY_GROUP[CAPABILITIES[capability_code].group]
 

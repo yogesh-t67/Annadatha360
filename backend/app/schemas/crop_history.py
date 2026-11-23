@@ -4,11 +4,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.croprules.service import AdviceOut
 from app.schemas.farmer import CropRef
 
-RecordKind = Literal["fertilizer", "disease"]  # what the farmer can type in
-AnyKind = Literal["fertilizer", "disease", "photo"]  # photo: a field photo with no name
-Unit = Literal["kg", "g", "bag", "litre", "ml", "packet"]
+# What the farmer can log. Sowing starts a season, harvest records a picking; together a season's entries are its
+# Crop Passport.
+RecordKind = Literal["sowing", "fertilizer", "pesticide", "disease", "irrigation", "harvest"]
+AnyKind = Literal["sowing", "fertilizer", "pesticide", "disease", "irrigation", "harvest", "photo"]  # photo: unnamed
+NAME_REQUIRED = ("fertilizer", "pesticide", "disease")  # the others may be just a date (and a photo)
+Unit = Literal["kg", "g", "bag", "litre", "ml", "packet", "quintal", "tonne"]
 Season = Literal["kharif", "rabi", "summer"]
 
 
@@ -36,12 +40,19 @@ class CropRecordOut(BaseModel):
     source: Literal["snap", "farmer", "diagnosis", "shop"]
     verified: bool  # bought through the app's shop
     diagnosis_id: int | None
+    plan_id: int | None  # the season it belongs to (entries on a farm)
+    product_id: int | None  # rule-book product picked or matched
+    product: str | None
+    advice: list[AdviceOut]  # what the rule book says: banned, not for this crop, safe to harvest from…
+    safe_from: date | None  # pesticide: harvest only from this day
+    locked: bool  # the season is finished: can't be changed
     photos: list[PhotoOut]
     created_at: datetime
 
 
 class CropRecordUpdate(BaseModel):
     kind: AnyKind | None = None  # relabel (not a verified shop purchase)
+    product_id: int | None = None
     happened_on: date | None = None
     field_id: int | None = None
     name: str | None = Field(default=None, max_length=120)

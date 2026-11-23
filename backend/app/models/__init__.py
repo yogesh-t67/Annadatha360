@@ -13,6 +13,7 @@ from app.models.services import LabourRequirement, ServiceBooking, ServiceOfferi
 from app.models.shop import CartItem, Order, OrderItem, Product, ProductCategory
 from app.models.staff import AuditLog, Staff
 from app.modules.catalog.models import CatalogListing, CatalogListingArea, CatalogVariant  # noqa: F401
+from app.modules.croprules.models import AgroProduct, CropTip, ProductCropUse  # noqa: F401
 from app.modules.documents.models import ErpDocument  # noqa: F401  (registered here like the ERP tables below)
 from app.modules.iam.models import (  # noqa: F401  (ERP tables, registered here so every table is on Base.metadata)
     ErpBackupCode,
@@ -24,6 +25,7 @@ from app.modules.iam.models import (  # noqa: F401  (ERP tables, registered here
     ErpVendorMember,
 )
 from app.modules.idverify.models import IdRecord  # noqa: F401
+from app.modules.produce.models import ProduceListing, ProduceOffer  # noqa: F401
 from app.modules.promotions.models import Promotion, PromotionPayment, PromotionRate  # noqa: F401
 from app.modules.vendors.models import (  # noqa: F401
     Vendor,

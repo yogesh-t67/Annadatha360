@@ -23,12 +23,15 @@ class P(StrEnum):
     FARMERS_VIEW = "farmers.view"  # farmers, their farms and history (phone numbers masked)
     FARMERS_CONTACT = "farmers.contact"  # see a farmer's full phone number (each look is logged)
     FARMERS_EDIT = "farmers.edit"  # edit a farmer, change their phone, sign them out, block them
+    RULES_MANAGE = "rules.manage"  # the crop rule book: pesticides, waiting periods, crop-stage tips
+    PRODUCE_VIEW = "produce.view"  # every crop farmers are selling, and buyers' offers
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"
     VENDOR_TEAM_MANAGE = "vendor.team.manage"
     VENDOR_CATALOG_EDIT = "vendor.catalog.edit"
     VENDOR_PROMOTE = "vendor.promote"  # buy promotions (spends money: owner only)
+    VENDOR_BUY_CROPS = "vendor.buy_crops"  # see farmers' crops for sale with their Crop Passport, make offers
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,7 @@ ROLES: dict[str, Role] = {
             "ops",
             "platform",
             "Operations",
-            frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW, P.FARMERS_VIEW}),
+            frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW, P.FARMERS_VIEW, P.PRODUCE_VIEW}),
         ),
         Role(
             "vendor_owner",
@@ -63,10 +66,11 @@ ROLES: dict[str, Role] = {
                     P.VENDOR_TEAM_MANAGE,
                     P.VENDOR_CATALOG_EDIT,
                     P.VENDOR_PROMOTE,
+                    P.VENDOR_BUY_CROPS,
                 }
             ),
         ),
-        Role("vendor_staff", "vendor", "Vendor staff", frozenset({P.VENDOR_CATALOG_EDIT})),
+        Role("vendor_staff", "vendor", "Vendor staff", frozenset({P.VENDOR_CATALOG_EDIT, P.VENDOR_BUY_CROPS})),
     )
 }
 
