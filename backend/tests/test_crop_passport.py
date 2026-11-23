@@ -228,3 +228,11 @@ def test_snap_with_product_and_quantity(client, farmer, storage):
     body = res.json()
     assert body["product"] == "Chlorantraniliprole 18.5% SC" and body["name"] == body["product"]
     assert body["safe_from"] and body["plan_id"]
+
+
+def test_entry_without_photo_is_saved_once(client, farmer):
+    h, field = farmer
+    first = client.post(HIST, headers=h, data={"kind": "irrigation", "field_id": str(field), "client_id": "abc-1"})
+    again = client.post(HIST, headers=h, data={"kind": "irrigation", "field_id": str(field), "client_id": "abc-1"})
+    assert first.status_code == 201 and again.status_code == 200
+    assert first.json()["id"] == again.json()["id"]

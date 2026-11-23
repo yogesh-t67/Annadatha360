@@ -28,6 +28,10 @@ import { ProfileAddressScreen } from '../screens/profile/ProfileAddressScreen';
 import { CropHistoryScreen } from '../screens/history/CropHistoryScreen';
 import { CropRecordEditScreen } from '../screens/history/CropRecordEditScreen';
 import { useSnapUploader } from '../screens/history/useCropSnap';
+import { SeasonsScreen } from '../screens/passport/SeasonsScreen';
+import { SeasonDetailScreen } from '../screens/passport/SeasonDetailScreen';
+import { SellCropScreen } from '../screens/passport/SellCropScreen';
+import { MySalesScreen } from '../screens/passport/MySalesScreen';
 import {
   AskStackParamList,
   FarmStackParamList,
@@ -58,6 +62,10 @@ const featureScreens: { name: keyof FeatureStackParamList; component: React.Comp
   { name: 'ProfileAddress', component: ProfileAddressScreen },
   { name: 'CropHistory', component: CropHistoryScreen },
   { name: 'CropRecordEdit', component: CropRecordEditScreen as React.ComponentType },
+  { name: 'Seasons', component: SeasonsScreen },
+  { name: 'Season', component: SeasonDetailScreen as React.ComponentType },
+  { name: 'SellCrop', component: SellCropScreen as React.ComponentType },
+  { name: 'MySales', component: MySalesScreen },
 ];
 
 type AnyStack = ReturnType<typeof createNativeStackNavigator<FeatureStackParamList>>;

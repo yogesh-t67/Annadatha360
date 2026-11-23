@@ -22,6 +22,7 @@ import { useScreenVoice } from '../../voice/useScreenVoice';
 import { FarmerAvatar } from '../../components/FarmerAvatar';
 import { AdCarousel, AdList } from '../../components/AdCarousel';
 import { useBannerAds } from '../../components/useBannerAds';
+import { FarmAdviceCard } from '../passport/FarmAdviceCard';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -68,14 +69,18 @@ export function HomeScreen() {
   const voiceEnabled = useFarmStore((s) => s.voiceEnabled);
   const voicePhase = useVoicePhase();
   const voice = useScreenVoice(); // the welcome stops when the farmer leaves Home
+  const say = voice.say;
   useFocusEffect(
     useCallback(() => {
       if (greetedThisLaunch || !voiceEnabled) return;
-      greetedThisLaunch = true;
-      // Short delay: lets the screen appear and the phone's voices load before speaking.
-      const timer = setTimeout(() => voice.say(t('home.welcomeSpeech')), 700);
+      // Short delay: lets the screen appear and the phone's voices load before speaking. Marked as greeted only
+      // when it really speaks: Home often re-renders right after login (language, profile), which cancels the timer.
+      const timer = setTimeout(() => {
+        greetedThisLaunch = true;
+        say(t('home.welcomeSpeech'));
+      }, 700);
       return () => clearTimeout(timer);
-    }, [voiceEnabled, t, voice.say]),
+    }, [voiceEnabled, t, say]),
   );
 
   const today = home?.weather?.today;
@@ -142,6 +147,9 @@ export function HomeScreen() {
           retrying={homeLoading}
         />
       ) : null}
+
+      {/* Don't harvest before…, not a day to spray, today's crop tip. Hidden when there is nothing. */}
+      <FarmAdviceCard />
 
       {/* One card per farm; swipe sideways for the others. */}
       <FarmCarousel onManage={() => tab('FarmTab')} />

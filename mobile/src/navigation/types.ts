@@ -33,6 +33,14 @@ export type FeatureStackParamList = {
   CropHistory: undefined;
   /** One crop-history entry: big photos, its label (fix it with a tap), a spoken note. */
   CropRecordEdit: { recordId: number };
+  /** The farmer's seasons (a farm's entries for one crop), each with its Crop Passport. */
+  Seasons: undefined;
+  /** One season: timeline of entries, safety badges, share, sell, finish. */
+  Season: { planId: number };
+  /** "Sell this crop": quantity, ready date, price → offers from buyers. */
+  SellCrop: { planId: number; cropCode?: string };
+  /** The farmer's crop sales and buyers' offers (accept / decline, call after accepting). */
+  MySales: undefined;
 };
 /** Feature screens that open without parameters (what `open()` and the Services list can go to). */
 export type FeatureScreen = {

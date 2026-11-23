@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
-import { BadgeCheck, Bug, ChevronRight, CloudUpload, Image as ImageIcon, Smartphone, Sprout, TriangleAlert } from 'lucide-react-native';
+import { BadgeCheck, ChevronRight, CloudUpload, NotebookText, Smartphone, TriangleAlert, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
@@ -13,13 +13,13 @@ import { AuthImage } from '../../components/AuthImage';
 import { getCropHistory } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
 import { useSession } from '../../api/useSession';
-import type { CropRecordKind, CropRecordOut } from '../../api/types';
+import type { CropRecordOut } from '../../api/types';
 import { useSnapQueue } from '../../store/snapQueue';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
+import { AdviceCard, isFuture, LevelDot, SafeFromLine, worstLevel } from '../passport/passportUi';
 import { formatDay } from './historyFormat';
 import { CropAddForm } from './CropAddForm';
-
-export const KIND_ICON: Record<CropRecordKind, LucideIcon> = { fertilizer: Sprout, disease: Bug, photo: ImageIcon };
+import { KIND_ICON } from './kinds';
 
 /** My crop history, on one page: the add form at the top (photo first), the saved entries below it. */
 export function CropHistoryScreen() {
@@ -27,6 +27,7 @@ export function CropHistoryScreen() {
   const { navigation } = useAppNavigation();
   const { needsVerify, refresh } = useSession();
   const pending = useSnapQueue((s) => s.pending);
+  const notice = useSnapQueue((s) => s.notice);
   const [records, setRecords] = useState<CropRecordOut[] | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,6 +48,8 @@ export function CropHistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      // The warning about a just-saved entry is shown once, not again on the next visit.
+      return () => useSnapQueue.getState().setNotice(null);
     }, [load]),
   );
   // A waiting entry just uploaded: show it with its name.
@@ -68,9 +71,54 @@ export function CropHistoryScreen() {
 
   return (
     <ScreenContainer showBack>
-      <Text variant="h1">{t('history.title')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+        <Text variant="h1" style={{ flex: 1 }}>
+          {t('history.title')}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('passport.mySeasons')}
+          onPress={() => navigation.navigate('Seasons')}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.spacing.xxs,
+            minHeight: theme.touchTarget.minimum,
+            paddingHorizontal: theme.spacing.sm,
+            borderRadius: theme.radius.full,
+            borderWidth: 1,
+            borderColor: theme.color.border.brand,
+            backgroundColor: pressed ? theme.color.surface.brandMid : theme.color.surface.brandSoft,
+          })}
+        >
+          <NotebookText size={theme.iconSize.inline} color={theme.color.surface.brandDeep} strokeWidth={2.25} />
+          <Text variant="bodyStrong" color={theme.color.surface.brandDeep}>
+            {t('passport.mySeasons')}
+          </Text>
+        </Pressable>
+      </View>
 
       <CropAddForm />
+
+      {/* What the rule book said about the entry just saved (banned spray, wait before harvest…). */}
+      {notice ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate('CropRecordEdit', { recordId: notice.recordId })}
+          style={{ gap: theme.spacing.xxs }}
+        >
+          <AdviceCard advice={notice.advice} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('history.dismiss')}
+            hitSlop={12}
+            onPress={() => useSnapQueue.getState().setNotice(null)}
+            style={{ position: 'absolute', top: 6, right: 6 }}
+          >
+            <X size={18} color={theme.color.text.muted} strokeWidth={2.5} />
+          </Pressable>
+        </Pressable>
+      ) : null}
 
       {count > 0 ? (
         <Text variant="label" weight="bold" style={{ marginTop: theme.spacing.sm }}>
@@ -97,10 +145,12 @@ export function CropHistoryScreen() {
           <Row
             key={r.id}
             image={r.photos[0] ? <AuthImage path={r.photos[0].thumb_url} style={PHOTO} /> : <View style={PHOTO} />}
-            icon={KIND_ICON[r.kind]}
+            icon={KIND_ICON[r.kind] ?? KIND_ICON.photo}
             iconColor={r.kind === 'disease' ? theme.color.status.warningText : theme.color.surface.brand}
-            title={r.name || t('history.kind.photo')}
+            title={r.name || t(`history.kind.${r.kind}`)}
             verified={r.verified}
+            level={worstLevel(r.advice)}
+            safeFrom={r.kind === 'pesticide' && isFuture(r.safe_from) ? r.safe_from : null}
             subtitle={[r.crop ? t(`crops.${r.crop.code}`, { defaultValue: r.crop.name }) : null, formatDay(r.happened_on, t)]
               .filter(Boolean)
               .join(' · ')}
@@ -123,6 +173,8 @@ function Row({
   subtitle,
   notes,
   verified,
+  level = null,
+  safeFrom = null,
   onPress,
 }: {
   image: React.ReactNode;
@@ -132,6 +184,9 @@ function Row({
   subtitle: string;
   notes?: string | null;
   verified?: boolean;
+  /** The rule book's worst word on it: red danger, amber warning. */
+  level?: 'danger' | 'warning' | null;
+  safeFrom?: string | null;
   onPress?: () => void;
 }) {
   return (
@@ -159,10 +214,12 @@ function Row({
             {title}
           </Text>
           {verified ? <BadgeCheck size={16} color={theme.color.status.successText} strokeWidth={2.5} /> : null}
+          <LevelDot level={level} />
         </View>
         <Text variant="caption" color={theme.color.text.muted} numberOfLines={1}>
           {subtitle}
         </Text>
+        {safeFrom ? <SafeFromLine day={safeFrom} /> : null}
         {notes ? (
           <Text variant="caption" numberOfLines={1}>
             {notes}

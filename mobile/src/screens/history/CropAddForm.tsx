@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Bug, Camera, Check, Lock, Sprout, X } from 'lucide-react-native';
+import { Camera, Check, CircleCheck, Lock, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme } from '../../theme';
@@ -10,21 +10,44 @@ import { Notice } from '../../components/Notice';
 import { CropImage } from '../../components/CropImage';
 import { farmName, useFarmStore } from '../../store/farmStore';
 import { flushSnaps, newClientId, useSnapQueue } from '../../store/snapQueue';
+import { getRuleProducts } from '../../api/endpoints';
+import { NAME_REQUIRED } from '../../api/types';
+import type { CropRecordUnit, RecordKind, RuleProductOut } from '../../api/types';
 import { getPhoto } from './photoCapture';
 import { today } from './historyFormat';
+import { KIND_ICON, RECORD_KINDS } from './kinds';
 
 const MAX_PHOTOS = 4;
-type Kind = 'fertilizer' | 'disease';
-/** Tap-to-fill names, so farmers don't have to type. */
-const QUICK: Record<Kind, string[]> = {
+/** At most this many product chips (approved on the crop first). */
+const MAX_PRODUCTS = 6;
+type ProductKind = 'pesticide' | 'fertilizer';
+/** Tap-to-fill names, so farmers don't have to type. Fertiliser ones fill in after the rule book's products. */
+const QUICK: Partial<Record<RecordKind, string[]>> = {
   fertilizer: ['urea', 'dap', 'mop', 'npk102626', 'npk2020', 'ssp', 'zinc', 'gypsum', 'neemCake', 'compost'],
   disease: ['blast', 'leafSpot', 'stemBorer', 'suckingPests', 'bollworm', 'wilt', 'rootRot', 'yellowing'],
 };
+const PLACEHOLDER: Partial<Record<RecordKind, string>> = {
+  sowing: 'history.seedPlaceholder',
+  fertilizer: 'history.fertilizerPlaceholder',
+  pesticide: 'history.pesticidePlaceholder',
+  disease: 'history.diseasePlaceholder',
+};
+const HARVEST_UNITS: CropRecordUnit[] = ['quintal', 'kg'];
+
+/** Rule-book products per crop and kind, kept for the app's lifetime (so the chips also show without signal). */
+const productCache = new Map<string, RuleProductOut[]>();
+const isProductKind = (k: RecordKind | null): k is ProductKind => k === 'pesticide' || k === 'fertilizer';
+
+/** "12,5" or "12.5" -> "12.5"; anything that isn't a number above 0 -> undefined. */
+function cleanQuantity(text: string): string | undefined {
+  const v = text.trim().replace(',', '.');
+  return /^\d{1,7}(\.\d{1,2})?$/.test(v) && Number(v) > 0 ? v : undefined;
+}
 
 /**
- * The top of My crop history, top to bottom: photo, which crop, disease or fertiliser (optional), notes
- * (optional), Save. Saved on the phone at once and uploaded when there is signal; with no name, the server's AI
- * names it. After Save the form empties for the next one.
+ * The top of My crop history, top to bottom: photo, which crop, what was done (sowing, fertiliser, spray, disease,
+ * water, harvest), its name or amount, notes (optional), Save. Saved on the phone at once and uploaded when there
+ * is signal; with a photo and no name, the server's AI names it. After Save the form empties for the next one.
  */
 export function CropAddForm() {
   const { t } = useTranslation();
@@ -33,10 +56,31 @@ export function CropAddForm() {
 
   const [photos, setPhotos] = useState<string[]>([]);
   const [farmId, setFarmId] = useState(activeFarmId);
-  const [kind, setKind] = useState<Kind | null>(null);
+  const [kind, setKind] = useState<RecordKind | null>(null);
   const [name, setName] = useState('');
+  const [productId, setProductId] = useState<number | undefined>(undefined);
+  const [quantity, setQuantity] = useState('');
+  const [unit, setUnit] = useState<CropRecordUnit>('quintal');
   const [notes, setNotes] = useState('');
   const [denied, setDenied] = useState(false);
+  const [products, setProducts] = useState<Record<string, RuleProductOut[]>>({});
+
+  const farm = farms.find((f) => f.id === farmId);
+  const productKey = farm && isProductKind(kind) ? `${farm.crop}:${kind}` : null;
+  const productChips = (productKey && (products[productKey] ?? productCache.get(productKey))) || [];
+
+  /** The rule book's products for this crop: fetched when the farmer picks Fertiliser or Pesticide. */
+  function loadProducts(crop: string | undefined, k: RecordKind | null) {
+    if (!crop || !isProductKind(k)) return;
+    const key = `${crop}:${k}`;
+    if (productCache.has(key)) return;
+    getRuleProducts({ crop, kind: k, limit: MAX_PRODUCTS })
+      .then((list) => {
+        productCache.set(key, list);
+        setProducts((p) => ({ ...p, [key]: list }));
+      })
+      .catch(() => undefined); // no signal: the farmer types the name instead
+  }
 
   async function takePhoto() {
     const uri = await getPhoto('camera');
@@ -44,29 +88,61 @@ export function CropAddForm() {
     if (uri && uri !== 'denied') setPhotos((p) => [...p, uri]);
   }
 
-  function chooseKind(k: Kind) {
-    setKind((cur) => (cur === k ? null : k));
+  function chooseKind(k: RecordKind) {
+    const next = kind === k ? null : k;
+    setKind(next);
     setName('');
+    setProductId(undefined);
+    loadProducts(farm?.crop, next);
   }
 
+  function chooseFarm(id: string) {
+    setFarmId(id);
+    setProductId(undefined);
+    loadProducts(farms.find((f) => f.id === id)?.crop, kind);
+  }
+
+  function pickName(label: string, id?: number) {
+    const on = name === label && productId === id;
+    setName(on ? '' : label);
+    setProductId(on ? undefined : id);
+  }
+
+  const qty = kind === 'harvest' ? cleanQuantity(quantity) : undefined;
+  // With a photo anything goes (the AI names it); without one, say what it was, and name a fertiliser, spray or disease.
+  const canSave = photos.length > 0 || (kind !== null && (!NAME_REQUIRED.includes(kind) || name.trim() !== ''));
+
   function save() {
-    const farm = farms.find((f) => f.id === farmId);
-    useSnapQueue.getState().add({
+    const snaps = useSnapQueue.getState();
+    snaps.setNotice(null);
+    snaps.add({
       clientId: newClientId(),
       uris: photos,
       takenOn: today(),
       fieldId: farm?.serverId,
       cropCode: farm?.crop,
       kind: kind ?? undefined,
-      name: kind ? name.trim() || undefined : undefined,
+      name: kind && PLACEHOLDER[kind] ? name.trim() || undefined : undefined,
       notes: notes.trim() || undefined,
+      productId: isProductKind(kind) ? productId : undefined,
+      quantity: qty,
+      unit: qty ? unit : undefined,
     });
     flushSnaps();
     setPhotos([]);
     setKind(null);
     setName('');
+    setProductId(undefined);
+    setQuantity('');
     setNotes('');
   }
+
+  // Quick chips: the rule book's products for this crop first, then the common names it didn't already give.
+  const productNames = new Set(productChips.map((p) => p.name.toLowerCase()));
+  const quickLabels = ((kind && QUICK[kind]) || [])
+    .map((key) => t(`history.quick.${key}`))
+    .filter((label) => !productNames.has(label.toLowerCase()))
+    .slice(0, kind === 'fertilizer' ? Math.max(4, MAX_PRODUCTS + 2 - productChips.length) : undefined);
 
   return (
     <Card style={{ gap: theme.spacing.md }}>
@@ -160,7 +236,7 @@ export function CropAddForm() {
                 key={f.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                onPress={() => setFarmId(f.id)}
+                onPress={() => chooseFarm(f.id)}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -189,48 +265,49 @@ export function CropAddForm() {
         </View>
       </Section>
 
-      {/* 3. Details: disease or fertiliser */}
-      <Section title={t('history.details')}>
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          <KindButton icon={Bug} label={t('history.kind.disease')} on={kind === 'disease'} onPress={() => chooseKind('disease')} />
-          <KindButton icon={Sprout} label={t('history.kind.fertilizer')} on={kind === 'fertilizer'} onPress={() => chooseKind('fertilizer')} />
+      {/* 3. What was done, then its name or amount */}
+      <Section title={t('history.whatDone')}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+          {RECORD_KINDS.map((k) => (
+            <KindButton key={k} icon={KIND_ICON[k]} label={t(`history.kind.${k}`)} on={kind === k} onPress={() => chooseKind(k)} />
+          ))}
         </View>
-        {kind ? (
-          <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
-              {QUICK[kind].map((key) => {
-                const label = t(`history.quick.${key}`);
-                const on = name === label;
-                return (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setName(on ? '' : label)}
-                    style={{
-                      minHeight: 40,
-                      justifyContent: 'center',
-                      paddingHorizontal: theme.spacing.sm,
-                      borderRadius: theme.radius.full,
-                      borderWidth: on ? 2 : 1,
-                      borderColor: on ? theme.color.surface.brand : theme.color.border.default,
-                      backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base,
-                    }}
-                  >
-                    <Text variant="caption" weight="bold">
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+        {productChips.length > 0 || quickLabels.length > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
+            {productChips.map((p) => (
+              <Chip key={`p${p.id}`} label={p.name} approved={p.for_crop} on={productId === p.id} onPress={() => pickName(p.name, p.id)} />
+            ))}
+            {quickLabels.map((label) => (
+              <Chip key={label} label={label} on={productId === undefined && name === label} onPress={() => pickName(label)} />
+            ))}
+          </View>
+        ) : null}
+        {kind && PLACEHOLDER[kind] ? (
+          <TextField
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              setProductId(undefined);
+            }}
+            placeholder={t(PLACEHOLDER[kind])}
+            maxLength={120}
+          />
+        ) : null}
+        {kind === 'harvest' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                value={quantity}
+                onChangeText={setQuantity}
+                placeholder={t('history.quantity')}
+                keyboardType="decimal-pad"
+                maxLength={10}
+              />
             </View>
-            <TextField
-              value={name}
-              onChangeText={setName}
-              placeholder={t(kind === 'disease' ? 'history.diseasePlaceholder' : 'history.fertilizerPlaceholder')}
-              maxLength={120}
-            />
-          </>
+            {HARVEST_UNITS.map((u) => (
+              <Chip key={u} label={t(`history.unit.${u}`)} on={unit === u} onPress={() => setUnit(u)} />
+            ))}
+          </View>
         ) : null}
       </Section>
 
@@ -239,7 +316,7 @@ export function CropAddForm() {
         <TextField value={notes} onChangeText={setNotes} placeholder={t('history.notesPlaceholder')} multiline maxLength={1000} />
       </Section>
 
-      <Button label={t('history.save')} icon={Check} disabled={!photos.length} onPress={save} />
+      <Button label={t('history.save')} icon={Check} disabled={!canSave} onPress={save} />
     </Card>
   );
 }
@@ -260,22 +337,53 @@ function KindButton({ icon: Icon, label, on, onPress }: { icon: LucideIcon; labe
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => ({
-        flex: 1,
-        flexDirection: 'row',
+        // Three to a row.
+        flexBasis: '30%',
+        flexGrow: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: theme.spacing.xs,
-        minHeight: 56,
+        gap: 2,
+        minHeight: 64,
+        paddingVertical: theme.spacing.xxs,
         borderRadius: theme.radius.lg,
         borderWidth: on ? 2 : 1,
         borderColor: on ? theme.color.surface.brand : theme.color.border.default,
         backgroundColor: on ? theme.color.surface.brandSoft : pressed ? theme.color.surface.sunken : theme.color.surface.base,
       })}
     >
-      <Icon size={24} color={on ? theme.color.surface.brandDeep : theme.color.text.muted} strokeWidth={2.25} />
-      <Text variant="bodyStrong">{label}</Text>
+      <Icon size={26} color={on ? theme.color.surface.brandDeep : theme.color.text.muted} strokeWidth={2.25} />
+      <Text variant="caption" weight="bold" align="center" numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Chip({ label, on, onPress, approved }: { label: string; on: boolean; onPress: () => void; approved?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        minHeight: 40,
+        paddingHorizontal: theme.spacing.sm,
+        borderRadius: theme.radius.full,
+        borderWidth: on ? 2 : 1,
+        borderColor: on ? theme.color.surface.brand : theme.color.border.default,
+        backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base,
+      }}
+    >
+      {approved ? <CircleCheck size={14} color={theme.color.status.successText} strokeWidth={2.75} /> : null}
+      <Text variant="caption" weight="bold">
+        {label}
+      </Text>
     </Pressable>
   );
 }

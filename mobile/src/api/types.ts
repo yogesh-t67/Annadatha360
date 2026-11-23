@@ -170,9 +170,24 @@ export interface DiagnosisOut {
 
 // ---- Crop history (docs/api/crop-history.md) ----
 
+/** What the farmer can log (docs/api/crop-passport.md). Name is required for fertilizer / pesticide / disease. */
+export type RecordKind = 'sowing' | 'fertilizer' | 'pesticide' | 'disease' | 'irrigation' | 'harvest';
 /** photo: a field photo the AI couldn't name (the farmer can relabel it). */
-export type CropRecordKind = 'fertilizer' | 'disease' | 'photo';
-export type CropRecordUnit = 'kg' | 'g' | 'bag' | 'litre' | 'ml' | 'packet';
+export type CropRecordKind = RecordKind | 'photo';
+export const NAME_REQUIRED: readonly CropRecordKind[] = ['fertilizer', 'pesticide', 'disease'];
+export type CropRecordUnit = 'kg' | 'g' | 'bag' | 'litre' | 'ml' | 'packet' | 'quintal' | 'tonne';
+
+/** What the rule book says about an entry; `text` is already in the farmer's language. */
+export type AdviceLevel = 'danger' | 'warning' | 'info' | 'ok';
+export interface AdviceOut {
+  level: AdviceLevel;
+  /** banned, restricted, not_for_crop, waiting, approved, unknown, harvest_too_early, harvest_ok, wait_countdown, no_spray_today */
+  code: string;
+  text: string;
+  safe_from: string | null;
+  /** false: the rule behind it hasn't been checked by our agronomist yet. */
+  reviewed: boolean;
+}
 export type Season = 'kharif' | 'rabi' | 'summer';
 
 export interface CropPhotoOut {
@@ -201,12 +216,23 @@ export interface CropRecordOut {
   /** Bought through the app's shop. */
   verified: boolean;
   diagnosis_id: number | null;
+  /** The season it belongs to (entries on a farm). */
+  plan_id: number | null;
+  /** Rule-book product picked or matched. */
+  product_id: number | null;
+  product: string | null;
+  advice: AdviceOut[];
+  /** Pesticide: harvest only from this day (YYYY-MM-DD). */
+  safe_from: string | null;
+  /** The season is finished: the entry can't be changed. */
+  locked: boolean;
   photos: CropPhotoOut[];
   created_at: string;
 }
 
 export interface CropRecordFields {
   kind?: CropRecordKind;
+  product_id?: number | null;
   happened_on?: string;
   field_id?: number | null;
   name?: string;
@@ -356,4 +382,158 @@ export interface PlaceOut {
   name: string;
   /** Not every place has a Telugu name in the directory; show `name` then. */
   name_te: string | null;
+}
+
+// ---- Crop Passport, rule book, selling (docs/api/crop-passport.md) ----
+
+/** GET /rules/products: a product to pick when logging a spray or fertiliser. */
+export interface RuleProductOut {
+  id: number;
+  name: string;
+  kind: string;
+  brands: string | null;
+  status: 'approved' | 'restricted' | 'banned';
+  status_note: string | null;
+  /** Approved on the crop asked for. */
+  for_crop: boolean;
+  target: string | null;
+  dose: string | null;
+  waiting_days: number | null;
+  reviewed: boolean;
+}
+
+/** A crop-stage tip by days since sowing. */
+export interface TipOut {
+  id: number;
+  plan_id: number;
+  crop_code: string;
+  day: number;
+  from_day: number;
+  to_day: number;
+  topic: string;
+  title: string;
+  body: string;
+  /** Starts within the next week. */
+  upcoming: boolean;
+  reviewed: boolean;
+}
+
+/** GET /farm/advice */
+export interface FarmAdviceOut {
+  alerts: AdviceOut[];
+  tips: TipOut[];
+}
+
+export type SafetyBadge = 'ok' | 'warn' | 'fail' | 'unknown' | 'pending';
+
+export interface SeasonSafety {
+  /** The last spray's waiting period ends then (null: nothing to wait for now). */
+  safe_from: string | null;
+  harvested_on: string | null;
+  no_banned: SafetyBadge;
+  approved_only: SafetyBadge;
+  waiting_respected: SafetyBadge;
+  entries: number;
+  verified_entries: number;
+  edited_entries: number;
+  advice: AdviceOut[];
+}
+
+/** GET /seasons */
+export interface SeasonOut {
+  plan_id: number;
+  field_id: number;
+  field_name: string | null;
+  crop: CropRef | null;
+  season: Season;
+  year: number;
+  status: 'active' | 'harvested';
+  sowing_date: string | null;
+  /** Days since sowing. */
+  day: number | null;
+  safety: SeasonSafety;
+  share_url: string | null;
+  listing: { public_id: string; status: ListingStatus; pending_offers: number } | null;
+}
+
+export interface PassportEntry {
+  id: number;
+  kind: CropRecordKind;
+  happened_on: string;
+  /** Days after sowing. */
+  day: number | null;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  treatment: string | null;
+  notes: string | null;
+  source: string;
+  verified: boolean;
+  edited: boolean;
+  product: string | null;
+  product_status: string | null;
+  check: 'ok' | 'banned' | 'not_for_crop' | 'unknown' | 'n/a';
+  advice: AdviceOut[];
+  /** Signed links on the API (no login needed), see components/AuthImage. */
+  photos: { url: string; thumb_url: string }[];
+}
+
+/** GET /seasons/{plan_id}: the season's Crop Passport (owner view). */
+export interface PassportOut {
+  plan_id: number;
+  crop: CropRef | null;
+  season: Season;
+  year: number;
+  status: 'active' | 'harvested';
+  sowing_date: string | null;
+  acres: number | null;
+  farmer_name: string;
+  place: { state: string | null; district: string | null; mandal: string | null; village: string | null };
+  safety: SeasonSafety;
+  entries: PassportEntry[];
+  share_url: string | null;
+  disclaimer: string;
+}
+
+export type SaleUnit = 'quintal' | 'kg' | 'tonne';
+export type ListingStatus = 'open' | 'agreed' | 'closed';
+
+export interface ListingIn {
+  plan_id?: number;
+  crop_code?: string;
+  quantity: number;
+  unit: SaleUnit;
+  ready_on: string;
+  /** Rupees per unit; none: "make an offer". */
+  asking_price?: number;
+  notes?: string;
+}
+
+export interface OfferOut {
+  public_id: string;
+  /** The buyer's business name. */
+  buyer: string;
+  buyer_district: string | null;
+  price_per_unit: number;
+  quantity: number;
+  pickup_on: string | null;
+  message: string | null;
+  status: 'pending' | 'accepted' | 'declined' | 'lost';
+  created_at: string;
+  /** Only once the farmer accepted this offer. */
+  contact_phone: string | null;
+}
+
+export interface ListingOut {
+  public_id: string;
+  plan_id: number | null;
+  crop: CropRef | null;
+  quantity: number;
+  unit: SaleUnit;
+  ready_on: string;
+  asking_price: number | null;
+  notes: string | null;
+  status: ListingStatus;
+  created_at: string;
+  offers: OfferOut[];
 }

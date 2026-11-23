@@ -228,6 +228,7 @@ def voice_note(
 
 @router.post("", response_model=CropRecordOut, status_code=status.HTTP_201_CREATED)
 def create_record(
+    response: Response,
     farmer: CurrentFarmer,
     db: DbSession,
     storage: Storage,
@@ -242,8 +243,17 @@ def create_record(
     crop_code: Annotated[str | None, Form()] = None,
     order_item_id: Annotated[int | None, Form()] = None,
     product_id: Annotated[int | None, Form(description="Rule-book product (pesticide / fertiliser)")] = None,
+    client_id: Annotated[str | None, Form(max_length=40)] = None,
     photos: Annotated[list[UploadFile] | None, File(description="Up to 4 JPEG/PNG/WebP photos")] = None,
 ):
+    client_id = _clean(client_id)
+    if client_id:  # saved offline and sent again after a lost reply: the entry already made
+        existing = db.scalar(select(CropRecord).where(CropRecord.client_id == client_id))
+        if existing is not None:
+            if existing.farmer_id != farmer.id:
+                raise AppError(409, "client_id_taken", "Use a new client_id")
+            response.status_code = status.HTTP_200_OK
+            return svc.record_out(db, existing, farmer.preferred_language)
     field = _field(db, farmer, field_id)
     ensure_crop_exists(db, crop_code)
     happened_on = happened_on or svc.today_ist()
@@ -270,6 +280,7 @@ def create_record(
         treatment=_clean(treatment) if kind == "disease" else None,
         notes=_clean(notes),
         source="farmer",
+        client_id=client_id,
     )
     product = _product(db, product_id) if kind in ("pesticide", "fertilizer") else None
     if product is not None:

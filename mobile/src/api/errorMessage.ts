@@ -29,6 +29,12 @@ export function errorMessageKey(e: unknown, invalidKey = 'errors.invalidInput'):
       return 'errors.badPhoto';
     case 'validation_error':
       return invalidKey;
+    case 'season_locked':
+      return 'history.lockedError';
+    case 'already_listed':
+      return 'sell.alreadyListed';
+    case 'offer_not_open':
+      return 'sales.offerNotOpen';
     case 'otp_invalid':
       return 'errors.otpInvalid';
     case 'otp_expired':

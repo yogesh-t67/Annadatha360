@@ -220,6 +220,9 @@ async function fetchServerAudio(text: string): Promise<string> {
 
 let abortPlayback: (() => void) | null = null;
 
+/** How long to wait for the server's first part before switching to the phone voice. */
+const FIRST_PART_WAIT_MS = 8_000;
+
 /** Play one audio file; resolves true when it finished, false if it was stopped or replaced. */
 function playUrl(uri: string, mine: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -269,7 +272,12 @@ async function speakFromServer(text: string, language: string, mine: number, fin
     return request;
   });
   try {
-    await audio[0];
+    // The server voice is usually ready in ~3 s. When the AI service is busy it can take much longer:
+    // don't leave the farmer in silence, use the phone voice instead.
+    await Promise.race([
+      audio[0],
+      new Promise((_, reject) => setTimeout(() => reject(new Error('server voice too slow')), FIRST_PART_WAIT_MS)),
+    ]);
   } catch (e) {
     console.warn('Server voice unavailable, using the phone voice', e);
     return false;

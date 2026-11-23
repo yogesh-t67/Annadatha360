@@ -176,7 +176,9 @@
       "irrigation": "Irrigation",
       "marketPrices": "Market Prices"
     },
-    "welcomeSpeech": "Namaste, welcome to Annadata 360. How can I help you today?"
+    "welcomeSpeech": "Namaste, welcome to Annadata 360. How can I help you today?",
+    "todayOnFarm": "Today on your farm",
+    "comingUp": "Coming up"
   },
   "voice": {
     "title": "Ask Annadata AI",
@@ -502,7 +504,11 @@
     "kind": {
       "fertilizer": "Fertiliser",
       "disease": "Disease / pest",
-      "photo": "Field photo"
+      "photo": "Field photo",
+      "sowing": "Sowing",
+      "pesticide": "Pesticide",
+      "irrigation": "Water",
+      "harvest": "Harvest"
     },
     "quick": {
       "urea": "Urea",
@@ -564,7 +570,24 @@
     "diseasePlaceholder": "Disease name",
     "fertilizerPlaceholder": "Fertiliser name",
     "notesPlaceholder": "Anything you want to remember",
-    "saved": "Saved ({{count}})"
+    "saved": "Saved ({{count}})",
+    "whatDone": "What did you do?",
+    "seedPlaceholder": "Seed variety (optional)",
+    "pesticidePlaceholder": "Pesticide name",
+    "quantity": "Quantity",
+    "unit": {
+      "quintal": "quintal",
+      "kg": "kg",
+      "tonne": "tonne",
+      "g": "g",
+      "bag": "bags",
+      "litre": "litre",
+      "ml": "ml",
+      "packet": "packets"
+    },
+    "lockedNote": "Season finished: this entry can't be changed.",
+    "lockedError": "This season is finished, so its entries can't be changed.",
+    "dismiss": "Close"
   },
   "menu": {
     "open": "Open menu",
@@ -619,5 +642,88 @@
     "mrp": "MRP",
     "youSave": "You save",
     "verified": "Annadata verified seller"
+  },
+  "passport": {
+    "mySeasons": "My seasons",
+    "noSeasons": "No seasons yet. Add sowing, fertiliser or a spray to your crop history to start one.",
+    "season": {
+      "kharif": "Kharif",
+      "rabi": "Rabi",
+      "summer": "Summer"
+    },
+    "day": "Day {{n}}",
+    "safeFrom": "Safe to harvest from {{date}}",
+    "notReviewed": "Not yet checked by our expert. Follow the label on the packet.",
+    "badge": {
+      "noBanned": {
+        "label": "Banned sprays",
+        "ok": "No banned sprays",
+        "fail": "Banned spray used"
+      },
+      "approvedOnly": {
+        "label": "Approved sprays",
+        "ok": "Approved sprays only",
+        "fail": "Spray not approved for this crop",
+        "unknown": "Some sprays not in our list"
+      },
+      "waiting": {
+        "label": "Waiting days",
+        "ok": "Waiting days kept",
+        "pending": "Waiting days running",
+        "fail": "Harvested too early"
+      }
+    },
+    "finishedNote": "Season finished. Its entries are locked.",
+    "share": "Share",
+    "shareMessage": "My {{crop}} Crop Passport: {{url}}",
+    "stopSharing": "Stop sharing",
+    "stopSharingTitle": "Stop sharing?",
+    "stopSharingBody": "The link you sent will stop working.",
+    "finish": "Finish season",
+    "finishTitle": "Finish this season?",
+    "finishBody": "Do this after the last harvest. Its entries get locked, so buyers know they weren't changed later.",
+    "entries": "Entries ({{count}})"
+  },
+  "sell": {
+    "cta": "Sell this crop",
+    "title": "Sell crop",
+    "titleCrop": "Sell {{crop}}",
+    "quantity": "How much?",
+    "readyOn": "Ready to sell",
+    "inDays": "In {{n}} days",
+    "price": "Your price (₹ per {{unit}}, optional)",
+    "notesPlaceholder": "Variety, quality, anything buyers should know",
+    "consent": "Buyers will see this crop's passport, your first name and village. Not your phone number.",
+    "submit": "Put up for sale",
+    "alreadyListed": "This crop is already up for sale."
+  },
+  "sales": {
+    "title": "My sales",
+    "newOffers": "New offers: {{count}}",
+    "none": "You are not selling any crop yet. Open a season and tap \"Sell this crop\".",
+    "noOffers": "No offers yet. Buyers' offers will come here.",
+    "ready": "Ready {{date}}",
+    "status": {
+      "open": "Selling",
+      "agreed": "Deal done",
+      "closed": "Closed"
+    },
+    "offerStatus": {
+      "pending": "Waiting",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "lost": "Another offer taken"
+    },
+    "total": "Total",
+    "pickup": "Pickup {{date}}",
+    "accept": "Accept",
+    "decline": "Decline",
+    "acceptTitle": "Accept {{buyer}}'s offer?",
+    "acceptBody": "You and the buyer get each other's phone numbers. The other offers end.",
+    "call": "Call",
+    "close": "Not selling now",
+    "closeTitle": "Stop selling this crop?",
+    "closeBody": "Buyers will not see it any more. Waiting offers end.",
+    "offerNotOpen": "This offer can't be answered any more."
   }
 }

@@ -10,17 +10,24 @@ import type {
   CropRecordOut,
   DiagnosisOut,
   Farmer,
+  FarmAdviceOut,
   FarmerUpdate,
   FieldIn,
   FieldOut,
   ForecastOut,
   HomeOut,
+  ListingIn,
+  ListingOut,
   LoginOut,
   MarketPricesOut,
   OtpRequestOut,
+  PassportOut,
   PlaceOut,
+  RecordKind,
+  RuleProductOut,
   SchemeDetail,
   SchemeSummary,
+  SeasonOut,
   ShopPurchaseOut,
 } from './types';
 
@@ -172,7 +179,7 @@ export const getShopPurchases = () => api<ShopPurchaseOut[]>('/crop-history/shop
 
 export function createCropRecord(
   kind: CropRecordKind,
-  fields: CropRecordFields & { crop_code?: string; order_item_id?: number },
+  fields: CropRecordFields & { crop_code?: string; order_item_id?: number; client_id?: string },
   photoUris: string[] = [],
 ) {
   const form = new FormData();
@@ -202,9 +209,13 @@ export function snapCropPhoto(p: {
   takenOn: string;
   fieldId?: number;
   cropCode?: string;
-  kind?: 'fertilizer' | 'disease';
+  kind?: RecordKind;
   name?: string;
   notes?: string;
+  /** Rule-book product picked from /rules/products (pesticide / fertiliser). */
+  productId?: number;
+  quantity?: string;
+  unit?: string;
 }) {
   const form = new FormData();
   form.append('photo', photoPart(p.uri, 0));
@@ -215,6 +226,9 @@ export function snapCropPhoto(p: {
   if (p.kind) form.append('kind', p.kind);
   if (p.name?.trim()) form.append('name', p.name.trim());
   if (p.notes?.trim()) form.append('notes', p.notes.trim());
+  if (p.productId !== undefined) form.append('product_id', String(p.productId));
+  if (p.quantity?.trim()) form.append('quantity', p.quantity.trim());
+  if (p.quantity?.trim() && p.unit) form.append('unit', p.unit);
   return api<CropRecordOut>('/crop-history/snap', { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
 }
 
@@ -224,6 +238,35 @@ export function addCropVoiceNote(id: number, recordingUri: string) {
   form.append('audio', { uri: recordingUri, name: 'note.m4a', type: 'audio/mp4' } as unknown as Blob);
   return api<CropRecordOut>(`/crop-history/${id}/voice`, { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
 }
+
+// ---- Crop Passport: rule book, advice, seasons, selling (docs/api/crop-passport.md) ----
+
+/** Products to pick when logging a spray or fertiliser; with `crop`, the ones approved on it come first. */
+export function getRuleProducts(params: { crop?: string; kind?: 'pesticide' | 'fertilizer'; q?: string; limit?: number }) {
+  const qs = new URLSearchParams();
+  if (params.crop) qs.set('crop', params.crop);
+  if (params.kind) qs.set('kind', params.kind);
+  if (params.q) qs.set('q', params.q);
+  if (params.limit) qs.set('limit', String(params.limit));
+  return api<RuleProductOut[]>(`/rules/products?${qs}`);
+}
+
+export const getFarmAdvice = () => api<FarmAdviceOut>('/farm/advice');
+
+export const getSeasons = () => api<SeasonOut[]>('/seasons');
+export const getSeason = (planId: number) => api<PassportOut>(`/seasons/${planId}`);
+export const shareSeason = (planId: number) => api<{ share_url: string }>(`/seasons/${planId}/share`, { method: 'POST' });
+export const unshareSeason = (planId: number) => api<void>(`/seasons/${planId}/share`, { method: 'DELETE' });
+export const finishSeason = (planId: number) => api<PassportOut>(`/seasons/${planId}/finish`, { method: 'POST' });
+
+export const createListing = (body: ListingIn) => api<ListingOut>('/produce/listings', { method: 'POST', body });
+export const getListings = () => api<ListingOut[]>('/produce/listings');
+export const closeListing = (publicId: string) =>
+  api<ListingOut>(`/produce/listings/${encodeURIComponent(publicId)}/close`, { method: 'POST' });
+export const acceptOffer = (publicId: string) =>
+  api<ListingOut>(`/produce/offers/${encodeURIComponent(publicId)}/accept`, { method: 'POST' });
+export const declineOffer = (publicId: string) =>
+  api<ListingOut>(`/produce/offers/${encodeURIComponent(publicId)}/decline`, { method: 'POST' });
 
 // ---- AI assistant (docs/api/assistant.md) ----
 
