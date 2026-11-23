@@ -32,6 +32,7 @@ export const GROUP_LABELS: Record<string, string> = {
   rental: "Equipment rental",
   services: "Farm services",
   labour: "Labour",
+  buying: "Buying from farmers",
 };
 
 export const STATUS_LABELS: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "brand" }> = {

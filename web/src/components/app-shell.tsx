@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import {
   BadgeCheck,
+  BookOpenCheck,
   ClipboardList,
   IdCard,
   LayoutDashboard,
@@ -15,6 +16,7 @@ import {
   Store,
   UserCog,
   Users,
+  Wheat,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +41,8 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/farmers", label: "Farmers", icon: Sprout, permission: "farmers.view" },
   { href: "/admin/listings", label: "Listings", icon: Package, permission: "catalog.review" },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
+  { href: "/admin/produce", label: "Crop market", icon: Wheat, permission: "produce.view" },
+  { href: "/admin/rules", label: "Rule book", icon: BookOpenCheck, permission: "rules.manage" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
   { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
   { href: "/admin/users", label: "Staff users", icon: Users, permission: "users.manage" },
@@ -53,6 +57,7 @@ function vendorNav(approved: boolean, counts: { listings: number; licences: numb
       { href: "/vendor", label: "Overview", short: "Home", icon: LayoutDashboard },
       { href: "/vendor/listings", label: "Listings", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
       { href: "/vendor/promote", label: "Promote", icon: Megaphone, permission: "vendor.promote", count: counts.promote },
+      { href: "/vendor/buy", label: "Buy crops", icon: Wheat, permission: "vendor.buy_crops" },
       { href: "/vendor/licences", label: "Licences", icon: BadgeCheck, permission: "vendor.profile.edit", count: counts.licences },
     ],
     [
