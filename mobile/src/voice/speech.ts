@@ -63,8 +63,11 @@ function chosenVoice(language: string): { voice?: string; pitch: number } {
   if (saved && available.some((v) => v.identifier === saved)) {
     return { voice: saved, pitch: 1 };
   }
-  // Default: a male voice if the phone has one; otherwise the default voice a little deeper.
-  const male = available.find((v) => MALE_ID.test(v.identifier) || MALE_ID.test(v.name));
+  // Default: a male voice if the phone has one (installed ones first: a network voice needs a download and can stay
+  // silent); otherwise the default voice a little deeper.
+  const isMale = (v: Speech.Voice) => MALE_ID.test(v.identifier) || MALE_ID.test(v.name);
+  const male =
+    available.find((v) => isMale(v) && !/network/i.test(v.identifier)) ?? available.find(isMale);
   return male ? { voice: male.identifier, pitch: 1 } : { pitch: FALLBACK_MALE_PITCH };
 }
 
@@ -162,17 +165,61 @@ function useServerVoice(language: string, voiceOverride?: string): boolean {
   return !useFarmStore.getState().voiceIds?.te;
 }
 
-function speakOnPhone(text: string, language: string, finished: () => void, voiceOverride?: string) {
-  const { voice, pitch } = voiceOverride ? { voice: voiceOverride, pitch: 1 } : chosenVoice(language);
+/** How long the phone gets to start talking before we try again with its plain default voice. */
+const PHONE_START_WAIT_MS = 2_500;
+
+/**
+ * Some phones stay silent with the chosen voice (not installed, needs a download, engine busy) and don't always say
+ * so. If it fails or hasn't started in 2.5 s, say it again with the phone's default voice.
+ */
+function speakOnPhone(
+  text: string,
+  language: string,
+  finished: () => void,
+  voiceOverride?: string,
+  plainVoice = false,
+) {
+  const mine = seq;
+  const { voice, pitch } = plainVoice
+    ? { voice: undefined, pitch: 1 }
+    : voiceOverride
+      ? { voice: voiceOverride, pitch: 1 }
+      : chosenVoice(language);
+  let started = false;
+  let abandoned = false; // replaced by the retry: ignore this attempt's callbacks
+  const retry = (): boolean => {
+    if (abandoned || plainVoice || mine !== seq || (voice === undefined && pitch === 1)) return false;
+    abandoned = true;
+    Speech.stop();
+    speakOnPhone(text, language, finished, undefined, true);
+    return true;
+  };
+  const timer = setTimeout(() => {
+    if (!started) retry();
+  }, PHONE_START_WAIT_MS);
   Speech.speak(text, {
     language: speechLocale(language),
     voice,
     pitch,
     rate: 0.95,
-    onStart: () => setPhase('playing'),
-    onDone: finished,
-    onStopped: finished,
-    onError: finished,
+    onStart: () => {
+      if (abandoned) return;
+      started = true;
+      clearTimeout(timer);
+      setPhase('playing');
+    },
+    onDone: () => {
+      clearTimeout(timer);
+      if (!abandoned) finished();
+    },
+    onStopped: () => {
+      clearTimeout(timer);
+      if (!abandoned) finished();
+    },
+    onError: () => {
+      clearTimeout(timer);
+      if (!retry() && !abandoned) finished();
+    },
   });
 }
 
