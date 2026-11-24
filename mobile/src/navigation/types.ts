@@ -4,10 +4,12 @@ import type { Farmer } from '../api/types';
 
 export type RootStackParamList = {
   Welcome: undefined;
-  /** After "Get started": register as a new farmer, or log in to an existing account. */
-  Start: undefined;
+  /** Mobile number + password (servers with password login; otherwise Login opens VerifyPhone mode 'login'). */
+  Login: undefined;
   Language: undefined;
   FarmerProfile: undefined;
+  /** Registration with password login: mobile number + new password (in place of VerifyPhone). */
+  CreateAccount: undefined;
   /** returnTo 'back': opened from inside the app (e.g. Voice) rather than during onboarding. */
   VerifyPhone: { returnTo?: 'back'; mode?: 'login' } | undefined;
   /** "Is this you?" after the OTP when an admin imported a profile for this phone (farmer.needs_confirmation). */

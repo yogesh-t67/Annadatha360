@@ -43,6 +43,29 @@ export async function verifyOtp(phone: string, code: string): Promise<LoginOut> 
   return login;
 }
 
+/** Which login the server offers: password (demo, no SMS yet) or the SMS code. See api/authMethods.ts. */
+export const getAuthMethods = () =>
+  api<{ password: boolean; otp: boolean }>('/auth/methods', { auth: false, timeoutMs: 8_000 });
+
+/** Mobile number + password (demo servers). Tokens are saved like after the SMS code. */
+export async function passwordLogin(phone: string, password: string): Promise<LoginOut> {
+  const login = await api<LoginOut>('/auth/password/login', { method: 'POST', body: { phone, password }, auth: false });
+  await saveTokens(login);
+  return login;
+}
+
+/** A new farmer account with a password (demo servers). 409 phone_registered: that number should log in. */
+export async function passwordRegister(body: {
+  phone: string;
+  password: string;
+  name?: string;
+  preferred_language?: 'te' | 'en';
+}): Promise<LoginOut> {
+  const login = await api<LoginOut>('/auth/password/register', { method: 'POST', body, auth: false });
+  await saveTokens(login);
+  return login;
+}
+
 /** Closed beta: account without phone verification (only if the server has GUEST_LOGIN_ENABLED). */
 export async function guestLogin(language: 'en' | 'te'): Promise<LoginOut> {
   const login = await api<LoginOut>('/auth/guest', { method: 'POST', body: { language }, auth: false });

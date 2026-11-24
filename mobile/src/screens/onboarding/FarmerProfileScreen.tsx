@@ -9,6 +9,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { toTeluguName } from '../../i18n/transliterate';
 import { isPhoneVerifiedForRegistration } from '../../api/tokens';
+import { authMethods } from '../../api/authMethods';
 
 export function FarmerProfileScreen() {
   const { t } = useTranslation();
@@ -18,14 +19,25 @@ export function FarmerProfileScreen() {
   const update = useFarmStore((s) => s.update);
   /** Errors show only after the farmer taps Next, not while they are still typing. */
   const [tried, setTried] = useState(false);
+  /** Asking the server which login it offers (normally already known from the Welcome screen). */
+  const [checking, setChecking] = useState(false);
   const nameError = tried && name.trim().length < 2 ? t('farmerProfile.nameNeeded') : null;
 
   function next() {
     setTried(true);
     if (name.trim().length < 2) return;
-    // The phone number is asked once, on the next screen (Verify phone) — unless it was just verified on the
-    // Login screen (a number with no account yet, registering now).
-    navigation.navigate(isPhoneVerifiedForRegistration() ? 'FarmLocation' : 'VerifyPhone');
+    // The number was just verified on the Login screen (no account yet), or a fresh account was made by
+    // "Not me": straight to the farm.
+    if (isPhoneVerifiedForRegistration()) {
+      navigation.navigate('FarmLocation');
+      return;
+    }
+    // Otherwise the phone number is asked once, on the next screen: a password account on servers with
+    // password login (the demo), else Verify phone (SMS code).
+    setChecking(true);
+    authMethods()
+      .then((m) => navigation.navigate(m.password ? 'CreateAccount' : 'VerifyPhone'))
+      .finally(() => setChecking(false));
   }
 
   return (
@@ -50,7 +62,7 @@ export function FarmerProfileScreen() {
           onChangeText={(v) => update({ nameTe: v })}
         />
       ) : null}
-      <Button label={t('common.next')} trailingIcon={ArrowRight} onPress={next} />
+      <Button label={t('common.next')} trailingIcon={ArrowRight} loading={checking} onPress={next} />
       <FieldError error={nameError ? t('common.fixAbove') : null} />
     </ScreenContainer>
   );

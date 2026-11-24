@@ -3,7 +3,6 @@
     "brandName": "FarmersAgriMart",
     "next": "Next",
     "continue": "Continue",
-    "getStarted": "Get Started",
     "finish": "Finish",
     "back": "Back",
     "demoNotice": "Demo only. No verified live data or production AI is connected.",
@@ -26,10 +25,13 @@
     "services": "Services"
   },
   "welcome": {
-    "title": "Welcome to Annadata 360",
-    "subtitle": "Your farming companion in Telugu.",
-    "motto": "Speak. Ask. Grow.",
-    "mottoBody": "Simple farming help without complicated menus."
+    "brand": "Annadata 360",
+    "tagline": "Farming help, in your own language.",
+    "voice": "Ask by voice",
+    "experts": "Expert advice",
+    "crops": "Better crops",
+    "login": "Login",
+    "register": "Register"
   },
   "language": {
     "title": "Choose language"
@@ -629,6 +631,27 @@
     "noAccount": "No farmer is registered with this number yet.",
     "registerNow": "Register as a new farmer"
   },
+  "login": {
+    "title": "Login",
+    "subtitle": "Your mobile number and password.",
+    "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordNeeded": "Enter your password.",
+    "submit": "Login",
+    "newFarmer": "New farmer?",
+    "register": "Register",
+    "useSms": "Log in with SMS code"
+  },
+  "createAccount": {
+    "title": "Create your account",
+    "subtitle": "You will log in with this number and password.",
+    "password": "Create password",
+    "confirm": "Password again",
+    "tooShort": "Use at least 4 letters or numbers.",
+    "mismatch": "The two passwords are not the same.",
+    "login": "Login"
+  },
   "confirmProfile": {
     "title": "Is this you?",
     "yes": "Yes, this is me",
@@ -654,7 +677,12 @@
     "otpTooMany": "Too many attempts. Please wait and try again.",
     "generic": "Something went wrong. Please try again.",
     "retry": "Try again",
-    "badPhoto": "This photo could not be used. Take a new JPG photo and try again."
+    "badPhoto": "This photo could not be used. Take a new JPG photo and try again.",
+    "noAccount": "No account with this number.",
+    "wrongPassword": "Wrong password. Please try again.",
+    "accountBlocked": "This account is blocked. Please contact Annadata support.",
+    "passwordLoginDisabled": "Password login is off. Log in with an SMS code.",
+    "phoneRegistered": "This number already has an account. Please log in."
   },
   "ads": {
     "sponsored": "Ad",
@@ -756,12 +784,5 @@
     "closeTitle": "Stop selling this crop?",
     "closeBody": "Buyers will not see it any more. Waiting offers end.",
     "offerNotOpen": "This offer can't be answered any more."
-  },
-  "start": {
-    "title": "Welcome",
-    "register": "New farmer",
-    "registerBody": "Register with your name, village and crop",
-    "login": "Already registered",
-    "loginBody": "Log in with your mobile number"
   }
 }

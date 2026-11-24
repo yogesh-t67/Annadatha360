@@ -43,6 +43,16 @@ export function errorMessageKey(e: unknown, invalidKey = 'errors.invalidInput'):
     case 'otp_cooldown':
     case 'otp_rate_limited':
       return 'errors.otpTooMany';
+    case 'no_account':
+      return 'errors.noAccount';
+    case 'wrong_password':
+      return 'errors.wrongPassword';
+    case 'account_blocked':
+      return 'errors.accountBlocked';
+    case 'password_login_disabled':
+      return 'errors.passwordLoginDisabled';
+    case 'phone_registered':
+      return 'errors.phoneRegistered';
     default:
       return 'errors.generic';
   }

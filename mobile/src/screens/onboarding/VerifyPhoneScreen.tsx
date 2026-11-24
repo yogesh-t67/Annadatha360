@@ -13,10 +13,9 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { RootStackParamList } from '../../navigation/types';
 import { requestOtp, verifyOtp } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { restoreFromServer, syncProfile } from '../../api/syncProfile';
-import { markPhoneVerifiedForRegistration } from '../../api/tokens';
-import { setStoredLanguage } from '../../i18n';
+import { syncProfile } from '../../api/syncProfile';
 import { indianMobile } from '../../data/phone';
+import { afterLogin } from './afterLogin';
 
 /**
  * Phone + OTP login (docs/api/auth.md). Shown after the farmer profile step during onboarding, and from
@@ -29,7 +28,6 @@ export function VerifyPhoneScreen() {
   const returnBack = route.params?.returnTo === 'back';
   /** "Login" from the start screen: an existing account; no registration steps around it. */
   const loginMode = route.params?.mode === 'login';
-  const completeOnboarding = useFarmStore((s) => s.completeOnboarding);
   const [noAccount, setNoAccount] = useState(false);
   const storedPhone = useFarmStore((s) => s.phone);
   const update = useFarmStore((s) => s.update);
@@ -83,24 +81,9 @@ export function VerifyPhoneScreen() {
     setErrorKey(null);
     try {
       const login = await verifyOtp(indianMobile(phone) ?? phone, code);
-      if (login.farmer.needs_confirmation) {
-        // An admin imported a profile for this phone: ask "Is this you?" before anything is synced.
-        navigation.navigate('ConfirmProfile', { farmer: login.farmer, returnTo: route.params?.returnTo });
-        return;
-      }
-      if (loginMode) {
-        if (login.is_new_user) {
-          // No farmer with this number yet: they register (the number is already verified).
-          markPhoneVerifiedForRegistration();
-          setNoAccount(true);
-          return;
-        }
-        // An existing account: bring its profile and farms to this phone, in the farmer's language.
-        await restoreFromServer(login.farmer);
-        const lang = login.farmer.preferred_language === 'en' ? 'en' : 'te';
-        if (lang !== i18n.language) await setStoredLanguage(lang).catch(() => undefined);
-        completeOnboarding();
-        enterApp();
+      if (login.farmer.needs_confirmation || loginMode) {
+        // Same as after a password login: "Is this you?", "register now", or straight into the app.
+        if ((await afterLogin(login, { navigation, enterApp }, route.params?.returnTo)) === 'newUser') setNoAccount(true);
         return;
       }
       const state = useFarmStore.getState();

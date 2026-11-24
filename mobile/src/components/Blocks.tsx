@@ -66,7 +66,7 @@ export function Pill({ icon: Icon, children }: { icon?: LucideIcon; children: Re
   );
 }
 
-/** Onboarding steps: Profile, Verify phone, Farm location, Crop. */
+/** Onboarding steps: Profile, Verify phone (or Create account with password login), Farm location, Crop. */
 export const ONBOARDING_STEPS = 4;
 
 /** "1 / 4" plus a segmented bar for the onboarding steps. */
