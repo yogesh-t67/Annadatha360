@@ -1,3 +1,4 @@
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -169,3 +170,50 @@ def revoke_refresh_token(db: Session, refresh_token: str) -> None:
     if row is not None and row.revoked_at is None:
         row.revoked_at = utcnow()
         db.commit()
+
+
+# ---------- demo: phone + password ----------
+
+
+def _demo_enabled() -> None:
+    if not get_settings().demo_password_login:
+        raise AppError(403, "password_login_disabled", "Log in with the SMS code")
+
+
+def password_login(db: Session, phone: str, password: str) -> Farmer:
+    from app.modules.iam.service import _hasher
+
+    _demo_enabled()
+    farmer = db.scalar(select(Farmer).where(Farmer.phone == phone))
+    if farmer is None:
+        raise AppError(404, "no_account", "No farmer is registered with this number")
+    if farmer.password_hash:
+        try:
+            ok = _hasher.verify(farmer.password_hash, password)
+        except Exception:
+            ok = False
+    else:
+        ok = hmac.compare_digest(password, get_settings().demo_default_password)
+    if not ok:
+        raise AppError(401, "wrong_password", "Wrong password")
+    if farmer.blocked_at is not None:
+        raise AppError(403, "account_blocked", "This account is blocked. Contact Annadata.")
+    return farmer
+
+
+def password_register(db: Session, phone: str, password: str, name: str | None, language: str) -> Farmer:
+    from app.modules.iam.service import hash_password
+
+    _demo_enabled()
+    if db.scalar(select(Farmer.id).where(Farmer.phone == phone)) is not None:
+        raise AppError(409, "phone_registered", "This number already has an account. Log in instead.")
+    farmer = Farmer(
+        phone=phone,
+        name=(name or "").strip() or None,
+        preferred_language=language,
+        password_hash=hash_password(password),
+    )
+    db.add(farmer)
+    db.commit()
+    db.refresh(farmer)
+    return farmer

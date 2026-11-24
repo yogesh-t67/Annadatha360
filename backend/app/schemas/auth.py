@@ -21,6 +21,23 @@ class OtpVerify(BaseModel):
     code: str = Field(pattern=r"^\d{6}$")
 
 
+class PasswordLogin(BaseModel):
+    phone: PhoneNumber
+    password: str = Field(min_length=1, max_length=128)
+
+
+class PasswordRegister(BaseModel):
+    phone: PhoneNumber
+    password: str = Field(min_length=4, max_length=128)
+    name: str | None = Field(default=None, max_length=120)
+    preferred_language: Literal["en", "te"] = "te"
+
+
+class AuthMethods(BaseModel):
+    password: bool  # demo: phone + password
+    otp: bool
+
+
 class GuestLoginIn(BaseModel):
     language: Literal["en", "te"] = "te"
 

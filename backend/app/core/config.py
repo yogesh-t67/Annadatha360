@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Closed-beta APK: POST /auth/guest creates an account without a phone number, so testers can use every
     # feature without SMS. Refused in production.
     guest_login_enabled: bool = False
+    # Demo builds (no SMS yet): farmers log in with phone + password instead of an SMS code. Farmers without a
+    # password of their own (e.g. imported from a village list) use DEMO_DEFAULT_PASSWORD. Refused in production.
+    demo_password_login: bool = False
+    demo_default_password: str = "1234"
 
     # --- Weather (Open-Meteo) ---
     open_meteo_base_url: str = "https://api.open-meteo.com"
@@ -165,6 +169,8 @@ def get_settings() -> Settings:
             raise RuntimeError("OTP_TEST_NUMBERS must be empty in production")
         if settings.guest_login_enabled:
             raise RuntimeError("GUEST_LOGIN_ENABLED must be false in production")
+        if settings.demo_password_login:
+            raise RuntimeError("DEMO_PASSWORD_LOGIN must be false in production (farmers log in with SMS codes)")
         if not settings.field_encryption_key:
             raise RuntimeError("FIELD_ENCRYPTION_KEY must be set in production")
         if not settings.turnstile_secret_key:

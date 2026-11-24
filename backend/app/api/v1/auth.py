@@ -4,7 +4,18 @@ from fastapi import APIRouter, Depends, status
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
-from app.schemas.auth import GuestLoginIn, LoginOut, OtpRequest, OtpRequestOut, OtpVerify, RefreshIn, TokenPair
+from app.schemas.auth import (
+    AuthMethods,
+    GuestLoginIn,
+    LoginOut,
+    OtpRequest,
+    OtpRequestOut,
+    OtpVerify,
+    PasswordLogin,
+    PasswordRegister,
+    RefreshIn,
+    TokenPair,
+)
 from app.services import auth as auth_service
 from app.services.serializers import farmer_out
 from app.services.sms import SmsSender, get_sms_sender
@@ -46,3 +57,28 @@ def refresh(body: RefreshIn, db: DbSession):
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(body: RefreshIn, db: DbSession):
     auth_service.revoke_refresh_token(db, body.refresh_token)
+
+
+# ---------- demo: phone + password (DEMO_PASSWORD_LOGIN) ----------
+
+
+@router.get("/methods", response_model=AuthMethods)
+def methods():
+    """How farmers log in on this server: the app shows the matching screens."""
+    return AuthMethods(password=get_settings().demo_password_login, otp=True)
+
+
+@router.post("/password/login", response_model=LoginOut)
+def password_login(body: PasswordLogin, db: DbSession):
+    """Demo only. A farmer without a password of their own (imported from a village list, or registered with OTP)
+    logs in with the demo default password."""
+    farmer = auth_service.password_login(db, body.phone, body.password)
+    tokens = auth_service.issue_tokens(db, farmer.id)
+    return LoginOut(**tokens, is_new_user=False, farmer=farmer_out(db, farmer))
+
+
+@router.post("/password/register", response_model=LoginOut, status_code=status.HTTP_201_CREATED)
+def password_register(body: PasswordRegister, db: DbSession):
+    farmer = auth_service.password_register(db, body.phone, body.password, body.name, body.preferred_language)
+    tokens = auth_service.issue_tokens(db, farmer.id)
+    return LoginOut(**tokens, is_new_user=True, farmer=farmer_out(db, farmer))
