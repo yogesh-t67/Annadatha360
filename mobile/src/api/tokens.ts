@@ -92,3 +92,15 @@ export async function sessionStatus(): Promise<SessionStatus> {
 export async function hasSession(): Promise<boolean> {
   return (await sessionStatus()) === 'signedIn';
 }
+
+/**
+ * Set when a farmer verified their number on the Login screen but has no account yet: registration then skips
+ * the phone step. Kept in memory only (this run of the app).
+ */
+let phoneVerifiedForRegistration = false;
+export function markPhoneVerifiedForRegistration(): void {
+  phoneVerifiedForRegistration = true;
+}
+export function isPhoneVerifiedForRegistration(): boolean {
+  return phoneVerifiedForRegistration;
+}

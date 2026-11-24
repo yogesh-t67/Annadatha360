@@ -8,6 +8,7 @@ import { ScreenTitle, StepProgress } from '../../components/Blocks';
 import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { toTeluguName } from '../../i18n/transliterate';
+import { isPhoneVerifiedForRegistration } from '../../api/tokens';
 
 export function FarmerProfileScreen() {
   const { t } = useTranslation();
@@ -22,8 +23,9 @@ export function FarmerProfileScreen() {
   function next() {
     setTried(true);
     if (name.trim().length < 2) return;
-    // The phone number is asked once, on the next screen (Verify phone).
-    navigation.navigate('VerifyPhone');
+    // The phone number is asked once, on the next screen (Verify phone) — unless it was just verified on the
+    // Login screen (a number with no account yet, registering now).
+    navigation.navigate(isPhoneVerifiedForRegistration() ? 'FarmLocation' : 'VerifyPhone');
   }
 
   return (

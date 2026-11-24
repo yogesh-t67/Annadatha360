@@ -13,7 +13,9 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { RootStackParamList } from '../../navigation/types';
 import { requestOtp, verifyOtp } from '../../api/endpoints';
 import { errorMessageKey } from '../../api/errorMessage';
-import { syncProfile } from '../../api/syncProfile';
+import { restoreFromServer, syncProfile } from '../../api/syncProfile';
+import { markPhoneVerifiedForRegistration } from '../../api/tokens';
+import { setStoredLanguage } from '../../i18n';
 import { indianMobile } from '../../data/phone';
 
 /**
@@ -22,9 +24,13 @@ import { indianMobile } from '../../data/phone';
  */
 export function VerifyPhoneScreen() {
   const { t, i18n } = useTranslation();
-  const { navigation } = useAppNavigation();
+  const { navigation, enterApp } = useAppNavigation();
   const route = useRoute<RouteProp<RootStackParamList, 'VerifyPhone'>>();
   const returnBack = route.params?.returnTo === 'back';
+  /** "Login" from the start screen: an existing account; no registration steps around it. */
+  const loginMode = route.params?.mode === 'login';
+  const completeOnboarding = useFarmStore((s) => s.completeOnboarding);
+  const [noAccount, setNoAccount] = useState(false);
   const storedPhone = useFarmStore((s) => s.phone);
   const update = useFarmStore((s) => s.update);
 
@@ -82,6 +88,21 @@ export function VerifyPhoneScreen() {
         navigation.navigate('ConfirmProfile', { farmer: login.farmer, returnTo: route.params?.returnTo });
         return;
       }
+      if (loginMode) {
+        if (login.is_new_user) {
+          // No farmer with this number yet: they register (the number is already verified).
+          markPhoneVerifiedForRegistration();
+          setNoAccount(true);
+          return;
+        }
+        // An existing account: bring its profile and farms to this phone, in the farmer's language.
+        await restoreFromServer(login.farmer);
+        const lang = login.farmer.preferred_language === 'en' ? 'en' : 'te';
+        if (lang !== i18n.language) await setStoredLanguage(lang).catch(() => undefined);
+        completeOnboarding();
+        enterApp();
+        return;
+      }
       const state = useFarmStore.getState();
       if (state.onboarded) {
         // Already onboarded on this phone before verifying: send the saved profile now.
@@ -97,10 +118,10 @@ export function VerifyPhoneScreen() {
 
   return (
     <ScreenContainer showBack>
-      {returnBack ? null : <StepProgress step={2} />}
-      <ScreenTitle icon={Smartphone}>{t('verifyPhone.title')}</ScreenTitle>
+      {returnBack || loginMode ? null : <StepProgress step={2} />}
+      <ScreenTitle icon={Smartphone}>{t(loginMode ? 'verifyPhone.loginTitle' : 'verifyPhone.title')}</ScreenTitle>
       <Text variant="body" color={theme.color.text.muted}>
-        {t('verifyPhone.subtitle')}
+        {t(loginMode ? 'verifyPhone.loginSubtitle' : 'verifyPhone.subtitle')}
       </Text>
 
       <TextField
@@ -154,7 +175,18 @@ export function VerifyPhoneScreen() {
 
       {errorKey ? <Notice icon={TriangleAlert} message={t(errorKey)} /> : null}
 
-      <Button label={t('verifyPhone.skip')} variant="soft" disabled={busy} onPress={proceed} />
+      {noAccount ? (
+        <>
+          <Notice icon={TriangleAlert} message={t('verifyPhone.noAccount')} />
+          <Button
+            label={t('verifyPhone.registerNow')}
+            trailingIcon={ArrowRight}
+            onPress={() => navigation.navigate('Language')}
+          />
+        </>
+      ) : null}
+
+      {loginMode ? null : <Button label={t('verifyPhone.skip')} variant="soft" disabled={busy} onPress={proceed} />}
     </ScreenContainer>
   );
 }

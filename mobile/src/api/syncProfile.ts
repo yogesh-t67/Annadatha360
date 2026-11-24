@@ -6,7 +6,7 @@ import type { Farm, FarmProfile } from '../store/farmStore';
 import { districtList, getDistrict, STATE_CODE } from '../data/farm';
 import type { CropKey, DistrictKey, StageKey } from '../data/farm';
 import { ApiError } from './client';
-import { createField, deleteField, updateField, updateMe } from './endpoints';
+import { createField, deleteField, getFields, updateField, updateMe } from './endpoints';
 import { hasSession } from './tokens';
 import type { Farmer, GrowthStage, Language } from './types';
 
@@ -52,6 +52,39 @@ export function localProfileFromServer(farmer: Farmer): Partial<Omit<FarmProfile
     villageCode: farmer.village_code ?? null,
     ...(farmer.primary_crop ? { crop: farmer.primary_crop.code as CropKey } : {}),
   };
+}
+
+const STAGE_FROM_SERVER: Partial<Record<GrowthStage, StageKey>> = {
+  sowing: 'sowing',
+  vegetative: 'growing',
+  flowering: 'flowering',
+  maturity: 'harvest',
+};
+
+/**
+ * Logging in to an existing account (new phone, reinstalled app): the server's profile and farms replace whatever
+ * this phone had. Farms keep their server ids, so later syncs update them instead of making copies.
+ */
+export async function restoreFromServer(farmer: Farmer): Promise<void> {
+  const fields = await getFields();
+  const store = useFarmStore.getState();
+  store.update(localProfileFromServer(farmer));
+  if (fields.length === 0) return;
+  const farms: Farm[] = fields.map((f) => ({
+    id: `farm-s${f.id}`,
+    name: f.name,
+    crop: (f.crop?.code ?? farmer.primary_crop?.code ?? store.crop) as CropKey,
+    acres: String(f.acreage),
+    stage: (f.growth_stage && STAGE_FROM_SERVER[f.growth_stage]) || 'growing',
+    serverId: f.id,
+  }));
+  useFarmStore.setState({
+    farms,
+    activeFarmId: farms[0].id,
+    crop: farms[0].crop,
+    acres: farms[0].acres,
+    stage: farms[0].stage,
+  });
 }
 
 /**

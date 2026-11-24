@@ -60,7 +60,7 @@ export function WelcomeScreen() {
         {t('welcome.mottoBody')}
       </Text>
 
-      <Button label={t('common.getStarted')} trailingIcon={ArrowRight} onPress={() => navigation.navigate('Language')} />
+      <Button label={t('common.getStarted')} trailingIcon={ArrowRight} onPress={() => navigation.navigate('Start')} />
       {__DEV__ ? <Button label="Admin login" variant="soft" onPress={() => navigation.navigate('IdScanTest')} /> : null}
     </ScreenContainer>
   );

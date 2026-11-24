@@ -1,3 +1,4 @@
+import { markPhoneVerifiedForRegistration } from '../../api/tokens';
 import React, { useEffect, useState } from 'react';
 import { Alert, BackHandler, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -110,7 +111,13 @@ export function ConfirmProfileScreen() {
             return;
           }
         }
-        navigation.replace('FarmLocation');
+        if (state.onboarded || state.name.trim()) {
+          navigation.replace('FarmLocation');
+        } else {
+          // Came in through Login, so registration hasn't asked their name yet: from the start (phone already verified).
+          markPhoneVerifiedForRegistration();
+          navigation.replace('Language');
+        }
       })
       .catch((e) => setErrorKey(errorMessageKey(e)))
       .finally(() => setBusy(null));

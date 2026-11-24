@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { StartScreen } from '../screens/onboarding/StartScreen';
 import { WelcomeScreen } from '../screens/onboarding/WelcomeScreen';
 import { LanguageScreen } from '../screens/onboarding/LanguageScreen';
 import { FarmerProfileScreen } from '../screens/onboarding/FarmerProfileScreen';
@@ -18,6 +19,7 @@ export function RootNavigator({ onboarded }: { onboarded: boolean }) {
   return (
     <Stack.Navigator initialRouteName={onboarded ? 'Main' : 'Welcome'} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
+      <Stack.Screen name="Start" component={StartScreen} />
       <Stack.Screen name="Language" component={LanguageScreen} />
       <Stack.Screen name="FarmerProfile" component={FarmerProfileScreen} />
       <Stack.Screen name="VerifyPhone" component={VerifyPhoneScreen} />

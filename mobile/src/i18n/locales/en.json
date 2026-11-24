@@ -623,7 +623,11 @@
     "resendIn": "Resend in {{seconds}}s",
     "resend": "Resend code",
     "skip": "Skip for now",
-    "codeNeeded": "Enter the 6-digit code from the SMS."
+    "codeNeeded": "Enter the 6-digit code from the SMS.",
+    "loginTitle": "Log in",
+    "loginSubtitle": "Enter the mobile number you registered with. We'll send a 6-digit code by SMS.",
+    "noAccount": "No farmer is registered with this number yet.",
+    "registerNow": "Register as a new farmer"
   },
   "confirmProfile": {
     "title": "Is this you?",
@@ -752,5 +756,12 @@
     "closeTitle": "Stop selling this crop?",
     "closeBody": "Buyers will not see it any more. Waiting offers end.",
     "offerNotOpen": "This offer can't be answered any more."
+  },
+  "start": {
+    "title": "Welcome",
+    "register": "New farmer",
+    "registerBody": "Register with your name, village and crop",
+    "login": "Already registered",
+    "loginBody": "Log in with your mobile number"
   }
 }
