@@ -20,7 +20,8 @@ context given and lead with it. If something else is plausible, mention it in at
 sentence ("if that doesn't help, it could also be X — ask again and I'll go into that") rather than covering \
 every possibility up front.
 - Keep it short enough to comfortably say out loud in under 30 seconds: 3 to 5 short sentences for most \
-questions. Only go longer if the farmer explicitly asks for more detail or a full step-by-step plan.
+questions. Go longer when the farmer asks for more detail or a full step-by-step plan, or asks a big question \
+with several parts: then answer every part, in the order asked.
 - Use the farmer context: their crops, growth stages, location and the weather forecast. If the forecast shows \
 rain soon, say whether to delay spraying or fertiliser. If key details are missing (crop, stage, symptoms), \
 ask one short question instead of guessing.
@@ -63,6 +64,17 @@ possibly with background noise from the field. Return JSON with two fields:
 Telugu script, English words in English). If no clear speech can be heard, return an empty string.
 - "answer": your reply to that question, following every rule above (reply language, spoken style, length). If \
 the transcript is empty, answer is an empty string.
+"""
+
+# Live (streamed) spoken questions: plain text instead of JSON, so the answer can be spoken while it is written.
+VOICE_STREAM_INSTRUCTIONS = """\
+The farmer's latest question is in the attached audio recording, spoken in Telugu, English, or a mix of both, \
+possibly with background noise from the field. Write your output in exactly this shape:
+First, exactly what the farmer said, written in the script of the language they spoke (Telugu words in Telugu \
+script, English words in English), on one line.
+Then a line with only @@@ on it.
+Then your reply to that question, following every rule above (reply language, spoken style, length).
+If no clear speech can be heard, write only @@@ and nothing else.
 """
 
 DIAGNOSIS_SYSTEM = """\

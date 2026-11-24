@@ -8,8 +8,11 @@ The adapter speaks Gemini's OpenAI-compatible endpoint and returns responses sha
 so the chat and diagnosis code don't change.
 """
 
+import json
 import logging
 import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 import httpx
@@ -43,6 +46,15 @@ def _to_openai_content(content):
     return parts
 
 
+@dataclass
+class StreamDone:
+    """Last item of GeminiClient.stream(): which model answered and the tokens it used."""
+
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
 class _TryNextModel(Exception):
     """This model is out of quota or overloaded right now; the next model in the chain may still work."""
 
@@ -61,6 +73,9 @@ class GeminiClient:
     OVERLOAD_SKIP_SECONDS = 60
     # Per model. Answers take 2-15 s; a model still silent after this is stuck, and the next one is tried.
     MODEL_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
+    # Streaming: the gap allowed between pieces. A working model sends its first words in 1-5 s, so a model silent
+    # for 12 s is stuck and the next one is tried — instead of waiting 30 s for a whole answer that never comes.
+    STREAM_TIMEOUT = httpx.Timeout(12.0, connect=10.0, write=30.0)
 
     def __init__(
         self, api_key: str, model: str | list[str] | tuple[str, ...], base_url: str, http: httpx.Client | None = None
@@ -119,7 +134,7 @@ class GeminiClient:
                 log.warning("Gemini model %s unavailable; trying the next one", model)
         raise AppError(503, "ai_busy", "The AI assistant is busy. Try again in a minute.")
 
-    def _create_native(self, model, *, system_text, messages, max_tokens, output_config):
+    def _native_body(self, *, system_text, messages, max_tokens, output_config=None) -> dict:
         def parts(content):
             if isinstance(content, str):
                 return [{"text": content}]
@@ -145,7 +160,100 @@ class GeminiClient:
         if fmt and fmt.get("type") == "json_schema":
             body["generationConfig"]["responseMimeType"] = "application/json"
             body["generationConfig"]["responseJsonSchema"] = _strip_additional_properties(fmt["schema"])
+        return body
 
+    CONTINUE = (
+        "Your answer above was cut off. Continue it exactly where it stopped, mid-sentence if needed. Don't repeat "
+        "anything already said and don't add an introduction."
+    )
+    MAX_CONTINUATIONS = 2
+
+    def stream(
+        self, *, system: list[dict] | None, messages: list[dict], max_tokens: int, models: list[str] | None = None
+    ) -> Iterator["str | StreamDone"]:
+        """Yield the answer as the model writes it (text pieces), then one StreamDone.
+
+        A model that is busy (429/503) or silent before its first words is skipped and the next one tried. The free
+        tier sometimes ends a stream mid-answer (no finish reason) or drops it: then the model is asked to continue
+        from where it stopped, so the farmer hears one complete answer.
+        """
+        system_text = "\n\n".join(b["text"] for b in system or [] if b.get("type") == "text")
+        body = self._native_body(system_text=system_text, messages=messages, max_tokens=max_tokens)
+        chain = list(dict.fromkeys(models or self.models))
+        now = time.monotonic()
+        left = [m for m in chain if self._skip_until.get(m, 0) <= now] or chain[-1:]
+        auth = {"x-goog-api-key": self.api_key}
+        written, tokens_in, tokens_out, continuations = "", 0, 0, 0
+        while left:
+            model = left[0]
+            request = body
+            if written:
+                request = {
+                    **body,
+                    "contents": body["contents"]
+                    + [
+                        {"role": "model", "parts": [{"text": written}]},
+                        {"role": "user", "parts": [{"text": self.CONTINUE}]},
+                    ],
+                }
+            url = f"{self.native_base}/models/{model}:streamGenerateContent?alt=sse"
+            finished, got, failed = False, False, False
+            try:
+                with self.http.stream("POST", url, json=request, headers=auth, timeout=self.STREAM_TIMEOUT) as res:
+                    if res.status_code in (429, 503):
+                        res.read()
+                        log.warning("Gemini %s busy (%s); trying the next model", model, res.status_code)
+                        skip = self.QUOTA_SKIP_SECONDS if res.status_code == 429 else self.OVERLOAD_SKIP_SECONDS
+                        self._skip_until[model] = time.monotonic() + skip
+                        left.pop(0)
+                        continue
+                    if res.status_code >= 400:
+                        res.read()
+                        log.error("Gemini %s error %s: %s", model, res.status_code, res.text[:300])
+                        left.pop(0)
+                        continue
+                    usage: dict = {}
+                    for line in res.iter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        chunk = json.loads(line[5:])
+                        usage = chunk.get("usageMetadata") or usage
+                        for candidate in chunk.get("candidates") or []:
+                            finished = finished or bool(candidate.get("finishReason"))
+                            for part in (candidate.get("content") or {}).get("parts", []):
+                                if part.get("text") and not part.get("thought"):
+                                    got = True
+                                    written += part["text"]
+                                    yield part["text"]
+                    tokens_in += usage.get("promptTokenCount", 0)
+                    tokens_out += usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
+            except (httpx.HTTPError, ValueError) as exc:
+                log.warning("Gemini %s silent or failed (%s)", model, exc)
+                failed = True
+                if not got:
+                    self._skip_until[model] = time.monotonic() + self.OVERLOAD_SKIP_SECONDS
+                    left.pop(0)
+                    continue
+            if finished:
+                yield StreamDone(model, tokens_in, tokens_out)
+                return
+            if not written:  # ended without a word or a finish reason
+                left.pop(0)
+                continue
+            if continuations == self.MAX_CONTINUATIONS:
+                log.error("Gemini answer still cut off after %d continuations; sending what we have", continuations)
+                yield StreamDone(model, tokens_in, tokens_out)
+                return
+            continuations += 1
+            log.warning("Gemini %s cut off after %d chars; asking it to continue", model, len(written))
+            if failed:  # a dropped connection: try the next model (the same one stays first if it's the last)
+                left = left[1:] or left
+        raise AppError(503, "ai_busy", "The AI assistant is busy. Try again in a minute.")
+
+    def _create_native(self, model, *, system_text, messages, max_tokens, output_config):
+        body = self._native_body(
+            system_text=system_text, messages=messages, max_tokens=max_tokens, output_config=output_config
+        )
         data = self._post(self.native_url(model), body, native=True)
         candidate = (data.get("candidates") or [{}])[0]
         text = "".join(

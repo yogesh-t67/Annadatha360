@@ -159,7 +159,7 @@ function releasePlayer() {
   }
 }
 
-function useServerVoice(language: string, voiceOverride?: string): boolean {
+function serverVoiceFor(language: string, voiceOverride?: string): boolean {
   if (language !== 'te' || voiceOverride) return false;
   // A phone voice picked in Settings wins; otherwise Telugu uses the server's male voice.
   return !useFarmStore.getState().voiceIds?.te;
@@ -178,6 +178,7 @@ function speakOnPhone(
   finished: () => void,
   voiceOverride?: string,
   plainVoice = false,
+  onStarted?: () => void,
 ) {
   const mine = seq;
   const { voice, pitch } = plainVoice
@@ -191,7 +192,7 @@ function speakOnPhone(
     if (abandoned || plainVoice || mine !== seq || (voice === undefined && pitch === 1)) return false;
     abandoned = true;
     Speech.stop();
-    speakOnPhone(text, language, finished, undefined, true);
+    speakOnPhone(text, language, finished, undefined, true, onStarted);
     return true;
   };
   const timer = setTimeout(() => {
@@ -207,6 +208,7 @@ function speakOnPhone(
       started = true;
       clearTimeout(timer);
       setPhase('playing');
+      onStarted?.();
     },
     onDone: () => {
       clearTimeout(timer);
@@ -270,12 +272,29 @@ let abortPlayback: (() => void) | null = null;
 /** How long to wait for the server's first part before switching to the phone voice. */
 const FIRST_PART_WAIT_MS = 8_000;
 
-/** Play one audio file; resolves true when it finished, false if it was stopped or replaced. */
-function playUrl(uri: string, mine: number): Promise<boolean> {
+/**
+ * Play one audio file; resolves true when it finished, false if it was stopped or replaced. With `onStart` (called
+ * once, when the sound starts): if it hasn't started within `startWaitMs`, it gives up and resolves 'failed'.
+ */
+function playUrl(
+  uri: string,
+  mine: number,
+  onStart?: () => void,
+  startWaitMs = 6_000,
+): Promise<boolean | 'failed'> {
   return new Promise((resolve) => {
     releasePlayer();
     if (mine !== seq) return resolve(false); // stopped or replaced meanwhile: never start a second voice
     abortPlayback = () => resolve(false);
+    let started = false;
+    const startTimer = onStart
+      ? setTimeout(() => {
+          if (started || mine !== seq) return;
+          releasePlayer();
+          abortPlayback = null;
+          resolve('failed');
+        }, startWaitMs)
+      : undefined;
     const p = createAudioPlayer({ uri, headers: { 'ngrok-skip-browser-warning': '1' } });
     player = p;
     peak = 0.05;
@@ -296,7 +315,14 @@ function playUrl(uri: string, mine: number): Promise<boolean> {
         if (player === p) releasePlayer();
         return resolve(false);
       }
-      if (status.playing) setPhase('playing');
+      if (status.playing) {
+        setPhase('playing');
+        if (!started) {
+          started = true;
+          clearTimeout(startTimer);
+          onStart?.();
+        }
+      }
       if (status.didJustFinish) {
         releasePlayer();
         abortPlayback = null;
@@ -371,13 +397,99 @@ export function speak(
   };
   owner = ownerId ?? null; // after stopSpeaking(), which cleared the old owner
   setPhase('preparing'); // right away, so Stop shows from the tap (the phone voice takes a moment to start)
-  if (!useServerVoice(language, voiceOverride)) {
+  if (!serverVoiceFor(language, voiceOverride)) {
     speakOnPhone(text, language, finished, voiceOverride);
     return;
   }
   speakFromServer(text, language, mine, finished).then((ok) => {
     if (!ok && mine === seq) speakOnPhone(text, language, finished);
   });
+}
+
+/** True when answers in this language are spoken with the server's natural voice (else the phone's voice). */
+export function usesServerVoice(language: string): boolean {
+  return serverVoiceFor(language);
+}
+
+export interface LivePart {
+  text: string;
+  /** The server's voice for this part, or null: the phone says it. */
+  audioUrl: string | null;
+}
+
+export interface LiveAnswer {
+  add: (part: LivePart) => void;
+  /** No more parts will come. */
+  end: () => void;
+}
+
+/**
+ * A live answer: parts arrive one by one and are spoken in order. Each part's text is handed to `show` exactly when
+ * its voice starts, so the farmer reads what they hear. With `speak` off, or once the voice is stopped (Stop
+ * button, leaving the screen, another voice), every part's text is shown straight away and nothing more is said.
+ */
+export function startLiveAnswer(
+  language: string,
+  show: (text: string) => void,
+  opts: { speak: boolean; ownerId?: number },
+): LiveAnswer {
+  const queue: LivePart[] = [];
+  let ended = false;
+  let busy = false;
+  let mine = -1;
+  if (opts.speak) {
+    stopSpeaking();
+    mine = ++seq;
+    owner = opts.ownerId ?? null;
+    setPhase('preparing'); // the avatar thinks until the first part's voice starts
+    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => undefined);
+  }
+  const silent = () => !opts.speak || mine !== seq;
+  const next = () => {
+    if (silent()) {
+      while (queue.length) show(queue.shift()!.text);
+      return;
+    }
+    if (busy) return;
+    const part = queue.shift();
+    if (!part) {
+      setPhase(ended ? 'idle' : 'preparing'); // between parts: think (mouth still) until the next one arrives
+      return;
+    }
+    busy = true;
+    let shown = false;
+    const reveal = () => {
+      if (!shown) {
+        shown = true;
+        show(part.text);
+      }
+    };
+    const after = () => {
+      reveal(); // also when it never started (stopped, failed): the words must not go missing
+      busy = false;
+      next();
+    };
+    const onPhone = () => speakOnPhone(part.text, language, after, undefined, false, reveal);
+    if (!part.audioUrl) {
+      onPhone();
+      return;
+    }
+    const { API_BASE_URL } = require('../api/config') as typeof import('../api/config');
+    playUrl(API_BASE_URL.replace(/\/api\/v1$/, '') + part.audioUrl, mine, reveal).then((result) => {
+      if (result === 'failed' && mine === seq) onPhone();
+      else after();
+    });
+  };
+  return {
+    add: (part) => {
+      queue.push(part);
+      next();
+    },
+    end: () => {
+      ended = true;
+      next();
+    },
+  };
 }
 
 export function stopSpeaking(): void {

@@ -26,12 +26,11 @@ import { Notice } from '../../components/Notice';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { AskStackParamList } from '../../navigation/types';
 import { activeFarm, useFarmStore } from '../../store/farmStore';
-import { askAssistant, askAssistantVoice } from '../../api/endpoints';
-import { ApiError } from '../../api/client';
+import { askAssistantLive, LiveEvent } from '../../api/endpoints';
+import { ApiError, StreamHandle } from '../../api/client';
 import { errorMessageKey } from '../../api/errorMessage';
 import { useSession } from '../../api/useSession';
-import type { AskOut } from '../../api/types';
-import { stopSpeaking, useVoicePhase } from '../../voice/speech';
+import { LivePart, stopSpeaking, usesServerVoice, useVoicePhase } from '../../voice/speech';
 import { useScreenVoice } from '../../voice/useScreenVoice';
 import { AvatarMood, AvatarState, FarmerAvatar } from '../../components/FarmerAvatar';
 import { AdCarousel } from '../../components/AdCarousel';
@@ -88,32 +87,61 @@ export function VoiceAssistantScreen() {
   // Re-checked on focus: the farmer may have just come back from verifying their phone.
   const { needsVerify, refresh } = useSession();
   /** The last question sent (typed or recorded), so "Try again" can send it again after an error. */
-  const [lastSend, setLastSend] = useState<(() => Promise<AskOut>) | null>(null);
-
-  const readAloud = voice.say;
+  type Question = { text: string; newThread?: boolean } | { recordingUri: string };
+  const [lastSend, setLastSend] = useState<Question | null>(null);
+  /** The answer's parts with their voices, so Listen replays them without making the voice again. */
+  const liveParts = useRef<LivePart[]>([]);
+  const liveStream = useRef<StreamHandle | null>(null);
+  useEffect(() => () => liveStream.current?.cancel(), []);
 
   /** Last question that got an answer; re-asked when the farmer switches language. */
   const lastAsked = useRef<string | null>(null);
   /** Set when the question came from a "common question" chip, so it can be re-translated. */
   const [chipKey, setChipKey] = useState<string | null>(null);
 
-  /** Shared by typed and spoken questions: send, show "You asked", show + read the answer. */
+  /**
+   * Shared by typed and spoken questions. The answer arrives live, part by part: each part's words appear on screen
+   * when its voice starts (voice on), so the farmer hears and reads the same thing at the same time.
+   */
   const run = useCallback(
-    async (send: () => Promise<AskOut>) => {
+    async (question: Question) => {
       // Signed out: the "Verify phone" card shows. Offline: send anyway and show "No internet" + Try again.
       if ((await refresh()) === 'signedOut') return;
-      setLastSend(() => send);
+      setLastSend(question);
       stopSpeaking();
+      liveStream.current?.cancel();
       setAsking(true);
       setErrorKey(null);
       setAnswer(null);
+      liveParts.current = [];
+      const parts = liveParts.current;
+      const player = voice.live((text) => setAnswer((shown) => (shown ? `${shown} ${text}` : text)), voiceEnabled);
+      let failed: Extract<LiveEvent, { type: 'error' }> | null = null;
+      const stream = askAssistantLive(
+        'text' in question ? { text: question.text } : question,
+        {
+          threadId: 'text' in question && question.newThread ? undefined : threadId,
+          fieldId,
+          voice: voiceEnabled && usesServerVoice(i18n.language),
+        },
+        (event) => {
+          if (event.type === 'heard') setAsked(event.text);
+          else if (event.type === 'part') {
+            const part = { text: event.text, audioUrl: event.audio_url };
+            parts.push(part);
+            player.add(part);
+          } else if (event.type === 'done') {
+            setThreadId(event.thread.id);
+            lastAsked.current = event.message.content;
+            setAsked(event.message.content);
+          } else if (event.type === 'error') failed = event;
+        },
+      );
+      liveStream.current = stream;
       try {
-        const res = await send();
-        setThreadId(res.thread.id);
-        lastAsked.current = res.message.content;
-        setAsked(res.message.content);
-        setAnswer(res.reply.content);
-        if (voiceEnabled) readAloud(res.reply.content);
+        await stream.done;
+        const error = failed as Extract<LiveEvent, { type: 'error' }> | null;
+        if (error) throw new ApiError(503, error.code, error.message);
       } catch (e) {
         if (e instanceof ApiError && e.code === 'voice_not_supported') {
           setDeviceSpeech(true);
@@ -122,10 +150,12 @@ export function VoiceAssistantScreen() {
           setErrorKey(errorMessageKey(e));
         }
       } finally {
+        player.end();
+        if (liveStream.current === stream) liveStream.current = null;
         setAsking(false);
       }
     },
-    [voiceEnabled, readAloud, refresh],
+    [voiceEnabled, voice, refresh, threadId, fieldId, i18n.language],
   );
 
   const ask = useCallback(
@@ -133,9 +163,9 @@ export function VoiceAssistantScreen() {
       const q = text.trim();
       if (!q || asking) return;
       setAsked(q);
-      return run(() => askAssistant(q, opts.newThread ? undefined : threadId, fieldId));
+      return run({ text: q, newThread: opts.newThread });
     },
-    [asking, threadId, fieldId, run],
+    [asking, run],
   );
 
   // Main path: record → the AI hears the audio directly (one step, good with Telugu).
@@ -143,7 +173,7 @@ export function VoiceAssistantScreen() {
     setAsked(null);
     setQuestion('');
     setChipKey(null);
-    run(() => askAssistantVoice(uri, threadId, fieldId));
+    run({ recordingUri: uri });
   });
 
   // Fallback path: on-device speech-to-text, then a typed question.
@@ -192,15 +222,22 @@ export function VoiceAssistantScreen() {
   }, [i18n.language]);
 
   const listening = deviceSpeech ? speech.listening : recorder.recording;
-  const micState: MicState = listening ? 'listening' : asking ? 'thinking' : speaking ? 'speaking' : 'idle';
   // Avatar follows the same lifecycle; "speaking" comes from the actual audio (starts when the voice does).
   const voicePhase = useVoicePhase(); // 'preparing' while the Telugu server voice is generated
+  // "Speaking" only while sound plays (it wins over thinking: the answer is spoken while later parts still arrive).
+  const micState: MicState = listening
+    ? 'listening'
+    : speaking && voicePhase === 'playing'
+      ? 'speaking'
+      : asking || speaking
+        ? 'thinking'
+        : 'idle';
   const avatarState: AvatarState = listening
     ? 'listening'
-    : asking || voicePhase === 'preparing'
-      ? 'thinking'
-      : voicePhase === 'playing'
-        ? 'speaking'
+    : voicePhase === 'playing'
+      ? 'speaking'
+      : asking || voicePhase === 'preparing'
+        ? 'thinking'
         : 'idle';
   // Reaction after a turn: nothing heard → confused; error/busy → concerned; a normal answer → agree.
   const micErrorShown = deviceSpeech ? speech.error : recorder.error;
@@ -218,8 +255,8 @@ export function VoiceAssistantScreen() {
       else recorder.stop(); // sends the recording
       return;
     }
-    if (micState === 'speaking') {
-      voice.stop();
+    if (speaking) {
+      voice.stop(); // also between parts of a live answer: the rest of its words still appear
       return;
     }
     if (micState === 'thinking') return;
@@ -259,7 +296,7 @@ export function VoiceAssistantScreen() {
           mood={avatarMood}
           size={120}
           onPress={onMicPress}
-          disabled={asking}
+          disabled={asking && !speaking}
           accessibilityLabel={status}
         />
         <Text
@@ -334,7 +371,7 @@ export function VoiceAssistantScreen() {
             icon={speaking ? Square : Volume2}
             variant="soft"
             compact
-            onPress={() => voice.toggle(answer)}
+            onPress={() => (liveParts.current.length ? voice.replay(liveParts.current) : voice.toggle(answer))}
           />
           <Button label={t('voice.viewDiagnosis')} variant="secondary" compact trailingIcon={ArrowRight} onPress={() => open('Diagnosis')} />
         </Card>

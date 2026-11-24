@@ -65,6 +65,14 @@ class Settings(BaseSettings):
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
     ]
+    # Live answers (the farmer is waiting, voice + text arrive piece by piece): fastest models first. Measured
+    # 2026-11-24: the lite models start answering in 1-5 s while the bigger flash models were often overloaded.
+    gemini_live_models: list[str] = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-3.8-flash",
+    ]
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     ai_model: str = "claude-opus-5-5"
     ai_chat_effort: str = "low"

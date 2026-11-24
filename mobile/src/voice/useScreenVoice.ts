@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 
-import { speak, stopSpeaking, useIsOwnVoice, voiceOwner } from './speech';
+import { LivePart, speak, startLiveAnswer, stopSpeaking, useIsOwnVoice, voiceOwner } from './speech';
 
 let nextId = 1;
 
@@ -42,5 +42,26 @@ export function useScreenVoice() {
 
   const toggle = useCallback((text: string) => (speaking ? stop() : say(text)), [speaking, stop, say]);
 
-  return { speaking, say, stop, toggle };
+  /**
+   * Start a live answer (see startLiveAnswer): each part's text goes to `show` when its voice starts. Spoken only
+   * while this screen is showing and `speakAloud` is on; otherwise the text is shown as it arrives.
+   */
+  const live = useCallback(
+    (show: (text: string) => void, speakAloud: boolean) =>
+      startLiveAnswer(i18n.language, show, { speak: speakAloud && focused.current, ownerId: id.current }),
+    [i18n.language],
+  );
+
+  /** Say a finished live answer again, reusing its parts' voices (no new voice requests). */
+  const replay = useCallback(
+    (parts: LivePart[]) => {
+      if (speaking) return stop();
+      const player = live(() => undefined, true);
+      parts.forEach(player.add);
+      player.end();
+    },
+    [speaking, stop, live],
+  );
+
+  return { speaking, say, stop, toggle, live, replay };
 }

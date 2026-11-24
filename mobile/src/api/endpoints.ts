@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, streamApi } from './client';
 import { AI_TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from './config';
 import { clearTokens, getRefreshToken, saveTokens } from './tokens';
 import type {
@@ -312,6 +312,39 @@ export function askAssistantVoice(recordingUri: string, threadId?: number, field
   if (threadId) form.append('thread_id', String(threadId));
   else if (fieldId !== undefined) form.append('field_id', String(fieldId));
   return api<AskOut>('/assistant/voice', { method: 'POST', body: form, timeoutMs: AI_TIMEOUT_MS });
+}
+
+/** One event of a live answer (backend services/ai/live_answer.py). */
+export type LiveEvent =
+  | { type: 'heard'; text: string }
+  | { type: 'part'; text: string; audio_url: string | null }
+  | ({ type: 'done' } & AskOut)
+  | { type: 'error'; code: string; message: string };
+
+/**
+ * Ask and get the answer live: parts arrive one by one, each with its voice (`voice`: the server's natural voice;
+ * otherwise audio_url is null and the phone speaks). A spoken question (`recordingUri`) first gets "heard".
+ */
+export function askAssistantLive(
+  question: { text: string } | { recordingUri: string },
+  opts: { threadId?: number; fieldId?: number; voice: boolean },
+  onEvent: (event: LiveEvent) => void,
+) {
+  const { threadId, fieldId, voice } = opts;
+  if ('text' in question) {
+    return streamApi(
+      `/assistant/messages/stream?voice=${voice}`,
+      { message: question.text, thread_id: threadId ?? null, field_id: threadId ? null : (fieldId ?? null) },
+      onEvent,
+      AI_TIMEOUT_MS,
+    );
+  }
+  const form = new FormData();
+  form.append('audio', { uri: question.recordingUri, name: 'question.m4a', type: 'audio/mp4' } as unknown as Blob);
+  if (threadId) form.append('thread_id', String(threadId));
+  else if (fieldId !== undefined) form.append('field_id', String(fieldId));
+  form.append('voice', String(voice));
+  return streamApi('/assistant/voice/stream', form, onEvent, AI_TIMEOUT_MS);
 }
 
 export function askAssistant(message: string, threadId?: number, fieldId?: number) {

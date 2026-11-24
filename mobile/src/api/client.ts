@@ -48,7 +48,7 @@ function sendForm(url: string, method: Method, headers: Record<string, string>, 
   });
 }
 
-async function send(path: string, { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions) {
+async function requestHeaders(body: unknown, auth: boolean): Promise<Record<string, string>> {
   // The server follows the language the screen is showing (content, scheme text, AI replies).
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -56,12 +56,17 @@ async function send(path: string, { method = 'GET', body, auth = true, timeoutMs
     // Beta backend runs behind an ngrok tunnel; this skips ngrok's free-plan browser warning page.
     'ngrok-skip-browser-warning': '1',
   };
-  const isForm = body instanceof FormData;
-  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (auth) {
     const token = await getAccessToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
+  return headers;
+}
+
+async function send(path: string, { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS }: RequestOptions) {
+  const headers = await requestHeaders(body, auth);
+  const isForm = body instanceof FormData;
   if (isForm) return sendForm(`${API_BASE_URL}${path}`, method, headers, body, timeoutMs);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -98,6 +103,88 @@ function refreshSession(): Promise<boolean> {
     refreshing = null;
   });
   return refreshing;
+}
+
+export interface StreamHandle {
+  /** Resolves when the server has sent everything (or after cancel); rejects with ApiError. */
+  done: Promise<void>;
+  /** Stop listening (the farmer left the screen). */
+  cancel: () => void;
+}
+
+/**
+ * POST and read the reply as it arrives: newline-delimited JSON, one event per line, each handed to `onEvent`
+ * as soon as its line is complete. Uses XMLHttpRequest: React Native's XHR reports partial responses (onprogress),
+ * and it can send file parts. A 401 refreshes the session and tries once more.
+ */
+export function streamApi(path: string, body: unknown, onEvent: (event: any) => void, timeoutMs: number): StreamHandle {
+  let xhr: XMLHttpRequest | null = null;
+  let cancelled = false;
+  const attempt = (retried: boolean): Promise<void> =>
+    requestHeaders(body, true).then(
+      (headers) =>
+        new Promise<void>((resolve, reject) => {
+          if (cancelled) return resolve();
+          const req = new XMLHttpRequest();
+          xhr = req;
+          let used = 0; // characters of responseText already handed out
+          const drain = (final: boolean) => {
+            if (req.status !== 200) return;
+            const text = req.responseText ?? '';
+            let end = text.lastIndexOf('\n') + 1;
+            if (final) end = text.length;
+            if (end <= used) return;
+            const chunk = text.slice(used, end);
+            used = end;
+            for (const line of chunk.split('\n')) {
+              if (!line.trim() || cancelled) continue;
+              try {
+                onEvent(JSON.parse(line));
+              } catch (e) {
+                console.warn('Bad stream line', e);
+              }
+            }
+          };
+          req.open('POST', `${API_BASE_URL}${path}`);
+          for (const [k, v] of Object.entries(headers)) req.setRequestHeader(k, v);
+          req.timeout = timeoutMs;
+          req.onprogress = () => drain(false);
+          req.onload = () => {
+            if (cancelled) return resolve();
+            if (req.status === 200) {
+              drain(true);
+              return resolve();
+            }
+            if (req.status === 401 && !retried) {
+              refreshSession().then(
+                (ok) =>
+                  ok ? attempt(true).then(resolve, reject) : reject(new ApiError(401, 'unauthorized', 'Session expired')),
+                reject,
+              );
+              return;
+            }
+            let err: any = null;
+            try {
+              err = JSON.parse(req.responseText)?.error;
+            } catch {
+              // not JSON (e.g. a proxy error page)
+            }
+            reject(new ApiError(req.status, err?.code ?? 'http_error', err?.message ?? `HTTP ${req.status}`, err?.details));
+          };
+          req.ontimeout = () => reject(new ApiError(0, 'timeout', `Request timed out: POST ${path}`));
+          req.onerror = () =>
+            cancelled ? resolve() : reject(new ApiError(0, 'network_error', `Network error: POST ${path}`));
+          req.onabort = () => resolve();
+          req.send(body instanceof FormData ? body : JSON.stringify(body));
+        }),
+    );
+  return {
+    done: attempt(false),
+    cancel: () => {
+      cancelled = true;
+      xhr?.abort();
+    },
+  };
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {

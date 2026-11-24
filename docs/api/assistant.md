@@ -50,6 +50,30 @@ filter declines a request, the server automatically retries on Anthropic's recom
 
 `title` is the first line of the first message, cut to 60 characters.
 
+## Live answers: POST /assistant/messages/stream, POST /assistant/voice/stream
+
+The app's Ask screen uses these. The answer arrives part by part while the AI is still writing. Each part comes
+with its voice, so the app shows a part's words exactly when the avatar starts saying them. The first part
+(voice and text) arrives in about 5–10 s, even for long answers.
+
+- `/assistant/messages/stream?voice=true`: the same JSON body as `POST /assistant/messages`.
+- `/assistant/voice/stream`: multipart with the same fields as `POST /assistant/voice`, plus `voice=true|false`.
+- `voice=true` makes the server's natural (Telugu) voice for each part. With `false`, `audio_url` is `null` and
+  the phone speaks the part.
+
+Errors found before the answer starts (daily limit, budget, bad thread, …) are normal JSON errors. After that,
+the response is `200` with `Content-Type: application/x-ndjson`, one JSON event per line:
+
+```
+{"type": "heard", "text": "వరి పంటకు నీరు ఎప్పుడు?"}             spoken questions only: what the AI heard
+{"type": "part", "text": "…", "audio_url": "/api/v1/tts/audio/….wav"}  audio_url null: use the phone voice
+{"type": "done", "thread": {…}, "message": {…}, "reply": {…}}   same shape as POST /assistant/messages
+{"type": "error", "code": "ai_busy", "message": "…"}            no "done" follows
+```
+
+Codes in `error` events: `ai_busy`, `ai_unavailable`, `no_speech`, `ai_declined`. The old endpoints still work
+for older app versions.
+
 ## GET /assistant/threads
 
 **200** — this farmer's threads, most recently active first: `[ { id, title, field_id, created_at, updated_at } ]`.
