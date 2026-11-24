@@ -5,10 +5,12 @@ export interface AuthMethods {
   password: boolean;
   /** Mobile number + 6-digit SMS code. */
   otp: boolean;
+  /** Testing: register and log in with a name + password, no mobile number. */
+  name: boolean;
 }
 
 /** What the app assumes when the server can't be asked: today's SMS-code screens. */
-const FALLBACK: AuthMethods = { password: false, otp: true };
+const FALLBACK: AuthMethods = { password: false, otp: true, name: false };
 
 let known: AuthMethods | null = null;
 let pending: Promise<AuthMethods> | null = null;
@@ -21,7 +23,7 @@ export function authMethods(): Promise<AuthMethods> {
   if (known) return Promise.resolve(known);
   pending ??= getAuthMethods()
     .then((m) => {
-      known = { password: m.password === true, otp: m.otp !== false };
+      known = { password: m.password === true, otp: m.otp !== false, name: m.name === true };
       return known;
     })
     .catch(() => FALLBACK)

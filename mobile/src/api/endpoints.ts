@@ -45,18 +45,25 @@ export async function verifyOtp(phone: string, code: string): Promise<LoginOut> 
 
 /** Which login the server offers: password (demo, no SMS yet) or the SMS code. See api/authMethods.ts. */
 export const getAuthMethods = () =>
-  api<{ password: boolean; otp: boolean }>('/auth/methods', { auth: false, timeoutMs: 8_000 });
+  api<{ password: boolean; otp: boolean; name?: boolean }>('/auth/methods', { auth: false, timeoutMs: 8_000 });
 
-/** Mobile number + password (demo servers). Tokens are saved like after the SMS code. */
-export async function passwordLogin(phone: string, password: string): Promise<LoginOut> {
-  const login = await api<LoginOut>('/auth/password/login', { method: 'POST', body: { phone, password }, auth: false });
-  await saveTokens(login);
-  return login;
+/**
+ * Password login (demo servers). `login` is a name (accounts made with name + password) or a mobile number; a
+ * valid number also goes as `phone`, which older servers expect. Tokens are saved like after the SMS code.
+ */
+export async function passwordLogin(login: string, password: string, phone?: string | null): Promise<LoginOut> {
+  const body = phone ? { phone, login, password } : { login, password };
+  const res = await api<LoginOut>('/auth/password/login', { method: 'POST', body, auth: false });
+  await saveTokens(res);
+  return res;
 }
 
-/** A new farmer account with a password (demo servers). 409 phone_registered: that number should log in. */
+/**
+ * A new farmer account with a password (demo servers). With `phone`: 409 phone_registered means that number should
+ * log in. Without (testing): the name is the login; 409 name_taken means pick another name.
+ */
 export async function passwordRegister(body: {
-  phone: string;
+  phone?: string;
   password: string;
   name?: string;
   preferred_language?: 'te' | 'en';

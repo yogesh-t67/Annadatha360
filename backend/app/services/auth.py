@@ -180,13 +180,38 @@ def _demo_enabled() -> None:
         raise AppError(403, "password_login_disabled", "Log in with the SMS code")
 
 
-def password_login(db: Session, phone: str, password: str) -> Farmer:
+NAME_ACCOUNT_PREFIX = "nm"  # placeholder `phone` of a name account (never a real number: those start with +91)
+
+
+def username_key(name: str) -> str:
+    """How a login name is stored and matched: case and extra spaces don't matter ("Ramesh  Kumar" = "ramesh kumar")."""
+    return " ".join(name.split()).casefold()
+
+
+def _looks_like_phone(text: str) -> bool:
+    compact = text.replace(" ", "").replace("-", "")
+    digits = sum(c.isdigit() for c in compact)
+    return digits >= 10 and digits >= len(compact) - 1  # digits, maybe a leading +
+
+
+def password_login(db: Session, phone: str | None, password: str, login: str | None = None) -> Farmer:
+    """`login` is a name (name accounts) or a mobile number; `phone` is the older field for the number."""
     from app.modules.iam.service import _hasher
 
     _demo_enabled()
-    farmer = db.scalar(select(Farmer).where(Farmer.phone == phone))
-    if farmer is None:
-        raise AppError(404, "no_account", "No farmer is registered with this number")
+    if phone is None and login and _looks_like_phone(login):
+        try:
+            phone = normalize_indian_mobile(login)
+        except ValueError as exc:
+            raise AppError(422, "invalid_phone", "Enter a valid 10-digit Indian mobile number") from exc
+    if phone is not None:
+        farmer = db.scalar(select(Farmer).where(Farmer.phone == phone))
+        if farmer is None:
+            raise AppError(404, "no_account", "No farmer is registered with this number")
+    else:
+        farmer = db.scalar(select(Farmer).where(Farmer.username == username_key(login or "")))
+        if farmer is None:
+            raise AppError(404, "no_account_name", "No farmer is registered with this name")
     if farmer.password_hash:
         try:
             ok = _hasher.verify(farmer.password_hash, password)
@@ -201,15 +226,27 @@ def password_login(db: Session, phone: str, password: str) -> Farmer:
     return farmer
 
 
-def password_register(db: Session, phone: str, password: str, name: str | None, language: str) -> Farmer:
+def password_register(db: Session, phone: str | None, password: str, name: str | None, language: str) -> Farmer:
+    """With a phone: a phone account. Without: a name account (testing only) - the name is the login."""
     from app.modules.iam.service import hash_password
 
     _demo_enabled()
-    if db.scalar(select(Farmer.id).where(Farmer.phone == phone)) is not None:
-        raise AppError(409, "phone_registered", "This number already has an account. Log in instead.")
+    display_name = " ".join((name or "").split()) or None
+    username = None
+    if phone is not None:
+        if db.scalar(select(Farmer.id).where(Farmer.phone == phone)) is not None:
+            raise AppError(409, "phone_registered", "This number already has an account. Log in instead.")
+    else:
+        username = username_key(display_name or "")
+        if not username:
+            raise AppError(422, "name_required", "Give your name")
+        if db.scalar(select(Farmer.id).where(Farmer.username == username)) is not None:
+            raise AppError(409, "name_taken", "This name is already used. Pick another or log in.")
+        phone = f"{NAME_ACCOUNT_PREFIX}{secrets.token_hex(6)}"
     farmer = Farmer(
         phone=phone,
-        name=(name or "").strip() or None,
+        username=username,
+        name=display_name,
         preferred_language=language,
         password_hash=hash_password(password),
     )

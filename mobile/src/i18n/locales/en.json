@@ -641,7 +641,10 @@
     "submit": "Login",
     "newFarmer": "New farmer?",
     "register": "Register",
-    "useSms": "Log in with SMS code"
+    "useSms": "Log in with SMS code",
+    "nameOrPhone": "Name or mobile number",
+    "nameOrPhoneNeeded": "Enter your name or mobile number.",
+    "subtitleName": "Your name (or mobile number) and password."
   },
   "createAccount": {
     "title": "Create your account",
@@ -650,7 +653,10 @@
     "confirm": "Password again",
     "tooShort": "Use at least 4 letters or numbers.",
     "mismatch": "The two passwords are not the same.",
-    "login": "Login"
+    "login": "Login",
+    "name": "Your name",
+    "nameNeeded": "Enter your name.",
+    "subtitleName": "You will log in with this name and password."
   },
   "confirmProfile": {
     "title": "Is this you?",
@@ -682,7 +688,9 @@
     "wrongPassword": "Wrong password. Please try again.",
     "accountBlocked": "This account is blocked. Please contact Annadata support.",
     "passwordLoginDisabled": "Password login is off. Log in with an SMS code.",
-    "phoneRegistered": "This number already has an account. Please log in."
+    "phoneRegistered": "This number already has an account. Please log in.",
+    "noAccountName": "No account with this name. Check the spelling or register.",
+    "nameTaken": "This name is already used. Add your village or surname, or log in."
   },
   "ads": {
     "sponsored": "Ad",

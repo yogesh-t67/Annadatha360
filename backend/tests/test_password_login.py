@@ -15,7 +15,7 @@ def demo(monkeypatch):
 
 
 def test_switched_off_by_default(client):
-    assert client.get("/api/v1/auth/methods").json() == {"password": False, "otp": True}
+    assert client.get("/api/v1/auth/methods").json() == {"password": False, "otp": True, "name": False}
     res = client.post(LOGIN, json={"phone": "9876543210", "password": "1234"})
     assert res.status_code == 403 and res.json()["error"]["code"] == "password_login_disabled"
 
@@ -57,3 +57,45 @@ def test_blocked(client, demo, db_session):
         db.add(Farmer(phone="+919876500002", name="X", blocked_at=utcnow()))
         db.commit()
     assert client.post(LOGIN, json={"phone": "9876500002", "password": "1234"}).status_code == 403
+
+
+# ---------- name + password accounts (testing: no phone number) ----------
+
+
+def test_register_and_login_with_a_name(client, demo, db_session):
+    assert client.get("/api/v1/auth/methods").json()["name"] is True
+    res = client.post(REGISTER, json={"name": "  Ramesh   Kumar ", "password": "kisan1", "preferred_language": "en"})
+    assert res.status_code == 201, res.text
+    assert res.json()["farmer"]["name"] == "Ramesh Kumar"
+    with db_session() as db:
+        farmer = db.query(Farmer).one()
+        assert farmer.username == "ramesh kumar" and farmer.phone.startswith("nm")
+    # case and extra spaces don't matter
+    ok = client.post(LOGIN, json={"login": "RAMESH kumar", "password": "kisan1"})
+    assert ok.status_code == 200, ok.text
+    assert client.post(LOGIN, json={"login": "ramesh kumar", "password": "1234"}).json()["error"]["code"] == (
+        "wrong_password"
+    )
+    assert client.post(LOGIN, json={"login": "Suresh", "password": "1234"}).json()["error"]["code"] == "no_account_name"
+
+
+def test_name_must_be_unique(client, demo):
+    assert client.post(REGISTER, json={"name": "Ravi", "password": "1111"}).status_code == 201
+    res = client.post(REGISTER, json={"name": "ravi", "password": "2222"})
+    assert res.status_code == 409 and res.json()["error"]["code"] == "name_taken"
+
+
+def test_name_or_phone_box_still_logs_in_phone_farmers(client, demo):
+    client.post(REGISTER, json={"phone": "9876543210", "password": "kisan1"})
+    assert client.post(LOGIN, json={"login": "98765 43210", "password": "kisan1"}).status_code == 200
+    assert client.post(LOGIN, json={"login": "+91 98765 43210", "password": "kisan1"}).status_code == 200
+
+
+def test_register_needs_a_phone_or_a_name(client, demo):
+    assert client.post(REGISTER, json={"password": "1234"}).status_code == 422
+    assert client.post(LOGIN, json={"password": "1234"}).status_code == 422
+
+
+def test_name_accounts_switched_off_by_default(client):
+    res = client.post(REGISTER, json={"name": "Ravi", "password": "1234"})
+    assert res.status_code == 403 and res.json()["error"]["code"] == "password_login_disabled"

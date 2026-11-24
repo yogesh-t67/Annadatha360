@@ -53,6 +53,10 @@ export function errorMessageKey(e: unknown, invalidKey = 'errors.invalidInput'):
       return 'errors.passwordLoginDisabled';
     case 'phone_registered':
       return 'errors.phoneRegistered';
+    case 'no_account_name':
+      return 'errors.noAccountName';
+    case 'name_taken':
+      return 'errors.nameTaken';
     default:
       return 'errors.generic';
   }

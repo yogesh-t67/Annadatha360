@@ -32,6 +32,7 @@ from app.modules.iam.permissions import P
 from app.schemas.common import normalize_indian_mobile
 from app.schemas.crop_history import CropRecordOut
 from app.services import crop_history
+from app.services.auth import NAME_ACCOUNT_PREFIX
 
 router = APIRouter(prefix="/erp/admin/farmers", tags=["erp-admin-farmers"])
 
@@ -48,6 +49,8 @@ def mask(phone: str) -> str:
     """+919876543210 → 98xxxxx210. Guests have no real number."""
     if phone.startswith(GUEST_PREFIX):
         return "Guest (no phone)"
+    if phone.startswith(NAME_ACCOUNT_PREFIX):
+        return "Test account (name login, no phone)"
     digits = phone[-10:]
     return f"{digits[:2]}xxxxx{digits[-3:]}"
 
@@ -75,7 +78,7 @@ def phone_of(f: Farmer) -> str:
     """The full number; "Guest (no phone)" for guests; "No login: <why>" for farmers imported without a phone."""
     if f.phone.startswith(importer.NO_LOGIN_PREFIX):
         return f"No login: {f.phone_note or 'no valid phone'}"
-    return mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone
+    return mask(f.phone) if f.phone.startswith((GUEST_PREFIX, NAME_ACCOUNT_PREFIX)) else f.phone
 
 
 def aadhaar_of(f: Farmer) -> str | None:

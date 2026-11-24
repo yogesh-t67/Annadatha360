@@ -26,6 +26,8 @@ export function usePhoneVerified(): boolean | null {
         if (status === 'signedOut') return active && setVerified(false);
         const me = await getMe();
         if (!active) return;
+        // Test accounts made with a name + password (placeholder "nm…") have no number to verify: no phone step.
+        if (me.phone.startsWith('nm')) return setVerified(null);
         const mobile = /^\+91[6-9]\d{9}$/.test(me.phone) ? me.phone.slice(3) : null;
         setVerified(mobile !== null);
         // The verified number is the account: show that one, even if another was typed on this phone.

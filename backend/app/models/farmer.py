@@ -40,6 +40,9 @@ class Farmer(TimestampMixin, Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Demo password login only (settings.demo_password_login). Argon2 hash; null → the demo default password.
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Demo only: a farmer who registered with a name instead of a phone logs in with this (lower case, single spaces;
+    # see services/auth.username_key). Their `phone` is then a placeholder starting with NAME_ACCOUNT_PREFIX.
+    username: Mapped[str | None] = mapped_column(String(60), unique=True, index=True)
     import_id: Mapped[int | None] = mapped_column(ForeignKey("farmer_imports.id", ondelete="SET NULL"))
 
     # Set by an Annadata admin. A blocked farmer can't log in or use the app until unblocked.

@@ -65,14 +65,15 @@ def logout(body: RefreshIn, db: DbSession):
 @router.get("/methods", response_model=AuthMethods)
 def methods():
     """How farmers log in on this server: the app shows the matching screens."""
-    return AuthMethods(password=get_settings().demo_password_login, otp=True)
+    demo = get_settings().demo_password_login
+    return AuthMethods(password=demo, otp=True, name=demo)
 
 
 @router.post("/password/login", response_model=LoginOut)
 def password_login(body: PasswordLogin, db: DbSession):
     """Demo only. A farmer without a password of their own (imported from a village list, or registered with OTP)
     logs in with the demo default password."""
-    farmer = auth_service.password_login(db, body.phone, body.password)
+    farmer = auth_service.password_login(db, body.phone, body.password, login=body.login)
     tokens = auth_service.issue_tokens(db, farmer.id)
     return LoginOut(**tokens, is_new_user=False, farmer=farmer_out(db, farmer))
 
