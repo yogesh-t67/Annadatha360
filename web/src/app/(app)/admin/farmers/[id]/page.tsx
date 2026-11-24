@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Ban, Eye, LogOut, Pencil, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Ban, Check, LogOut, Pencil, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -10,7 +10,8 @@ import { can, useMe } from "@/components/app-shell";
 import { Dialog } from "@/components/dialog";
 import { Alert, Badge, Button, Card, Field, SelectField, Spinner, TextAreaField } from "@/components/ui";
 import { api, ApiError, fetcher } from "@/lib/api";
-import { ago, day, type FarmerDetail, LANGUAGE_NAMES, STATE_NAMES } from "@/lib/farmers";
+import { ago, day, type FarmerDetail, LANGUAGE_NAMES, phoneText, STATE_NAMES, telHref } from "@/lib/farmers";
+import { loadCrops } from "@/lib/passport";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -40,13 +41,11 @@ export default function FarmerPage() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
   const { data: f, error, mutate } = useSWR<FarmerDetail>(`/admin/farmers/${id}`, fetcher);
-  const [phone, setPhone] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"edit" | "block" | "signout" | null>(null);
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
 
   const mayEdit = can(me, "farmers.edit");
-  const mayContact = can(me, "farmers.contact");
 
   async function act(path: string, body?: unknown, done?: string) {
     setFailure("");
@@ -57,14 +56,6 @@ export default function FarmerPage() {
       if (done) setNotice(done);
     } catch (e) {
       setFailure(e instanceof ApiError ? e.message : "Something went wrong.");
-    }
-  }
-
-  async function showPhone() {
-    try {
-      setPhone((await api<{ phone: string }>(`/admin/farmers/${id}/phone`, { method: "POST" })).phone);
-    } catch (e) {
-      setFailure(e instanceof ApiError ? e.message : "Couldn't show the number.");
     }
   }
 
@@ -83,9 +74,10 @@ export default function FarmerPage() {
             <h1 className="font-display text-h1 font-bold">{f.name || "No name yet"}</h1>
             {f.blocked && <Badge tone="danger">Blocked</Badge>}
             {f.guest && <Badge>Guest</Badge>}
+            {f.on_app ? <Badge tone="success">On the app</Badge> : <Badge tone="warning">Not on the app yet</Badge>}
           </div>
           <p className="mt-1 text-sm text-muted">
-            Joined {day(f.joined)} · last seen {ago(f.last_seen)} · signed in on {f.signed_in_phones} phone
+            {f.source === "import" ? "Added" : "Joined"} {day(f.joined)} · last seen {ago(f.last_seen)} · signed in on {f.signed_in_phones} phone
             {f.signed_in_phones === 1 ? "" : "s"}
           </p>
         </div>
@@ -122,23 +114,55 @@ export default function FarmerPage() {
         <Block title="Profile">
           <dl>
             <Row label="Phone">
-              <span className="inline-flex items-center gap-2">
-                {phone ?? f.phone}
-                {!phone && !f.guest && mayContact && (
-                  <button type="button" onClick={showPhone} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
-                    <Eye className="size-3.5" aria-hidden /> Show
-                  </button>
-                )}
-              </span>
+              {f.guest ? (
+                f.phone
+              ) : (
+                <a href={telHref(f.phone)} className="tabular-nums text-brand-700 hover:underline">
+                  {phoneText(f.phone)}
+                </a>
+              )}
             </Row>
+            <Row label="Aadhaar">
+              {f.aadhaar && (
+                <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
+                  {f.aadhaar}
+                  {f.aadhaar_valid === false && <Badge tone="warning">Check: fails the check digit, probably mistyped</Badge>}
+                </span>
+              )}
+            </Row>
+            <Row label="Card no.">{f.card_number}</Row>
+            <Row label="Family members">{f.family_members}</Row>
+            <Row label="Main crop">{f.primary_crop}</Row>
             <Row label="Village">{f.village}</Row>
             <Row label="Mandal">{f.mandal}</Row>
             <Row label="District">{f.district}</Row>
             <Row label="State">{f.state ? (STATE_NAMES[f.state] ?? f.state) : null}</Row>
-            <Row label="App language">{LANGUAGE_NAMES[f.language] ?? f.language}</Row>
-            <Row label="Main crop">{f.primary_crop}</Row>
+            <Row label="Village coordinator">
+              {f.coordinator_name && (
+                <>
+                  {f.coordinator_name}
+                  {f.coordinator_phone && (
+                    <>
+                      {" · "}
+                      <a href={telHref(f.coordinator_phone)} className="tabular-nums text-brand-700 hover:underline">
+                        {phoneText(f.coordinator_phone)}
+                      </a>
+                    </>
+                  )}
+                </>
+              )}
+            </Row>
+            <Row label="On the app">
+              {f.on_app ? (
+                <span className="inline-flex items-center gap-1 text-success">
+                  <Check className="size-4" aria-hidden /> Yes · {LANGUAGE_NAMES[f.language] ?? f.language}
+                </span>
+              ) : (
+                <span className="text-muted">Not yet</span>
+              )}
+            </Row>
+            <Row label="Source">{f.source === "import" ? `Imported${f.imported_from ? ` from ${f.imported_from}` : ""}` : "Signed up in the app"}</Row>
           </dl>
-          <p className="mt-2 text-micro text-muted">Farmers log in with a code sent to their phone. There is no password.</p>
         </Block>
 
         <Block title={`Farms (${f.counts.farms})`}>
@@ -170,6 +194,17 @@ export default function FarmerPage() {
           </div>
         </Block>
       </div>
+
+      {(f.problems || f.pesticide_company) && (
+        <div className="mt-4">
+          <Block title="From the Kisan Sabha list">
+            <dl>
+              <Row label="Problems reported">{f.problems && <span className="whitespace-pre-line">{f.problems}</span>}</Row>
+              <Row label="Pesticide company">{f.pesticide_company}</Row>
+            </dl>
+          </Block>
+        </div>
+      )}
 
       <div className="mt-4">
         <Block title={`Crop history (${f.counts.crop_history})`}>
@@ -242,12 +277,12 @@ export default function FarmerPage() {
       </div>
 
       <EditDialog
+        key={dialog === "edit" ? "open" : "closed"}
         open={dialog === "edit"}
         farmer={f}
         onClose={() => setDialog(null)}
         onSaved={async (updated, movedPhone) => {
           await mutate(updated, { revalidate: false });
-          setPhone(null);
           setDialog(null);
           setNotice(movedPhone ? "Saved. The account is on the new number; the old phone was signed out." : "Saved.");
         }}
@@ -318,7 +353,18 @@ function EditDialog({
     state: farmer.state ?? "",
     language: farmer.language,
     phone: "",
+    card_number: farmer.card_number ?? "",
+    family_members: farmer.family_members != null ? String(farmer.family_members) : "",
+    aadhaar: farmer.aadhaar ?? "",
+    primary_crop_code: farmer.primary_crop_code ?? "",
+    problems: farmer.problems ?? "",
+    pesticide_company: farmer.pesticide_company ?? "",
   });
+  const { data: crops = [] } = useSWR("rule-crops", loadCrops, { revalidateOnFocus: false });
+  const cropOptions = crops.map((c) => ({ value: c.code, label: c.name }));
+  if (farmer.primary_crop_code && !crops.some((c) => c.code === farmer.primary_crop_code)) {
+    cropOptions.unshift({ value: farmer.primary_crop_code, label: farmer.primary_crop ?? farmer.primary_crop_code });
+  }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -327,13 +373,26 @@ function EditDialog({
     e.preventDefault();
     setSaving(true);
     setError("");
-    const body: Record<string, string> = {
+    const aadhaar = form.aadhaar.replace(/\D/g, "");
+    if (aadhaar && aadhaar.length !== 12) {
+      setSaving(false);
+      setError("An Aadhaar number has 12 digits.");
+      return;
+    }
+    const body: Record<string, string | number | null> = {
       name: form.name,
       village: form.village,
       mandal: form.mandal,
       district: form.district,
       language: form.language,
+      card_number: form.card_number.trim(),
+      family_members: form.family_members.trim() ? Number(form.family_members) : null,
+      primary_crop_code: form.primary_crop_code,
+      problems: form.problems,
+      pesticide_company: form.pesticide_company,
     };
+    // Only when it changed: every Aadhaar change is recorded in the audit log.
+    if (aadhaar !== (farmer.aadhaar ?? "").replace(/\D/g, "")) body.aadhaar = aadhaar;
     if (form.state) body.state = form.state;
     if (form.phone.trim()) body.phone = form.phone.trim();
     try {
@@ -341,16 +400,40 @@ function EditDialog({
       onSaved(updated, !!body.phone);
       setForm((f) => ({ ...f, phone: "" }));
     } catch (err) {
-      setError(err instanceof ApiError ? (err.code === "phone_taken" ? "Another farmer already uses this number." : err.message) : "Couldn't save.");
+      setError(
+        err instanceof ApiError
+          ? err.code === "phone_taken"
+            ? "Another farmer already uses this number."
+            : err.code === "card_taken"
+              ? "Another farmer has this card number."
+              : err.message
+          : "Couldn't save.",
+      );
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Edit farmer">
+    <Dialog open={open} onClose={onClose} title="Edit farmer" wide>
       <form onSubmit={save} className="space-y-3">
-        <Field label="Name" value={form.name} onChange={set("name")} optional />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Name" value={form.name} onChange={set("name")} optional />
+          <Field label="Card no." value={form.card_number} onChange={set("card_number")} optional />
+          <Field
+            label="Aadhaar"
+            value={form.aadhaar}
+            onChange={set("aadhaar")}
+            optional
+            inputMode="numeric"
+            placeholder="12 digits"
+            hint="Leave empty to remove it."
+          />
+          <Field label="Family members" type="number" min={1} max={30} value={form.family_members} onChange={set("family_members")} optional />
+          <SelectField label="Main crop" value={form.primary_crop_code} onChange={set("primary_crop_code")} placeholder="None" options={cropOptions} optional />
+          <Field label="Pesticide company" value={form.pesticide_company} onChange={set("pesticide_company")} optional />
+        </div>
+        <TextAreaField label="Problems reported" rows={2} value={form.problems} onChange={set("problems")} optional />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Village" value={form.village} onChange={set("village")} optional />
           <Field label="Mandal" value={form.mandal} onChange={set("mandal")} optional />
