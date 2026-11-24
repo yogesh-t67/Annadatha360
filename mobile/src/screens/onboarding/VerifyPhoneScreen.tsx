@@ -76,7 +76,12 @@ export function VerifyPhoneScreen() {
     setBusy(true);
     setErrorKey(null);
     try {
-      await verifyOtp(indianMobile(phone) ?? phone, code);
+      const login = await verifyOtp(indianMobile(phone) ?? phone, code);
+      if (login.farmer.needs_confirmation) {
+        // An admin imported a profile for this phone: ask "Is this you?" before anything is synced.
+        navigation.navigate('ConfirmProfile', { farmer: login.farmer, returnTo: route.params?.returnTo });
+        return;
+      }
       const state = useFarmStore.getState();
       if (state.onboarded) {
         // Already onboarded on this phone before verifying: send the saved profile now.

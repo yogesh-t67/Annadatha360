@@ -29,8 +29,11 @@ def update_me(body: FarmerUpdate, farmer: CurrentFarmer, db: DbSession):
             continue  # not nullable once set
         setattr(farmer, key, value)
     if location:
+        old_place = (farmer.district, farmer.mandal, farmer.village)
         for key, value in location.items():
             setattr(farmer, key, value)
+        if (farmer.district, farmer.mandal, farmer.village) != old_place:
+            farmer.village_code = None  # the government-list code was for the old village
     db.commit()
     db.refresh(farmer)
     return farmer_out(db, farmer)

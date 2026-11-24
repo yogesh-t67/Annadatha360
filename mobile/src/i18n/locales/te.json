@@ -86,7 +86,23 @@
     "green_gram": "పెసర",
     "red_gram": "కంది",
     "turmeric": "పసుపు",
-    "onion": "ఉల్లిపాయ"
+    "onion": "ఉల్లిపాయ",
+    "lemon": "నిమ్మ",
+    "vegetables": "కూరగాయలు",
+    "flowers": "పూల పంటలు",
+    "papaya": "బొప్పాయి",
+    "guava": "జామ",
+    "cashew": "జీడిమామిడి",
+    "cocoa": "కోకో",
+    "arecanut": "వక్క",
+    "sweet_lime": "బత్తాయి",
+    "black_pepper": "మిరియాలు",
+    "dragon_fruit": "డ్రాగన్ ఫ్రూట్",
+    "ber": "రేగు",
+    "green_manure": "పచ్చిరొట్ట పంటలు",
+    "sesame": "నువ్వులు",
+    "foxtail_millet": "కొర్రలు",
+    "coconut": "కొబ్బరి"
   },
   "stages": {
     "sowing": "విత్తడం",
@@ -608,6 +624,17 @@
     "resend": "కోడ్ మళ్ళీ పంపండి",
     "skip": "ఇప్పుడు వద్దు",
     "codeNeeded": "SMSలో వచ్చిన 6 అంకెల కోడ్ ఇవ్వండి."
+  },
+  "confirmProfile": {
+    "title": "ఇది మీరేనా?",
+    "yes": "అవును, ఇది నేనే",
+    "no": "కాదు, నేను కాదు",
+    "notMeTitle": "మీరు కాదా?",
+    "notMeBody": "మీరు కొత్త రైతుగా నమోదు చేసుకుంటారు.",
+    "notMeConfirm": "అవును, నమోదు చేయండి",
+    "cancel": "వెనక్కి",
+    "acresTitle": "{{crop}} ఎన్ని ఎకరాలు?",
+    "dontKnow": "తెలియదు"
   },
   "errors": {
     "network": "ఇంటర్నెట్ కనెక్షన్ లేదు. చూసి మళ్ళీ ప్రయత్నించండి.",

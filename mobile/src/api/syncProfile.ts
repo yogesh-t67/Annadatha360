@@ -3,12 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from '../i18n';
 import { farmName, useFarmStore } from '../store/farmStore';
 import type { Farm, FarmProfile } from '../store/farmStore';
-import { getDistrict, STATE_CODE } from '../data/farm';
-import type { DistrictKey, StageKey } from '../data/farm';
+import { districtList, getDistrict, STATE_CODE } from '../data/farm';
+import type { CropKey, DistrictKey, StageKey } from '../data/farm';
 import { ApiError } from './client';
 import { createField, deleteField, updateField, updateMe } from './endpoints';
 import { hasSession } from './tokens';
-import type { GrowthStage, Language } from './types';
+import type { Farmer, GrowthStage, Language } from './types';
 
 /** Server field id saved by app versions with a single farm; adopted by the first farm, then cleared. */
 export const FIELD_ID_KEY = 'annadata.api.fieldId';
@@ -25,6 +25,35 @@ export function serverDistrict(key: DistrictKey): { state: 'AP' | 'TG'; district
   return { state: STATE_CODE[getDistrict(key)?.state ?? 'ap'], district: i18n.getFixedT('en')(`districts.${key}`) };
 }
 
+const simplify = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '');
+
+/** Our district key for the backend's English district name ("Kakinada" → 'kakinada'), if we know it. */
+export function districtKeyFromServer(name: string | null): DistrictKey | undefined {
+  if (!name) return undefined;
+  const en = i18n.getFixedT('en');
+  const wanted = simplify(name);
+  return districtList.find((d) => simplify(en(`districts.${d.key}`)) === wanted || simplify(d.key) === wanted)?.key;
+}
+
+/**
+ * The server's farmer profile as a local store patch (name, place with LGD codes, crop). Fields the server
+ * doesn't have are left out, so the phone keeps what it had. Crop codes the app's crop list doesn't show
+ * (e.g. "coconut" from an imported list) are kept as they are: labels come from i18n, images fall back to icons.
+ */
+export function localProfileFromServer(farmer: Farmer): Partial<Omit<FarmProfile, 'farms' | 'activeFarmId'>> {
+  const district = districtKeyFromServer(farmer.location.district);
+  const d = district ? getDistrict(district) : undefined;
+  return {
+    ...(farmer.name?.trim() ? { name: farmer.name.trim(), nameTe: '' } : {}),
+    ...(d && district ? { region: d.state, district } : {}),
+    mandal: farmer.location.mandal ?? '',
+    mandalCode: farmer.mandal_code ?? null,
+    village: farmer.location.village ?? '',
+    villageCode: farmer.village_code ?? null,
+    ...(farmer.primary_crop ? { crop: farmer.primary_crop.code as CropKey } : {}),
+  };
+}
+
 /**
  * Push the profile to the backend: farmer profile + one field per farm.
  * Safe to call again; each field is created once and updated afterwards.
@@ -33,7 +62,6 @@ export function serverDistrict(key: DistrictKey): { state: 'AP' | 'TG'; district
 export async function syncProfile(profile: FarmProfile, language: string): Promise<void> {
   const d = getDistrict(profile.district);
   const [latitude, longitude] = d?.coords ?? [null, null];
-  const en = i18n.getFixedT('en');
 
   await updateMe({
     ...(profile.name.trim() ? { name: profile.name.trim() } : {}),
@@ -48,6 +76,17 @@ export async function syncProfile(profile: FarmProfile, language: string): Promi
     },
   });
 
+  await syncFarms(profile);
+}
+
+/**
+ * Push only the farms (one field each), leaving the farmer profile on the server as it is. Used after the
+ * farmer confirms a profile an admin imported: the server's name/village/crop win over this phone's.
+ */
+export async function syncFarms(profile: FarmProfile): Promise<void> {
+  const d = getDistrict(profile.district);
+  const [latitude, longitude] = d?.coords ?? [null, null];
+  const en = i18n.getFixedT('en');
   const legacyId = await AsyncStorage.getItem(FIELD_ID_KEY);
   for (const [i, farm] of profile.farms.entries()) {
     const serverId = farm.serverId ?? (i === 0 && legacyId ? Number(legacyId) : undefined);

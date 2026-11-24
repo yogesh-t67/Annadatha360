@@ -61,6 +61,18 @@ export async function logout(): Promise<void> {
 // ---- Farmer & fields (docs/api/farmers.md, fields.md) ----
 
 export const getMe = () => api<Farmer>('/farmers/me');
+/** "Yes, this is me": the farmer accepts the profile an admin imported for their phone. */
+export const confirmMe = () => api<Farmer>('/farmers/me/confirm', { method: 'POST' });
+
+/**
+ * "No, not me": the imported profile is set aside for the admins and a new, empty farmer is made on this phone.
+ * The old tokens stop working, so the new ones replace them.
+ */
+export async function notMe(): Promise<LoginOut> {
+  const login = await api<LoginOut>('/farmers/me/not-me', { method: 'POST' });
+  await saveTokens(login);
+  return login;
+}
 export const updateMe = (patch: FarmerUpdate) => api<Farmer>('/farmers/me', { method: 'PATCH', body: patch });
 export const getFields = () => api<FieldOut[]>('/fields');
 export const createField = (field: FieldIn) => api<FieldOut>('/fields', { method: 'POST', body: field });

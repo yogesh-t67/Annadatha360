@@ -22,6 +22,11 @@ export interface Farmer {
   };
   primary_crop: CropRef | null;
   profile_complete: boolean;
+  /** True for a profile an admin imported (farmer list) that the farmer hasn't confirmed yet ("Is this you?"). */
+  needs_confirmation?: boolean;
+  /** Local Government Directory codes (same as /places), null when typed or unknown. */
+  mandal_code?: number | null;
+  village_code?: number | null;
   created_at: string;
 }
 

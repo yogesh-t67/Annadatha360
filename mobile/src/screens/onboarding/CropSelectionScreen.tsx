@@ -9,6 +9,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenTitle, StepProgress } from '../../components/Blocks';
 import { SelectedBadge, TileGrid } from '../../components/FeatureTile';
 import { SelectField } from '../../components/SelectField';
+import { CropImage } from '../../components/CropImage';
 import { cropImages, crops, stages } from '../../data/farm';
 import { useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
@@ -70,12 +71,19 @@ export function CropSelectionScreen() {
                 ...theme.elevation.level1,
               })}
             >
-              <Image
-                source={cropImages[c.code]}
-                accessibilityIgnoresInvertColors
-                resizeMode="cover"
-                style={{ width: tile, height: tile, backgroundColor: theme.color.surface.sunken }}
-              />
+              {cropImages[c.code] ? (
+                <Image
+                  source={cropImages[c.code]}
+                  accessibilityIgnoresInvertColors
+                  resizeMode="cover"
+                  style={{ width: tile, height: tile, backgroundColor: theme.color.surface.sunken }}
+                />
+              ) : (
+                // Crops without a picture yet (added for imported farmers): the crop's category icon
+                <View style={{ width: tile, height: tile, alignItems: 'center', justifyContent: 'center' }}>
+                  <CropImage code={c.code} size={Math.round(tile * 0.6)} />
+                </View>
+              )}
               <View style={{ paddingHorizontal: theme.spacing.xs, paddingVertical: theme.spacing.xs, minHeight: theme.touchTarget.minimum, justifyContent: 'center' }}>
                 <Text variant="bodyStrong" align="center" numberOfLines={2}>
                   {t(`crops.${c.code}`)}

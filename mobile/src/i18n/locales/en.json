@@ -86,7 +86,23 @@
     "green_gram": "Green Gram",
     "red_gram": "Red Gram",
     "turmeric": "Turmeric",
-    "onion": "Onion"
+    "onion": "Onion",
+    "lemon": "Lemon",
+    "vegetables": "Vegetables",
+    "flowers": "Flowers",
+    "papaya": "Papaya",
+    "guava": "Guava",
+    "cashew": "Cashew",
+    "cocoa": "Cocoa",
+    "arecanut": "Arecanut",
+    "sweet_lime": "Sweet Lime",
+    "black_pepper": "Black Pepper",
+    "dragon_fruit": "Dragon Fruit",
+    "ber": "Ber",
+    "green_manure": "Green Manure",
+    "sesame": "Sesame",
+    "foxtail_millet": "Foxtail Millet",
+    "coconut": "Coconut"
   },
   "stages": {
     "sowing": "Sowing",
@@ -608,6 +624,17 @@
     "resend": "Resend code",
     "skip": "Skip for now",
     "codeNeeded": "Enter the 6-digit code from the SMS."
+  },
+  "confirmProfile": {
+    "title": "Is this you?",
+    "yes": "Yes, this is me",
+    "no": "No, not me",
+    "notMeTitle": "Not you?",
+    "notMeBody": "You will register as a new farmer.",
+    "notMeConfirm": "Yes, register me",
+    "cancel": "Go back",
+    "acresTitle": "How many acres of {{crop}}?",
+    "dontKnow": "Don't know"
   },
   "errors": {
     "network": "No internet connection. Check it and try again.",

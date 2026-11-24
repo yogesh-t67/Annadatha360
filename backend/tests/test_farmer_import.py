@@ -203,3 +203,11 @@ def test_is_this_you_not_me(client, admin, sms):
     # The imported profile stays for the admins, without a login, with the reason
     row = client.get(FARMERS, headers=admin, params={"q": "Kota"}).json()["items"][0]
     assert row["phone"].startswith("No login: The owner of +919876500001 said this isn't them")
+
+
+def test_moving_village_in_the_app_drops_the_old_code(client, admin, sms):
+    upload(client, admin, save=True)
+    _, h = _login(client, sms, "9876500001")
+    assert client.get("/api/v1/farmers/me", headers=h).json()["village_code"]
+    client.patch("/api/v1/farmers/me", headers=h, json={"location": {"village": "Somewhere else"}})
+    assert client.get("/api/v1/farmers/me", headers=h).json()["village_code"] is None

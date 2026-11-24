@@ -6,7 +6,7 @@ import type { CropCode } from './cropCatalog';
  * Bundled crop images (assets/crops, 512px JPEG squares, AI-generated as one matching set on an off-white
  * background). Metro needs literal require() paths, so each one is listed.
  */
-export const cropImages: Record<CropCode, ImageSourcePropType> = {
+export const cropImages: Partial<Record<CropCode, ImageSourcePropType>> = {
   paddy: require('../../assets/crops/paddy.jpg'),
   maize: require('../../assets/crops/maize.jpg'),
   jowar: require('../../assets/crops/jowar.jpg'),

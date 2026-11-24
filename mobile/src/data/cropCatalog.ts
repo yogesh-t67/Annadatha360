@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react-native';
 export type CropCategory = 'cereal' | 'commercial' | 'fruit' | 'oilseed' | 'pulse' | 'spice' | 'vegetable';
 
 /**
- * Mirrors the crop codes and categories seeded on the backend (GET /crops, 19 crops
+ * Mirrors the crop codes and categories seeded on the backend (GET /crops, 35 crops
  * grown across Andhra Pradesh and Telangana). Kept as a static local list, rather than
  * fetched, so crop icons/labels render instantly without waiting on a network call --
  * the catalog itself changes rarely. Each code must have a matching `crops.<code>` key
@@ -30,6 +30,23 @@ export const cropCatalog = [
   { code: 'turmeric', category: 'spice' },
   { code: 'onion', category: 'vegetable' },
   { code: 'tomato', category: 'vegetable' },
+  // Added 2026-11-24 for farmers imported from village lists (backend migration 0031); no picture yet (icon).
+  { code: 'vegetables', category: 'vegetable' },
+  { code: 'lemon', category: 'fruit' },
+  { code: 'papaya', category: 'fruit' },
+  { code: 'guava', category: 'fruit' },
+  { code: 'sweet_lime', category: 'fruit' },
+  { code: 'dragon_fruit', category: 'fruit' },
+  { code: 'ber', category: 'fruit' },
+  { code: 'coconut', category: 'commercial' },
+  { code: 'cashew', category: 'commercial' },
+  { code: 'cocoa', category: 'commercial' },
+  { code: 'arecanut', category: 'commercial' },
+  { code: 'flowers', category: 'commercial' },
+  { code: 'black_pepper', category: 'spice' },
+  { code: 'sesame', category: 'oilseed' },
+  { code: 'foxtail_millet', category: 'cereal' },
+  { code: 'green_manure', category: 'pulse' },
 ] as const satisfies readonly { code: string; category: CropCategory }[];
 
 export type CropCode = (typeof cropCatalog)[number]['code'];

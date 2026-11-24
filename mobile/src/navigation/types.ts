@@ -1,11 +1,15 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { Farmer } from '../api/types';
+
 export type RootStackParamList = {
   Welcome: undefined;
   Language: undefined;
   FarmerProfile: undefined;
   /** returnTo 'back': opened from inside the app (e.g. Voice) rather than during onboarding. */
   VerifyPhone: { returnTo?: 'back' } | undefined;
+  /** "Is this you?" after the OTP when an admin imported a profile for this phone (farmer.needs_confirmation). */
+  ConfirmProfile: { farmer: Farmer; returnTo?: 'back' };
   FarmLocation: undefined;
   CropSelection: undefined;
   /** Development builds only: admin Aadhaar/PAN scanning test (screens/admin). */
