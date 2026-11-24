@@ -85,12 +85,13 @@ def test_preview_saves_nothing(client, admin, db_session):
     assert rows["002_000001"]["crop_code"] == "paddy" and rows["002_000001"]["aadhaar_valid"] is True
     assert rows["002_000002"]["crop_code"] == "lemon" and rows["002_000002"]["family_members"] is None
     assert any("check digit" in m for m in rows["002_000002"]["messages"])
-    assert rows["002_000003"]["status"] == "error"  # 8-digit phone
-    assert rows["002_000004"]["status"] == "error"  # same phone as row 3 of the sheet
+    assert rows["002_000003"]["status"] == "no_login"  # 8-digit phone: saved without a login
+    assert rows["002_000004"]["status"] == "no_login"  # shares a phone with Kota Ramana
+    assert "Kota Ramana" in rows["002_000004"]["phone_note"]
     assert rows["002_000005"]["status"] == "skip"  # empty card
     assert rows["002_000101"]["status"] == "new" and any("not found" in m for m in rows["002_000101"]["messages"])
     assert rows["002_000102"]["mandal"] == "Karapa"
-    assert p["summary"] == {"new": 4, "update": 0, "error": 2, "skip": 1, "warnings": 2}
+    assert p["summary"] == {"new": 4, "update": 0, "no_login": 2, "error": 0, "skip": 1, "warnings": 2}
     assert p["villages"][0]["coordinator_name"] == "Test Coordinator"
     assert p["villages"][1]["coordinator_phone"] == "+919154800000"
     with db_session() as db:
@@ -116,20 +117,20 @@ def test_save_then_browse_and_reimport(client, admin, db_session):
 
     # District → mandal → village
     districts = client.get(f"{FARMERS}/places", headers=admin).json()
-    assert districts["items"][0] == {"name": "Kakinada", "farmers": 4, "on_app": 0,
+    assert districts["items"][0] == {"name": "Kakinada", "farmers": 6, "on_app": 0,
                                      "coordinator_name": None, "coordinator_phone": None}  # fmt: skip
     mandals = client.get(f"{FARMERS}/places", headers=admin, params={"district": "Kakinada"}).json()
-    assert {m["name"]: m["farmers"] for m in mandals["items"]}["Pithapuram"] == 2
+    assert {m["name"]: m["farmers"] for m in mandals["items"]}["Pithapuram"] == 4
     villages = client.get(f"{FARMERS}/places", headers=admin, params={"district": "Kakinada", "mandal": "Pithapuram"})
     assert villages.json()["items"][0]["coordinator_name"] == "Test Coordinator"
 
     stats = client.get(f"{FARMERS}/stats", headers=admin).json()
-    assert stats["imported"] == 4 and stats["not_joined"] == 4
+    assert stats["imported"] == 6 and stats["not_joined"] == 6
 
     # The same file again updates, never duplicates
     again = upload(client, admin).json()
-    assert again["summary"]["update"] == 4 and again["summary"]["new"] == 0
-    assert client.get(f"{FARMERS}/imports", headers=admin).json()[0]["created"] == 4
+    assert again["summary"]["update"] == 4 and again["summary"]["new"] == 0 and again["summary"]["no_login"] == 2
+    assert client.get(f"{FARMERS}/imports", headers=admin).json()[0]["created"] == 6
 
 
 def test_imported_farmer_logs_in_to_the_same_profile(client, admin, sms):
@@ -158,3 +159,47 @@ def test_ops_can_view_not_import(client, super_admin, invite):
     ops = invite(super_admin.login(), "ops@annadata.test", role="ops").login()
     assert upload(client, headers(ops)).status_code == 403
     assert client.get(f"{FARMERS}/places", headers=headers(ops)).status_code == 200
+
+
+def test_no_login_farmer_gets_a_login_when_the_admin_fixes_the_phone(client, admin, sms):
+    upload(client, admin, save=True)
+    row = client.get(FARMERS, headers=admin, params={"status": "no_login"}).json()["items"]
+    assert len(row) == 2 and all(r["phone"].startswith("No login:") for r in row)
+    fid = next(r["id"] for r in row if r["name"] == "Same Phone")
+    fixed = client.patch(f"{FARMERS}/{fid}", headers=admin, json={"phone": "9876500099"}).json()
+    assert fixed["phone"] == "+919876500099"
+    assert client.post("/api/v1/auth/otp/request", json={"phone": "9876500099"}).status_code == 200
+    res = client.post("/api/v1/auth/otp/verify", json={"phone": "9876500099", "code": sms.sent["+919876500099"]})
+    assert res.json()["farmer"]["name"] == "Same Phone"
+
+
+def _login(client, sms, phone):
+    assert client.post("/api/v1/auth/otp/request", json={"phone": phone}).status_code == 200
+    body = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": sms.sent["+91" + phone]}).json()
+    return body, {"Authorization": f"Bearer {body['access_token']}"}
+
+
+def test_is_this_you_yes(client, admin, sms):
+    upload(client, admin, save=True)
+    body, h = _login(client, sms, "9876500001")
+    f = body["farmer"]
+    assert body["is_new_user"] is False and f["needs_confirmation"] is True
+    assert f["location"]["village"] == "Viravada" and f["village_code"] and f["mandal_code"]
+    assert f["primary_crop"]["code"] == "paddy"
+    assert client.post("/api/v1/farmers/me/confirm", headers=h).json()["needs_confirmation"] is False
+
+
+def test_is_this_you_not_me(client, admin, sms):
+    upload(client, admin, save=True)
+    _, h = _login(client, sms, "9876500001")
+    fresh = client.post("/api/v1/farmers/me/not-me", headers=h)
+    assert fresh.status_code == 200, fresh.text
+    body = fresh.json()
+    assert body["is_new_user"] is True and body["farmer"]["name"] is None
+    assert body["farmer"]["phone"] == "+919876500001"
+    assert client.get("/api/v1/farmers/me", headers=h).status_code == 401  # the old login is gone
+    new_h = {"Authorization": f"Bearer {body['access_token']}"}
+    assert client.get("/api/v1/farmers/me", headers=new_h).json()["needs_confirmation"] is False
+    # The imported profile stays for the admins, without a login, with the reason
+    row = client.get(FARMERS, headers=admin, params={"q": "Kota"}).json()["items"][0]
+    assert row["phone"].startswith("No login: The owner of +919876500001 said this isn't them")

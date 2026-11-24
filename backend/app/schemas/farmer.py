@@ -29,6 +29,10 @@ class FarmerOut(BaseModel):
     location: Location
     primary_crop: CropRef | None
     profile_complete: bool
+    # Imported from a farmer list and not yet confirmed: the app asks "Is this you?" before using it.
+    needs_confirmation: bool = False
+    village_code: int | None = None  # LGD codes, when the village is from the government list
+    mandal_code: int | None = None
     created_at: datetime
 
 

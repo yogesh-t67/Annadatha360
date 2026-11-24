@@ -10,7 +10,7 @@ import { can, useMe } from "@/components/app-shell";
 import { Dialog } from "@/components/dialog";
 import { Alert, Badge, Button, Card, Field, SelectField, Spinner, TextAreaField } from "@/components/ui";
 import { api, ApiError, fetcher } from "@/lib/api";
-import { ago, day, type FarmerDetail, LANGUAGE_NAMES, phoneText, STATE_NAMES, telHref } from "@/lib/farmers";
+import { ago, day, type FarmerDetail, LANGUAGE_NAMES, noLogin, phoneText, STATE_NAMES, telHref } from "@/lib/farmers";
 import { loadCrops } from "@/lib/passport";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -116,6 +116,8 @@ export default function FarmerPage() {
             <Row label="Phone">
               {f.guest ? (
                 f.phone
+              ) : noLogin(f.phone) ? (
+                <span className="text-warning">{f.phone} (set the right number with Edit to give the app login)</span>
               ) : (
                 <a href={telHref(f.phone)} className="tabular-nums text-brand-700 hover:underline">
                   {phoneText(f.phone)}

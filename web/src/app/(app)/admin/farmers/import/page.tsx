@@ -16,11 +16,12 @@ import { STATE_NAMES, type VendorOptions } from "@/lib/vendor";
 const STATUS: Record<ImportRow["status"], { label: string; tone: Tone }> = {
   new: { label: "New", tone: "success" },
   update: { label: "Update", tone: "info" },
+  no_login: { label: "No login yet", tone: "warning" },
   error: { label: "Error", tone: "danger" },
   skip: { label: "Skipped", tone: "neutral" },
 };
 
-type Filter = "all" | "error" | "warning" | "new" | "update";
+type Filter = "all" | "error" | "warning" | "new" | "update" | "no_login";
 const SHOWN = 200;
 
 const warned = (r: ImportRow) => (r.status === "new" || r.status === "update") && r.messages.length > 0;
@@ -146,11 +147,13 @@ export default function ImportFarmersPage() {
 
       {saved && <Result saved={saved} onStartOver={startOver} />}
 
-      <Dialog open={confirm} onClose={() => setConfirm(false)} title={`Import ${preview ? preview.summary.new + preview.summary.update : 0} farmers?`}>
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title={`Import ${preview ? preview.summary.new + preview.summary.update + preview.summary.no_login : 0} farmers?`}>
         {preview && (
           <>
             <p className="mb-4 text-sm text-muted">
               {preview.summary.new} new and {preview.summary.update} updated farmers in {preview.district}.
+              {preview.summary.no_login > 0 &&
+                ` ${preview.summary.no_login} without a usable phone are imported without app login; fix their number on the profile to give them one.`}
               {preview.summary.error > 0 && ` ${preview.summary.error} row${preview.summary.error === 1 ? "" : "s"} with errors will be skipped.`}
             </p>
             <div className="flex justify-end gap-2">
@@ -227,7 +230,7 @@ function PreviewView({
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState(SHOWN);
   const s = preview.summary;
-  const toImport = s.new + s.update;
+  const toImport = s.new + s.update + s.no_login;
 
   const rows = preview.rows.filter((r) =>
     filter === "all" ? true : filter === "warning" ? warned(r) : r.status === filter,
@@ -241,6 +244,7 @@ function PreviewView({
         </span>
         <Badge tone="success">{s.new} new</Badge>
         <Badge tone="info">{s.update} update</Badge>
+        {s.no_login > 0 && <Badge tone="warning">{s.no_login} no login yet</Badge>}
         <Badge tone={s.error ? "danger" : "neutral"}>{s.error} errors</Badge>
         <Badge>{s.skip} skipped</Badge>
         <Badge tone={s.warnings ? "warning" : "neutral"}>{s.warnings} with warnings</Badge>
@@ -309,6 +313,7 @@ function PreviewView({
             { value: "warning", label: "Warnings", count: s.warnings },
             { value: "new", label: "New", count: s.new },
             { value: "update", label: "Update", count: s.update },
+            { value: "no_login", label: "No login yet", count: s.no_login },
           ]}
         />
       </div>
@@ -437,7 +442,7 @@ function downloadProblems(preview: ImportPreview, fileName: string) {
   };
   const lines = [["Row", "Status", "Card no.", "Name", "Phone", "Problems"].join(",")];
   for (const r of preview.rows) {
-    if (r.status !== "error" && !warned(r)) continue;
+    if (r.status !== "error" && r.status !== "no_login" && !warned(r)) continue;
     lines.push([r.row, STATUS[r.status].label, r.card_number, r.name, r.phone, r.messages.join("; ")].map(cell).join(","));
   }
   // The BOM makes Excel read Telugu names correctly.

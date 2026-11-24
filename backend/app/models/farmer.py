@@ -33,6 +33,11 @@ class Farmer(TimestampMixin, Base):
     aadhaar_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # to find the same number twice
     aadhaar_valid: Mapped[bool | None] = mapped_column(Boolean)  # passes the Aadhaar check digit
     source: Mapped[str] = mapped_column(String(10), default="app", server_default="app")  # app | import
+    # Imported without a usable phone (missing, invalid, shared with another farmer): `phone` holds a placeholder
+    # (NO_LOGIN_PREFIX…) until an admin sets the real number; this says why.
+    phone_note: Mapped[str | None] = mapped_column(String(200))
+    # An imported farmer said "Yes, this is me" in the app (until then the app asks).
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     import_id: Mapped[int | None] = mapped_column(ForeignKey("farmer_imports.id", ondelete="SET NULL"))
 
     # Set by an Annadata admin. A blocked farmer can't log in or use the app until unblocked.

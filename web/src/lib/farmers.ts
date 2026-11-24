@@ -39,7 +39,7 @@ export type FarmerRow = {
 
 export type FarmerPage = { total: number; items: FarmerRow[] };
 
-export type FarmerStatus = "all" | "on_app" | "not_joined" | "imported" | "blocked" | "guest" | "active";
+export type FarmerStatus = "all" | "on_app" | "not_joined" | "imported" | "no_login" | "blocked" | "guest" | "active";
 
 export type PlaceItem = {
   name: string;
@@ -73,7 +73,8 @@ export type ImportRow = {
   mandal: string | null;
   problems: string | null;
   pesticide_company: string | null;
-  status: "new" | "update" | "error" | "skip";
+  status: "new" | "update" | "no_login" | "error" | "skip";
+  phone_note: string | null;
   messages: string[];
   farmer_id: number | null;
 };
@@ -89,7 +90,7 @@ export type ImportPreview = {
     coordinator_phone: string | null;
     rows: number;
   }[];
-  summary: { new: number; update: number; error: number; skip: number; warnings: number };
+  summary: { new: number; update: number; no_login: number; error: number; skip: number; warnings: number };
   import_id: number | null;
 };
 
@@ -165,6 +166,9 @@ export const STATE_NAMES: Record<string, string> = { AP: "Andhra Pradesh", TG: "
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 /** +919876543210 → "98765 43210"; anything else unchanged. */
+/** Imported without a usable phone: the API sends "No login: <why>" instead of a number. */
+export const noLogin = (phone: string) => phone.startsWith("No login");
+
 export function phoneText(phone: string): string {
   const m = /^\+91(\d{5})(\d{5})$/.exec(phone);
   return m ? `${m[1]} ${m[2]}` : phone;

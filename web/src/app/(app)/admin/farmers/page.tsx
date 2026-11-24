@@ -10,7 +10,7 @@ import useSWR from "swr";
 import { can, useMe } from "@/components/app-shell";
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, PageTitle, SelectField, Skeleton, Spinner, StatCard, Tabs } from "@/components/ui";
 import { fetcher } from "@/lib/api";
-import { type FarmerPage, type FarmerStats, type FarmerStatus, type Places, phoneText, telHref } from "@/lib/farmers";
+import { type FarmerPage, type FarmerStats, type FarmerStatus, type Places, noLogin, phoneText, telHref } from "@/lib/farmers";
 
 const PAGE = 50;
 
@@ -100,6 +100,7 @@ function FarmersPage() {
             { value: "on_app", label: "On app" },
             { value: "not_joined", label: "Not joined" },
             { value: "imported", label: "Imported", count: stats?.imported },
+            { value: "no_login", label: "No login" },
             { value: "blocked", label: "Blocked", count: stats?.blocked, alert: true },
             { value: "guest", label: "Guests", count: stats?.guests },
           ]}
@@ -315,6 +316,10 @@ function FarmerTable({ rows, onOpen }: { rows: FarmerPage["items"]; onOpen: (id:
               <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">
                 {f.guest ? (
                   <span className="text-muted">–</span>
+                ) : noLogin(f.phone) ? (
+                  <span className="whitespace-normal text-micro text-warning" title={f.phone}>
+                    No login yet
+                  </span>
                 ) : (
                   <a href={telHref(f.phone)} onClick={(e) => e.stopPropagation()} className="text-brand-700 hover:underline">
                     {phoneText(f.phone)}

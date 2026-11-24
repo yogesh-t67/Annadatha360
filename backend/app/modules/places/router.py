@@ -60,3 +60,12 @@ def villages(response: Response, mandal: Annotated[int, Query(description="Manda
         raise not_found("mandal")
     response.headers["Cache-Control"] = CACHE
     return found
+
+
+@lru_cache
+def _mandal_by_village() -> dict[int, int]:
+    return {v.code: mandal for mandal, vs in _data()[1].items() for v in vs}
+
+
+def mandal_of_village(village_code: int) -> int | None:
+    return _mandal_by_village().get(village_code)

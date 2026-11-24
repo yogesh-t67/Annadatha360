@@ -20,6 +20,14 @@ def crop_out(crop: Crop, lang: str) -> CropOut:
     return CropOut(code=crop.code, name=resolve(crop.name, lang), category=crop.category)
 
 
+def _mandal_of(village_code: int | None) -> int | None:
+    if village_code is None:
+        return None
+    from app.modules.places.router import mandal_of_village
+
+    return mandal_of_village(village_code)
+
+
 def farmer_out(db: Session, farmer: Farmer) -> FarmerOut:
     return FarmerOut(
         id=farmer.id,
@@ -36,6 +44,9 @@ def farmer_out(db: Session, farmer: Farmer) -> FarmerOut:
         ),
         primary_crop=crop_ref(db, farmer.primary_crop_code, farmer.preferred_language),
         profile_complete=bool(farmer.name and farmer.district and farmer.primary_crop_code),
+        needs_confirmation=farmer.source == "import" and farmer.confirmed_at is None,
+        village_code=farmer.village_code,
+        mandal_code=_mandal_of(farmer.village_code),
         created_at=farmer.created_at,
     )
 

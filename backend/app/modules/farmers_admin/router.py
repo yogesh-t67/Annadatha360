@@ -71,6 +71,13 @@ def _last_seen(db, farmer_ids: list[int]) -> dict[int, datetime]:
     return dict(rows.all())
 
 
+def phone_of(f: Farmer) -> str:
+    """The full number; "Guest (no phone)" for guests; "No login: <why>" for farmers imported without a phone."""
+    if f.phone.startswith(importer.NO_LOGIN_PREFIX):
+        return f"No login: {f.phone_note or 'no valid phone'}"
+    return mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone
+
+
 def aadhaar_of(f: Farmer) -> str | None:
     if not f.aadhaar_enc:
         return None
@@ -348,7 +355,7 @@ def list_farmers(
     mandal: Annotated[str | None, Query(max_length=80)] = None,
     village: Annotated[str | None, Query(max_length=120)] = None,
     crop: Annotated[str | None, Query(max_length=40)] = None,
-    status: Literal["all", "active", "blocked", "guest", "imported", "not_joined", "on_app"] = "all",
+    status: Literal["all", "active", "blocked", "guest", "imported", "not_joined", "on_app", "no_login"] = "all",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
@@ -388,6 +395,8 @@ def list_farmers(
         query = query.where(Farmer.blocked_at.is_(None), ~Farmer.phone.startswith(GUEST_PREFIX))
     elif status == "imported":
         query = query.where(Farmer.source == "import")
+    elif status == "no_login":
+        query = query.where(Farmer.phone.startswith(importer.NO_LOGIN_PREFIX))
     elif status in ("not_joined", "on_app"):
         joined = Farmer.id.in_(select(RefreshToken.farmer_id).distinct())
         query = query.where(joined if status == "on_app" else ~joined)
@@ -414,7 +423,7 @@ def list_farmers(
             FarmerRow(
                 id=f.id,
                 name=f.name,
-                phone=mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone,
+                phone=phone_of(f),
                 aadhaar=aadhaar_of(f),
                 aadhaar_valid=f.aadhaar_valid,
                 card_number=f.card_number,
@@ -538,7 +547,7 @@ def _detail(db, f: Farmer) -> FarmerDetail:
     return FarmerDetail(
         id=f.id,
         name=f.name,
-        phone=mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone,
+        phone=phone_of(f),
         aadhaar=aadhaar_of(f),
         aadhaar_valid=f.aadhaar_valid,
         card_number=f.card_number,
@@ -703,8 +712,10 @@ def edit_farmer(farmer_id: int, body: FarmerEdit, who: Editor, db: DbSession, re
     if changes.get("phone") and changes["phone"] != f.phone:
         if db.scalar(select(Farmer.id).where(Farmer.phone == changes["phone"], Farmer.id != f.id)):
             raise AppError(409, "phone_taken", "Another farmer already uses this number")
-        detail = {"old_phone": mask(f.phone), "new_phone": mask(changes["phone"])}
+        detail = {"old_phone": phone_of(f) if f.phone.startswith(importer.NO_LOGIN_PREFIX) else mask(f.phone),
+                  "new_phone": mask(changes["phone"])}  # fmt: skip
         f.phone = changes["phone"]
+        f.phone_note = None  # imported without a login: the real number is the login now
         _sign_out(db, f)  # the old phone must not stay logged in
         changed.append("phone")
     if changed:

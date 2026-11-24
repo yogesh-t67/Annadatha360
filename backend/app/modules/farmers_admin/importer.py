@@ -29,6 +29,8 @@ from app.modules.vendors.rules import DISTRICT_CODES
 from app.schemas.common import normalize_indian_mobile
 
 MAX_ROWS = 5000
+# Placeholder in farmers.phone for a farmer imported without a usable phone: can never match a login (+91…).
+NO_LOGIN_PREFIX = "nl"
 
 # Header words → our field. Checked in this order (so "village name" is the village, not the farmer's name).
 COLUMNS: list[tuple[str, tuple[str, ...]]] = [
@@ -201,7 +203,8 @@ class ImportRowOut(BaseModel):
     mandal: str | None
     problems: str | None
     pesticide_company: str | None
-    status: str  # new | update | error | skip
+    status: str  # new | update | no_login (saved, no app login yet) | error | skip
+    phone_note: str | None = None
     messages: list[str]
     farmer_id: int | None
 
@@ -291,6 +294,7 @@ def make_plan(db: Session, data: bytes, district_code: str) -> Plan:
     crops = _crop_lookup(db)
 
     phones_seen: dict[str, int] = {}
+    names_by_row: dict[int, str | None] = {}
     cards_seen: dict[str, int] = {}
     aadhaar_seen: dict[str, int] = {}
     rows: list[ImportRowOut] = []
@@ -316,22 +320,26 @@ def make_plan(db: Session, data: bytes, district_code: str) -> Plan:
                                      farmer_id=None))  # fmt: skip
             continue
 
-        phone = None
+        # A phone that can't be this farmer's login: the farmer is still imported, without a login for now.
+        phone, phone_note = None, None
         if not phone_raw:
-            msgs.append("No phone number (needed to log in to the app)")
-            status = "error"
+            phone_note = "No phone number in the list"
         else:
             try:
                 phone = normalize_indian_mobile(phone_raw)
             except ValueError:
-                msgs.append(f"Phone '{phone_raw}' is not a valid 10-digit mobile number")
-                status = "error"
+                phone_note = f"Phone '{phone_raw}' in the list is not a valid 10-digit mobile number"
         if phone:
             if phone in phones_seen:
-                msgs.append(f"Same phone as row {phones_seen[phone]}")
-                status = "error"
+                first = phones_seen[phone]
+                phone_note = f"Shares phone {phone} with {names_by_row.get(first) or 'row ' + str(first)} (row {first})"
+                phone = None
             else:
                 phones_seen[phone] = r.sheet_row
+                names_by_row[r.sheet_row] = name
+        if phone_note:
+            msgs.append(phone_note + ": imported without app login until the number is fixed")
+            status = "no_login"
         if card:
             if card in cards_seen:
                 msgs.append(f"Same card number as row {cards_seen[card]}")
@@ -386,7 +394,9 @@ def make_plan(db: Session, data: bytes, district_code: str) -> Plan:
             block_villages.setdefault(bi, []).append(village)
 
         existing = None
-        if status != "error":
+        if status == "no_login" and card:
+            existing = db.scalar(select(Farmer).where(Farmer.card_number == card))  # imported before
+        if status not in ("error", "no_login"):
             by_card = db.scalar(select(Farmer).where(Farmer.card_number == card)) if card else None
             by_phone = db.scalar(select(Farmer).where(Farmer.phone == phone)) if phone else None
             if by_card and by_phone and by_card.id != by_phone.id:
@@ -404,6 +414,7 @@ def make_plan(db: Session, data: bytes, district_code: str) -> Plan:
                 card_number=card,
                 name=name,
                 phone=phone or phone_raw,
+                phone_note=phone_note,
                 aadhaar=aadhaar or (digits or None),
                 aadhaar_valid=valid,
                 crop=crop_name or crop_text,
@@ -449,6 +460,7 @@ def preview(plan: Plan) -> ImportPreview:
         summary={
             "new": c["new"],
             "update": c["update"],
+            "no_login": c["no_login"],
             "error": c["error"],
             "skip": c["skip"],
             "warnings": sum(1 for r in plan.rows if r.status in ("new", "update") and r.messages),
@@ -466,16 +478,19 @@ def apply(db: Session, plan: Plan, filename: str, user_id: int) -> FarmerImport:
     db.flush()
     created = updated = 0
     for r in plan.rows:
-        if r.status not in ("new", "update"):
+        if r.status not in ("new", "update", "no_login"):
             continue
         x = plan.extra[r.row]
         f = db.get(Farmer, r.farmer_id) if r.farmer_id else None
         if f is None:
-            f = Farmer(phone=r.phone, preferred_language="te", source="import", import_id=imp.id)
+            phone = r.phone if r.status != "no_login" else f"{NO_LOGIN_PREFIX}{imp.id}-{r.row}"
+            f = Farmer(phone=phone, preferred_language="te", source="import", import_id=imp.id)
             db.add(f)
             created += 1
         else:
             updated += 1
+        if r.status == "no_login" and f.phone.startswith(NO_LOGIN_PREFIX):
+            f.phone_note = r.phone_note
         if r.name:
             f.name = r.name[:120]
         f.state, f.district = plan.state, plan.district
