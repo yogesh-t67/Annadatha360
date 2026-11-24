@@ -28,6 +28,7 @@ export function WelcomeScreen() {
   const { t } = useTranslation();
   const { navigation } = useAppNavigation();
   const [opening, setOpening] = useState(false);
+  const [heroSize, setHeroSize] = useState<{ width: number; height: number } | null>(null);
 
   useEffect(() => {
     prefetchAuthMethods();
@@ -62,8 +63,9 @@ export function WelcomeScreen() {
             padding: theme.spacing.lg,
             backgroundColor: theme.color.surface.brand,
           }}
+          onLayout={(e) => setHeroSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
         >
-          <HeroBackground />
+          {heroSize ? <HeroBackground width={heroSize.width} height={heroSize.height} /> : null}
           <Pressable
             // Development builds only, invisible in a demo: long-press the logo for the ID scan test.
             onLongPress={__DEV__ ? () => navigation.navigate('IdScanTest') : undefined}
@@ -145,9 +147,10 @@ export function WelcomeScreen() {
 }
 
 /** Deep-to-bright green with a warm glow behind the logo and two soft rings (no gradient package needed). */
-function HeroBackground() {
+function HeroBackground({ width, height }: { width: number; height: number }) {
+  // Exact pixel size: percentage sizes are measured before the card's layout on Android and leave a visible box.
   return (
-    <Svg width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
+    <Svg width={width} height={height} style={{ position: 'absolute', top: 0, left: 0 }}>
       <Defs>
         <LinearGradient id="heroFill" x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={theme.color.surface.brandDeep} />
@@ -159,10 +162,10 @@ function HeroBackground() {
           <Stop offset="1" stopColor={SUN} stopOpacity="0" />
         </RadialGradient>
       </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill="url(#heroFill)" />
-      <Circle cx="50%" cy="36%" r="42%" fill="url(#heroGlow)" />
-      <Circle cx="96%" cy="4%" r="34%" fill={theme.color.surface.base} fillOpacity={0.07} />
-      <Circle cx="2%" cy="100%" r="40%" fill={theme.color.surface.base} fillOpacity={0.06} />
+      <Rect x={0} y={0} width={width} height={height} fill="url(#heroFill)" />
+      <Circle cx={width * 0.5} cy={height * 0.36} r={Math.min(width, height) * 0.42} fill="url(#heroGlow)" />
+      <Circle cx={width * 0.96} cy={height * 0.04} r={width * 0.34} fill={theme.color.surface.base} fillOpacity={0.07} />
+      <Circle cx={width * 0.02} cy={height} r={width * 0.4} fill={theme.color.surface.base} fillOpacity={0.06} />
     </Svg>
   );
 }
