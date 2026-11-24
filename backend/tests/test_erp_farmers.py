@@ -42,12 +42,12 @@ def admin(super_admin):
     return headers(super_admin.login())
 
 
-def test_list_and_search_mask_phones(client, admin, farmer, login):
+def test_list_and_search_show_full_phones(client, admin, farmer, login):
     login("9123456780")  # a second farmer with nothing filled in
     page = client.get(FARMERS, headers=admin).json()
     assert page["total"] == 2
     ramesh = next(r for r in page["items"] if r["name"] == "Ramesh")
-    assert ramesh["phone"] == "98xxxxx210" and ramesh["district"] == "Guntur" and ramesh["crops"] == ["Paddy"]
+    assert ramesh["phone"] == "+919876543210" and ramesh["district"] == "Guntur" and ramesh["crops"] == ["Paddy"]
     assert ramesh["last_seen"] and not ramesh["blocked"] and not ramesh["guest"]
 
     for q in ("rame", "kolak", "543210", "9876"):
@@ -68,7 +68,7 @@ def test_stats(client, admin, farmer, login):
 def test_detail_shows_everything(client, admin, farmer):
     _, _, fid = farmer
     d = client.get(f"{FARMERS}/{fid}", headers=admin).json()
-    assert d["name"] == "Ramesh" and d["phone"] == "98xxxxx210" and d["village"] == "Kolakaluru"
+    assert d["name"] == "Ramesh" and d["phone"] == "+919876543210" and d["village"] == "Kolakaluru"
     assert d["farms"] == [
         {"id": d["farms"][0]["id"], "name": "East", "crop": "Paddy", "acres": "2.00", "stage": "flowering"}
     ]
@@ -98,7 +98,7 @@ def test_edit_and_move_to_new_number(client, admin, farmer, login, sms, db_sessi
     assert taken.status_code == 409 and taken.json()["error"]["code"] == "phone_taken"
     assert client.patch(f"{FARMERS}/{fid}", headers=admin, json={"phone": "12345"}).status_code == 422
     moved = client.patch(f"{FARMERS}/{fid}", headers=admin, json={"phone": "9000011111"})
-    assert moved.json()["phone"] == "90xxxxx111" and moved.json()["signed_in_phones"] == 0
+    assert moved.json()["phone"] == "+919000011111" and moved.json()["signed_in_phones"] == 0
     assert client.get("/api/v1/farmers/me", headers=h).status_code == 401
     assert client.post("/api/v1/auth/refresh", json={"refresh_token": body["refresh_token"]}).status_code == 401
     h2, _ = login("9000011111")

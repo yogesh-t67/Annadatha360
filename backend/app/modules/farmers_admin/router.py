@@ -11,11 +11,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import func, or_, select, update
 
 from app.api.deps import DbSession
+from app.core.crypto import decrypt
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.core.security import utcnow
@@ -24,6 +25,8 @@ from app.models import Field as FarmField
 from app.models.crop_history import CropRecord, FarmerPhoto
 from app.modules.audit.service import record
 from app.modules.documents.storage import DocumentStorage, get_document_storage
+from app.modules.farmers_admin import importer
+from app.modules.farmers_admin.models import FarmerImport, VillageContact
 from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
 from app.schemas.common import normalize_indian_mobile
@@ -32,6 +35,8 @@ from app.services import crop_history
 
 router = APIRouter(prefix="/erp/admin/farmers", tags=["erp-admin-farmers"])
 
+# Annadata admins see farmers' full phone and Aadhaar numbers (owner's decision, 2026-11-24). Aadhaar is stored
+# encrypted and shown only on these admin pages.
 Viewer = Annotated[Principal, Depends(require(P.FARMERS_VIEW))]
 Contact = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_CONTACT))]
 Editor = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_EDIT))]
@@ -66,6 +71,23 @@ def _last_seen(db, farmer_ids: list[int]) -> dict[int, datetime]:
     return dict(rows.all())
 
 
+def aadhaar_of(f: Farmer) -> str | None:
+    if not f.aadhaar_enc:
+        return None
+    try:
+        d = decrypt(f.aadhaar_enc)
+    except Exception:  # a key change would make old values unreadable: show nothing rather than fail the page
+        return None
+    return f"{d[:4]} {d[4:8]} {d[8:]}"
+
+
+def _on_app(db, farmer_ids: list[int]) -> set[int]:
+    """Farmers who have logged in to the app at least once (imported farmers haven't, until they do)."""
+    if not farmer_ids:
+        return set()
+    return set(db.scalars(select(RefreshToken.farmer_id).where(RefreshToken.farmer_id.in_(farmer_ids)).distinct()))
+
+
 def _owned(db, farmer_id: int) -> Farmer:
     f = db.get(Farmer, farmer_id)
     if f is None:
@@ -88,6 +110,8 @@ class FarmerStats(BaseModel):
     active_30d: int
     blocked: int
     guests: int
+    imported: int
+    not_joined: int  # imported farmers who haven't logged in to the app yet
     by_district: list[Count]
     by_crop: list[Count]
     by_language: list[Count]
@@ -106,6 +130,15 @@ def stats(_: Viewer, db: DbSession):
     )
     blocked = db.scalar(select(func.count()).where(Farmer.blocked_at.is_not(None))) or 0
     guests = db.scalar(select(func.count()).where(Farmer.phone.startswith(GUEST_PREFIX))) or 0
+    imported = db.scalar(select(func.count()).where(Farmer.source == "import")) or 0
+    not_joined = (
+        db.scalar(
+            select(func.count()).where(
+                Farmer.source == "import", ~Farmer.id.in_(select(RefreshToken.farmer_id).distinct())
+            )
+        )
+        or 0
+    )
     by_district = db.execute(
         select(Farmer.district, func.count())
         .where(real, Farmer.district.is_not(None))
@@ -113,12 +146,22 @@ def stats(_: Viewer, db: DbSession):
         .order_by(func.count().desc())
         .limit(15)
     ).all()
-    by_crop = db.execute(
-        select(FarmField.crop_code, func.count(func.distinct(FarmField.farmer_id)))
+    # A farmer's crops: their farms' crops, or the crop on an imported list (no farm added yet).
+    crop_pairs = (
+        select(FarmField.farmer_id.label("fid"), FarmField.crop_code.label("crop"))
         .where(FarmField.crop_code.is_not(None))
-        .group_by(FarmField.crop_code)
-        .order_by(func.count(func.distinct(FarmField.farmer_id)).desc())
-        .limit(15)
+        .union(
+            select(Farmer.id.label("fid"), Farmer.primary_crop_code.label("crop")).where(
+                Farmer.primary_crop_code.is_not(None)
+            )
+        )
+        .subquery()
+    )
+    by_crop = db.execute(
+        select(crop_pairs.c.crop, func.count(func.distinct(crop_pairs.c.fid)))
+        .group_by(crop_pairs.c.crop)
+        .order_by(func.count(func.distinct(crop_pairs.c.fid)).desc())
+        .limit(30)
     ).all()
     names = _crop_names(db, [c for c, _ in by_crop])
     by_lang = db.execute(
@@ -130,6 +173,8 @@ def stats(_: Viewer, db: DbSession):
         active_30d=active or 0,
         blocked=blocked,
         guests=guests,
+        imported=imported,
+        not_joined=not_joined,
         by_district=[Count(key=d, label=d, count=n) for d, n in by_district],
         by_crop=[Count(key=c, label=names.get(c, c), count=n) for c, n in by_crop],
         by_language=[
@@ -138,13 +183,145 @@ def stats(_: Viewer, db: DbSession):
     )
 
 
+# ---------- district → mandal → village ----------
+
+
+class PlaceCount(BaseModel):
+    name: str
+    farmers: int
+    on_app: int  # logged in to the app at least once
+
+
+class VillageCount(PlaceCount):
+    coordinator_name: str | None = None
+    coordinator_phone: str | None = None
+
+
+class PlacesOut(BaseModel):
+    level: Literal["district", "mandal", "village"]
+    district: str | None
+    mandal: str | None
+    items: list[VillageCount]
+    unknown: int  # farmers without a district / mandal / village at this level
+
+
+@router.get("/places", response_model=PlacesOut)
+def places(
+    _: Viewer,
+    db: DbSession,
+    district: Annotated[str | None, Query(max_length=80)] = None,
+    mandal: Annotated[str | None, Query(max_length=80)] = None,
+):
+    """Farmer counts by district; with `district`, by its mandals; with `mandal` too, by its villages."""
+    real = ~Farmer.phone.startswith(GUEST_PREFIX)
+    joined = Farmer.id.in_(select(RefreshToken.farmer_id).distinct())
+    if district and mandal:
+        level, col, where = "village", Farmer.village, [Farmer.district == district, Farmer.mandal == mandal]
+    elif district:
+        level, col, where = "mandal", Farmer.mandal, [Farmer.district == district]
+    else:
+        level, col, where = "district", Farmer.district, []
+    rows = db.execute(
+        select(col, func.count(), func.count().filter(joined)).where(real, *where).group_by(col).order_by(col)
+    ).all()
+    items = [VillageCount(name=n, farmers=c, on_app=j) for n, c, j in rows if n]
+    if level == "village":
+        contacts = {
+            c.village: c
+            for c in db.scalars(
+                select(VillageContact).where(VillageContact.district == district, VillageContact.mandal == mandal)
+            )
+        }
+        for it in items:
+            c = contacts.get(it.name)
+            if c:
+                it.coordinator_name, it.coordinator_phone = c.name, c.phone
+    items.sort(key=lambda i: -i.farmers)
+    return PlacesOut(
+        level=level, district=district, mandal=mandal, items=items, unknown=sum(c for n, c, _ in rows if not n)
+    )
+
+
+# ---------- import from Excel ----------
+
+Importer = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_EDIT))]
+MAX_FILE = 10 * 1024 * 1024
+
+
+@router.post("/import", response_model=importer.ImportPreview)
+def import_farmers(
+    who: Importer,
+    db: DbSession,
+    request: Request,
+    file: Annotated[UploadFile, File(description="Excel (.xlsx), ≤ 10 MB")],
+    district_code: Annotated[str, Form(description="ERP district code, e.g. ap-kakinada")],
+    save: Annotated[bool, Form()] = False,
+):
+    """Without `save`: a preview of every row (new / update / error / skip, with the reasons); nothing is saved.
+    With `save`: the new and update rows are saved (rows with errors are left out)."""
+    data = file.file.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise AppError(413, "file_too_large", "The file is over 10 MB")
+    plan = importer.make_plan(db, data, district_code)
+    out = importer.preview(plan)
+    if save:
+        imp = importer.apply(db, plan, file.filename or "farmers.xlsx", who.user.id)
+        record(db, "farmer.import", "farmer_import", imp.id, actor_id=who.user.id, request=request,
+               file=imp.filename, created=imp.created, updated=imp.updated, skipped=imp.skipped)  # fmt: skip
+        db.commit()
+        out.import_id = imp.id
+    return out
+
+
+class ImportOut(BaseModel):
+    id: int
+    filename: str
+    district: str
+    uploaded_by: str | None
+    created_at: datetime
+    rows: int
+    created: int
+    updated: int
+    skipped: int
+
+
+@router.get("/imports", response_model=list[ImportOut])
+def imports(_: Viewer, db: DbSession):
+    from app.modules.iam.models import ErpUser
+    from app.modules.vendors.rules import DISTRICT_CODES
+
+    out = []
+    for i in db.scalars(select(FarmerImport).order_by(FarmerImport.id.desc()).limit(50)):
+        u = db.get(ErpUser, i.uploaded_by_id) if i.uploaded_by_id else None
+        out.append(
+            ImportOut(
+                id=i.id,
+                filename=i.filename,
+                district=DISTRICT_CODES.get(i.district_code, (i.district_code,))[0],
+                uploaded_by=u.email if u else None,
+                created_at=i.created_at,
+                rows=i.rows,
+                created=i.created,
+                updated=i.updated,
+                skipped=i.skipped,
+            )  # fmt: skip
+        )
+    return out
+
+
 # ---------- list ----------
 
 
 class FarmerRow(BaseModel):
     id: int
     name: str | None
-    phone: str  # masked
+    phone: str  # full number ("Guest (no phone)" for guests)
+    aadhaar: str | None  # "1234 5678 9012"
+    aadhaar_valid: bool | None
+    card_number: str | None
+    family_members: int | None
+    on_app: bool  # has logged in to the app at least once
+    source: str  # app | import
     state: str | None
     district: str | None
     mandal: str | None
@@ -168,8 +345,10 @@ def list_farmers(
     db: DbSession,
     q: Annotated[str | None, Query(max_length=100, description="Name, phone (any part), village or mandal")] = None,
     district: Annotated[str | None, Query(max_length=80)] = None,
+    mandal: Annotated[str | None, Query(max_length=80)] = None,
+    village: Annotated[str | None, Query(max_length=120)] = None,
     crop: Annotated[str | None, Query(max_length=40)] = None,
-    status: Literal["all", "active", "blocked", "guest"] = "all",
+    status: Literal["all", "active", "blocked", "guest", "imported", "not_joined", "on_app"] = "all",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
@@ -179,12 +358,21 @@ def list_farmers(
         term = q.strip()
         like = f"%{term}%"
         digits = "".join(ch for ch in term if ch.isdigit())
-        conditions = [Farmer.name.ilike(like), Farmer.village.ilike(like), Farmer.mandal.ilike(like)]
+        conditions = [
+            Farmer.name.ilike(like),
+            Farmer.village.ilike(like),
+            Farmer.mandal.ilike(like),
+            Farmer.card_number.ilike(like),
+        ]
         if len(digits) >= 3:
             conditions.append(Farmer.phone.like(f"%{digits}%"))
         query = query.where(or_(*conditions))
     if district:
         query = query.where(Farmer.district == district)
+    if mandal:
+        query = query.where(Farmer.mandal == mandal)
+    if village:
+        query = query.where(Farmer.village == village)
     if crop:
         query = query.where(
             or_(
@@ -198,6 +386,11 @@ def list_farmers(
         query = query.where(Farmer.phone.startswith(GUEST_PREFIX))
     elif status == "active":
         query = query.where(Farmer.blocked_at.is_(None), ~Farmer.phone.startswith(GUEST_PREFIX))
+    elif status == "imported":
+        query = query.where(Farmer.source == "import")
+    elif status in ("not_joined", "on_app"):
+        joined = Farmer.id.in_(select(RefreshToken.farmer_id).distinct())
+        query = query.where(joined if status == "on_app" else ~joined)
 
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     farmers = list(db.scalars(query.order_by(Farmer.created_at.desc(), Farmer.id.desc()).offset(offset).limit(limit)))
@@ -209,15 +402,25 @@ def list_farmers(
         )
     ):
         crops_by_farmer.setdefault(farmer_id, []).append(code)
+    for f in farmers:
+        if f.primary_crop_code and f.id not in crops_by_farmer:
+            crops_by_farmer[f.id] = [f.primary_crop_code]
     names = _crop_names(db, [c for codes in crops_by_farmer.values() for c in codes])
     seen = _last_seen(db, ids)
+    joined = _on_app(db, ids)
     return FarmerPage(
         total=total,
         items=[
             FarmerRow(
                 id=f.id,
                 name=f.name,
-                phone=mask(f.phone),
+                phone=mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone,
+                aadhaar=aadhaar_of(f),
+                aadhaar_valid=f.aadhaar_valid,
+                card_number=f.card_number,
+                family_members=f.family_members,
+                on_app=f.id in joined,
+                source=f.source,
                 state=f.state,
                 district=f.district,
                 mandal=f.mandal,
@@ -264,7 +467,19 @@ class OrderRow(BaseModel):
 class FarmerDetail(BaseModel):
     id: int
     name: str | None
-    phone: str  # masked
+    phone: str  # full number
+    aadhaar: str | None
+    aadhaar_valid: bool | None
+    card_number: str | None
+    family_members: int | None
+    problems: str | None
+    pesticide_company: str | None
+    source: str  # app | import
+    imported_from: str | None  # file name and date
+    on_app: bool
+    coordinator_name: str | None
+    coordinator_phone: str | None
+    primary_crop_code: str | None
     guest: bool
     language: str
     state: str | None
@@ -308,10 +523,34 @@ def _detail(db, f: Farmer) -> FarmerDetail:
             RefreshToken.farmer_id == f.id, RefreshToken.revoked_at.is_(None), RefreshToken.expires_at > now
         )
     )
+    imp = db.get(FarmerImport, f.import_id) if f.import_id else None
+    contact = (
+        db.scalar(
+            select(VillageContact).where(
+                VillageContact.district == f.district,
+                VillageContact.mandal == f.mandal,
+                VillageContact.village == f.village,
+            )  # fmt: skip
+        )
+        if f.district and f.mandal and f.village
+        else None
+    )
     return FarmerDetail(
         id=f.id,
         name=f.name,
-        phone=mask(f.phone),
+        phone=mask(f.phone) if f.phone.startswith(GUEST_PREFIX) else f.phone,
+        aadhaar=aadhaar_of(f),
+        aadhaar_valid=f.aadhaar_valid,
+        card_number=f.card_number,
+        family_members=f.family_members,
+        problems=f.problems,
+        pesticide_company=f.pesticide_company,
+        source=f.source,
+        imported_from=f"{imp.filename}, {imp.created_at:%d %b %Y}" if imp else None,
+        on_app=bool(_on_app(db, [f.id])),
+        coordinator_name=contact.name if contact else None,
+        coordinator_phone=contact.phone if contact else None,
+        primary_crop_code=f.primary_crop_code,
         guest=f.phone.startswith(GUEST_PREFIX),
         language=f.preferred_language,
         state=f.state,
@@ -393,6 +632,12 @@ class FarmerEdit(BaseModel):
     village: str | None = Field(default=None, max_length=120)
     # Moving the account to a new number (lost SIM): the farmer logs in again with a code sent to the new one.
     phone: Annotated[str | None, AfterValidator(_optional_phone)] = None
+    card_number: str | None = Field(default=None, max_length=40)
+    family_members: int | None = Field(default=None, ge=1, le=30)
+    problems: str | None = Field(default=None, max_length=2000)
+    pesticide_company: str | None = Field(default=None, max_length=160)
+    aadhaar: str | None = Field(default=None, max_length=20)  # 12 digits; "" removes it
+    primary_crop_code: str | None = Field(default=None, max_length=40)
 
 
 def _sign_out(db, f: Farmer) -> int:
@@ -417,12 +662,40 @@ def edit_farmer(farmer_id: int, body: FarmerEdit, who: Editor, db: DbSession, re
         ("district", "district"),
         ("mandal", "mandal"),
         ("village", "village"),
+        ("problems", "problems"),
+        ("pesticide_company", "pesticide_company"),
     ):
         if key in changes:
             value = (changes[key] or "").strip() or None
             if getattr(f, column) != value:
                 setattr(f, column, value)
                 changed.append(key)
+    if "card_number" in changes:
+        card = (changes["card_number"] or "").strip() or None
+        if card != f.card_number:
+            if card and db.scalar(select(Farmer.id).where(Farmer.card_number == card, Farmer.id != f.id)):
+                raise AppError(409, "card_taken", "Another farmer has this card number")
+            f.card_number = card
+            changed.append("card_number")
+    if "family_members" in changes and changes["family_members"] != f.family_members:
+        f.family_members = changes["family_members"]
+        changed.append("family_members")
+    if "primary_crop_code" in changes and changes["primary_crop_code"] != f.primary_crop_code:
+        code = changes["primary_crop_code"] or None
+        if code and db.get(Crop, code) is None:
+            raise AppError(422, "unknown_crop", "Unknown crop")
+        f.primary_crop_code = code
+        changed.append("crop")
+    if "aadhaar" in changes:
+        digits = "".join(ch for ch in (changes["aadhaar"] or "") if ch.isdigit())
+        if digits and len(digits) != 12:
+            raise AppError(422, "invalid_aadhaar", "An Aadhaar number has 12 digits")
+        from app.core.crypto import encrypt
+
+        f.aadhaar_enc = encrypt(digits) if digits else None
+        f.aadhaar_hash = importer.aadhaar_hash(digits) if digits else None
+        f.aadhaar_valid = importer.aadhaar_valid(digits) if digits else None
+        changed.append("aadhaar")
     if changes.get("language") and changes["language"] != f.preferred_language:
         f.preferred_language = changes["language"]
         changed.append("language")

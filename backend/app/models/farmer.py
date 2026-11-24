@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -18,10 +18,22 @@ class Farmer(TimestampMixin, Base):
     district: Mapped[str | None] = mapped_column(String(80))
     mandal: Mapped[str | None] = mapped_column(String(80))
     village: Mapped[str | None] = mapped_column(String(120))
+    village_code: Mapped[int | None] = mapped_column(Integer, index=True)  # LGD code, when matched to the list
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
 
     primary_crop_code: Mapped[str | None] = mapped_column(ForeignKey("crops.code"))
+
+    # From farmer lists Annadata imports (Kisan Sabha cards and similar). Aadhaar is stored encrypted.
+    card_number: Mapped[str | None] = mapped_column(String(40), unique=True)
+    family_members: Mapped[int | None] = mapped_column(Integer)
+    problems: Mapped[str | None] = mapped_column(Text)  # what the farmer said they struggle with
+    pesticide_company: Mapped[str | None] = mapped_column(String(160))
+    aadhaar_enc: Mapped[str | None] = mapped_column(Text)
+    aadhaar_hash: Mapped[str | None] = mapped_column(String(64), index=True)  # to find the same number twice
+    aadhaar_valid: Mapped[bool | None] = mapped_column(Boolean)  # passes the Aadhaar check digit
+    source: Mapped[str] = mapped_column(String(10), default="app", server_default="app")  # app | import
+    import_id: Mapped[int | None] = mapped_column(ForeignKey("farmer_imports.id", ondelete="SET NULL"))
 
     # Set by an Annadata admin. A blocked farmer can't log in or use the app until unblocked.
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

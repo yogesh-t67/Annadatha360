@@ -17,3 +17,5 @@ zxing-cpp>=3.1
 pillow>=11
 rapidocr>=3.10
 onnxruntime>=1.31
+# Farmer list imports (ERP admin)
+openpyxl>=3.1

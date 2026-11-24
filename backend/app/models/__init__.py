@@ -15,6 +15,7 @@ from app.models.staff import AuditLog, Staff
 from app.modules.catalog.models import CatalogListing, CatalogListingArea, CatalogVariant  # noqa: F401
 from app.modules.croprules.models import AgroProduct, CropTip, ProductCropUse  # noqa: F401
 from app.modules.documents.models import ErpDocument  # noqa: F401  (registered here like the ERP tables below)
+from app.modules.farmers_admin.models import FarmerImport, VillageContact  # noqa: F401
 from app.modules.iam.models import (  # noqa: F401  (ERP tables, registered here so every table is on Base.metadata)
     ErpBackupCode,
     ErpLoginAttempt,
