@@ -1,9 +1,11 @@
 import { BadgeCheck, Languages, MapPinned } from "lucide-react";
+import { headers } from "next/headers";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { AuthSwitch, FieldRows } from "@/components/auth-art";
 import { Logo, PlainCards } from "@/components/ui";
+import { portalFor } from "@/lib/portal";
 
 const STEPS = [
   { title: "Register", text: "Your shop and a password, in a minute" },
@@ -23,7 +25,10 @@ const TRUST = [
  * left and the form floats on the right in a white card, so a wide screen is used, not split in two equal halves.
  * On phones: the logo, a short headline, then the card.
  */
-export default function AuthLayout({ children }: { children: ReactNode }) {
+export default async function AuthLayout({ children }: { children: ReactNode }) {
+  // The separate admin website (lib/portal.ts) shows a plain staff page instead of the vendor pitch.
+  const portal = portalFor(await headers());
+  const staffSite = portal === "admin";
   return (
     <main className="relative isolate flex min-h-dvh flex-1 flex-col overflow-hidden bg-brand-800">
       <Image
@@ -41,11 +46,21 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <div className="absolute left-[38%] top-[42%] -z-10 hidden size-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber300/20 blur-3xl lg:block" aria-hidden />
 
       <header className="auth-in mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-12 lg:py-6">
-        <Logo onDark caption="Vendor portal" />
-        <AuthSwitch />
+        <Logo onDark caption={staffSite ? "Admin" : "Vendor portal"} />
+        {!staffSite && <AuthSwitch />}
       </header>
 
       <div className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-4 pb-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-16 lg:px-12 lg:pb-10 xl:gap-24">
+        {staffSite ? (
+          <section className="text-white">
+            <h2 className="auth-in mt-1 max-w-xl font-display text-[1.75rem] font-bold leading-[1.1] tracking-tight sm:text-5xl">
+              AgriMart <span className="text-amber300">admin</span>
+            </h2>
+            <p className="auth-in mt-4 hidden max-w-lg text-lg text-white/80 lg:block" style={{ animationDelay: "0.15s" }}>
+              For the Annadata team: vendors, farmers, products and ads. Vendors use the vendor portal.
+            </p>
+          </section>
+        ) : (
         <section className="text-white">
           <p
             className="auth-in hidden w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-micro font-semibold uppercase tracking-[0.16em] text-white/90 ring-1 ring-white/20 backdrop-blur sm:inline-flex"
@@ -84,6 +99,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </section>
+        )}
 
         <section className="auth-in w-full" style={{ animationDelay: "0.2s" }}>
           <div className="rounded-[1.75rem] bg-surface p-6 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)] ring-1 ring-black/5 sm:p-9 [@media(min-width:1024px)_and_(max-height:800px)]:py-7">
@@ -94,7 +110,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </section>
       </div>
 
-      <p className="mx-auto w-full max-w-7xl px-5 pb-5 text-center text-micro text-white/55 sm:px-8 lg:px-12 lg:text-left">© AgriMart · Vendor portal and admin</p>
+      <p className="mx-auto w-full max-w-7xl px-5 pb-5 text-center text-micro text-white/55 sm:px-8 lg:px-12 lg:text-left">© AgriMart · {staffSite ? "Admin" : portal === "vendor" ? "Vendor portal" : "Vendor portal and admin"}</p>
     </main>
   );
 }

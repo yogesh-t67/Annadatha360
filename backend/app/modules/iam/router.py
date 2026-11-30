@@ -333,7 +333,7 @@ def invite_user(body: UserInviteIn, admin: UserAdmin, db: DbSession, request: Re
     mail.send(
         user.email,
         "You're invited to Annadata 360 ERP",
-        f"Set your password here (link works once, for {hours} hours):\n{service.invite_link(token)}",
+        f"Set your password here (link works once, for {hours} hours):\n{service.invite_link(token, user.user_type)}",
     )
     return UserInvitedOut(**user_out(user).model_dump(), invite_expires_hours=hours)
 
@@ -346,7 +346,11 @@ def resend_invite(user_id: str, admin: UserAdmin, db: DbSession, request: Reques
     token = service.create_invite(db, user)
     record(db, "erp.user.resend_invite", "erp_user", user.id, actor_id=admin.user.id, request=request)
     db.commit()
-    mail.send(user.email, "Your Annadata 360 ERP invite", f"Set your password here:\n{service.invite_link(token)}")
+    mail.send(
+        user.email,
+        "Your Annadata 360 ERP invite",
+        f"Set your password here:\n{service.invite_link(token, user.user_type)}",
+    )
 
 
 @router.post("/users/{user_id}/disable", response_model=UserOut)

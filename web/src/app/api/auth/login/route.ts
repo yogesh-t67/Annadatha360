@@ -17,7 +17,8 @@ export async function POST(request: NextRequest) {
   const body = await res.json();
   if (!res.ok) return json(body, res.status);
   if (body.stage === "done") {
-    await saveSession(body.session);
+    const wrong = await saveSession(body.session);
+    if (wrong) return wrong;
     return json({ stage: "done" });
   }
   await setMfaToken(body.mfa_token);

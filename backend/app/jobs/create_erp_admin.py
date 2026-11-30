@@ -28,7 +28,7 @@ def create(db, email: str, full_name: str) -> str:
     token = create_invite(db, user)
     record(db, "erp.user.create_super_admin", "erp_user", user.id, source="cli")
     db.commit()
-    return invite_link(token)
+    return invite_link(token, "platform")
 
 
 def main() -> int:

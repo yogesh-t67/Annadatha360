@@ -18,7 +18,8 @@ export async function finishLogin(request: NextRequest, path: "/erp/auth/mfa/ver
   });
   const body = await res.json();
   if (!res.ok) return json(body, res.status);
-  await saveSession(body);
+  const wrong = await saveSession(body);
+  if (wrong) return wrong;
   // Tokens stay on the server side; the page gets the user and (first login only) the backup codes.
   return json({ user: body.user, backup_codes: body.backup_codes });
 }

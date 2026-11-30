@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
     await clearSession();
     return json(body, res.status);
   }
-  await saveSession(body);
+  const wrong = await saveSession(body);
+  if (wrong) return wrong;
   return json({ user: body.user });
 }

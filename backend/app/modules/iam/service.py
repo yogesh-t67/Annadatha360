@@ -477,22 +477,30 @@ def link_email(db: Session, token: str, purpose: str) -> str:
     return found[1].email
 
 
-def _link(path: str, token: str) -> str:
-    return f"{get_settings().erp_web_base_url.rstrip('/')}/{path}?token={token}"
+def web_base_url(user_type: str) -> str:
+    """The website an account uses: staff go to the admin site when there is one, vendors to the vendor site."""
+    settings = get_settings()
+    if user_type == "platform" and settings.erp_admin_web_base_url:
+        return settings.erp_admin_web_base_url.rstrip("/")
+    return settings.erp_web_base_url.rstrip("/")
+
+
+def _link(path: str, token: str, user_type: str) -> str:
+    return f"{web_base_url(user_type)}/{path}?token={token}"
 
 
 def create_invite(db: Session, user: ErpUser) -> str:
     return _new_link_token(db, user, "invite", timedelta(hours=get_settings().erp_invite_ttl_hours))
 
 
-def invite_link(token: str) -> str:
-    return _link("accept-invite", token)
+def invite_link(token: str, user_type: str) -> str:
+    return _link("accept-invite", token, user_type)
 
 
 def email_verification_link(db: Session, user: ErpUser) -> str:
     """A fresh "verify your email" link (an earlier one stops working)."""
     token = _new_link_token(db, user, "verify", timedelta(hours=get_settings().erp_email_verify_ttl_hours))
-    return _link("verify-email", token)
+    return _link("verify-email", token, user.user_type)
 
 
 def verify_email(db: Session, token: str) -> ErpUser:
@@ -568,7 +576,7 @@ def request_password_reset(db: Session, email: str, ip: str | None) -> tuple[Erp
     if sent >= settings.erp_password_reset_max_per_hour:
         return None
     token = _new_link_token(db, user, "reset", timedelta(minutes=settings.erp_password_reset_ttl_minutes))
-    return user, _link("reset-password", token)
+    return user, _link("reset-password", token, user.user_type)
 
 
 def reset_password(db: Session, token: str, password: str) -> ErpUser:

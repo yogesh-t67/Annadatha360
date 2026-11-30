@@ -116,7 +116,9 @@ def open_file(token: str, db: DbSession, storage: Storage, download: bool = Fals
     """The signed link itself. No login header: the short-lived token in the URL is the permission."""
     doc = service.document_from_view_token(db, token)
     disposition = "attachment" if download else "inline"
-    web = get_settings().erp_web_base_url.rstrip("/")
+    settings = get_settings()
+    # The document viewer is on the admin site (staff review) and the vendor site (vendors' own documents).
+    webs = " ".join(u.rstrip("/") for u in (settings.erp_web_base_url, settings.erp_admin_web_base_url) if u)
     return Response(
         content=storage.get(doc.storage_key),
         media_type=doc.content_type,
@@ -126,6 +128,6 @@ def open_file(token: str, db: DbSession, storage: Storage, download: bool = Fals
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
             # Only the ERP web app may show it inside a frame (the document viewer).
-            "Content-Security-Policy": f"frame-ancestors 'self' {web}",
+            "Content-Security-Policy": f"frame-ancestors 'self' {webs}",
         },
     )

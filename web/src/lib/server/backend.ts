@@ -1,7 +1,9 @@
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextRequest } from "next/server";
+
+import { portalFor, siteForUserType, siteUrl } from "@/lib/portal";
 
 /**
  * The web app's server talks to the FastAPI backend; the browser never does, and never sees a login token.
@@ -49,13 +51,41 @@ export async function backend(
   return fetch(`${API_URL}${path}`, { ...rest, headers, cache: "no-store", redirect: "manual" });
 }
 
-export async function saveSession(session: SessionOut) {
+/**
+ * With separate admin and vendor websites, an account may log in only on its own one. Returns the error to send
+ * (and ends the new session on the backend) for the wrong website, or null when this website is right.
+ */
+async function wrongSite(session: SessionOut): Promise<Response | null> {
+  const portal = portalFor(await headers());
+  const needed = siteForUserType(session.user.user_type);
+  if (portal === "both" || portal === needed) return null;
+  await fetch(`${API_URL}/erp/auth/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.access_token}` },
+    cache: "no-store",
+  }).catch(() => undefined); // best effort: the browser never gets this session either way
+  const url = `${siteUrl(needed)}/login`;
+  const message =
+    needed === "admin"
+      ? `This is the vendor portal. Annadata staff log in at ${url}`
+      : `This is the Annadata staff site. Vendors log in at ${url}`;
+  return json({ error: { code: "wrong_site", message, url } }, 403);
+}
+
+/** Keeps the session in cookies. Returns an error response instead when the account belongs on the other website. */
+export async function saveSession(session: SessionOut): Promise<Response | null> {
+  const wrong = await wrongSite(session);
+  if (wrong) {
+    await clearSession();
+    return wrong;
+  }
   const jar = await cookies();
   jar.set(COOKIE.access, session.access_token, { ...base, maxAge: session.expires_in });
   // The backend ends sessions after 12 hours (and 30 idle minutes); the cookie needn't outlive that.
   jar.set(COOKIE.refresh, session.refresh_token, { ...base, maxAge: 12 * 60 * 60 });
   jar.set(COOKIE.userType, session.user.user_type, { ...base, maxAge: 12 * 60 * 60 });
   jar.delete(COOKIE.mfa);
+  return null;
 }
 
 export async function clearSession() {
@@ -103,7 +133,8 @@ export async function finishSignIn(res: Response) {
   if (!res.ok) return json(body, res.status);
   const out = body as SignedIn;
   if (out.stage === "done" && out.session) {
-    await saveSession(out.session);
+    const wrong = await saveSession(out.session);
+    if (wrong) return wrong;
     return json({ stage: "done" });
   }
   if ((out.stage === "mfa" || out.stage === "mfa_setup") && out.mfa_token) {

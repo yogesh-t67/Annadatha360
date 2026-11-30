@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useState } from "react";
 
 import { GOOGLE_PENDING_KEY, GoogleButton, OrDivider, useGoogleEnabled } from "@/components/google-button";
+import { usePublicConfig } from "@/components/turnstile";
 import { Alert, Button, Card, Field } from "@/components/ui";
 import { ApiError, auth } from "@/lib/api";
 import { safeNext } from "@/lib/next-path";
@@ -17,7 +18,9 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const googleOn = useGoogleEnabled();
+  const portal = usePublicConfig()?.portal;
+  const staffSite = portal === "admin"; // the separate admin website: staff only, no sign-up
+  const googleOn = useGoogleEnabled() && !staffSite;
 
   async function google(credential: string) {
     setError("");
@@ -64,8 +67,14 @@ function LoginForm() {
   return (
     <Card>
       <div className="auth-in">
-      <h1>Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Log in to your vendor portal. AgriMart staff use email and password.</p>
+      <h1>{staffSite ? "Staff login" : "Welcome back"}</h1>
+      <p className="mt-1 text-sm text-muted">
+        {staffSite
+          ? "For the Annadata team. Log in with your work email."
+          : portal === "vendor"
+            ? "Log in to your vendor portal."
+            : "Log in to your vendor portal. AgriMart staff use email and password."}
+      </p>
       {googleOn && (
         <div className="mt-6 space-y-5">
           <GoogleButton onCredential={google} />
@@ -100,9 +109,11 @@ function LoginForm() {
         <Link href="/forgot-password" className="text-brand-700 hover:underline">
           Forgot password?
         </Link>
-        <Link href="/register" className="font-semibold text-brand-700 hover:underline">
-          New vendor? Create an account
-        </Link>
+        {!staffSite && (
+          <Link href="/register" className="font-semibold text-brand-700 hover:underline">
+            New vendor? Create an account
+          </Link>
+        )}
       </div>
       </div>
     </Card>

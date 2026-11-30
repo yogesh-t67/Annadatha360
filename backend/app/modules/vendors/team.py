@@ -107,7 +107,7 @@ def invite_staff(body: TeamInviteIn, principal: Owner, db: DbSession, request: R
         f"{vendor.trade_name} invited you to Annadata 360",
         f"{principal.user.full_name} added you to {vendor.trade_name}'s team to manage products and services.\n"
         f"Set your password here (works once, for {get_settings().erp_invite_ttl_hours} hours):\n"
-        f"{iam.invite_link(token)}",
+        f"{iam.invite_link(token, 'vendor')}",
     )
     return _team(db, vendor.id)
 

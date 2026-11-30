@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     # Empty = derived from JWT_SECRET (development only). Changing it makes stored secrets unreadable.
     field_encryption_key: str = ""
     erp_web_base_url: str = "http://localhost:3000"  # links in invite emails point here
+    # Separate admin website (e.g. https://admin.example.com): staff links (invites, password reset) point here and
+    # the vendor site no longer shows the admin pages. Empty = one website for staff and vendors (erp_web_base_url).
+    erp_admin_web_base_url: str = ""
     # Authenticator app (6-digit code) at login. Off for now while testing; production refuses to start without it.
     # Accounts that already set up the app are still asked for their code when this is off.
     erp_mfa_required: bool = False

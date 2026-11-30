@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-export type PublicConfig = { turnstile_site_key: string; google_client_id: string };
+export type PublicConfig = { portal: "admin" | "vendor" | "both"; turnstile_site_key: string; google_client_id: string };
 
 /** Keys the server gives the browser at run time (GET /api/public-config). */
 export function usePublicConfig(): PublicConfig | undefined {

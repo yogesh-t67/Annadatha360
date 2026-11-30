@@ -84,7 +84,7 @@ def register(db: Session, body: RegisterIn, ip: str | None) -> tuple[ErpUser, st
         return None
     user = _create_owner(db, body.email, body.full_name, body.phone, body.kind, body.trade_name, status="invited")
     token = iam.create_invite(db, user)
-    return user, iam.invite_link(token)
+    return user, iam.invite_link(token, "vendor")
 
 
 def register_with_password(db: Session, body: RegisterIn, ip: str | None) -> ErpUser:
