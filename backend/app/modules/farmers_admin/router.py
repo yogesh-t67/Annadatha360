@@ -7,6 +7,7 @@ gets their account moved to the new number. Phone numbers are masked unless the 
 a full number and every change is in the audit log.
 """
 
+import secrets
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -16,6 +17,7 @@ from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import func, or_, select, update
 
 from app.api.deps import DbSession
+from app.core.config import get_settings
 from app.core.crypto import decrypt
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
@@ -29,9 +31,10 @@ from app.modules.farmers_admin import importer
 from app.modules.farmers_admin.models import FarmerImport, VillageContact
 from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
+from app.modules.iam.service import hash_password
 from app.schemas.common import normalize_indian_mobile
 from app.schemas.crop_history import CropRecordOut
-from app.services import crop_history
+from app.services import crop_history, password_view
 from app.services.auth import NAME_ACCOUNT_PREFIX
 
 router = APIRouter(prefix="/erp/admin/farmers", tags=["erp-admin-farmers"])
@@ -785,3 +788,53 @@ def farmer_photo(
         raise not_found("photo")
     data = storage.get(p.thumb_key if size == "thumb" else p.storage_key)
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ---------- Passwords (Super Admin) ----------
+
+PasswordAdmin = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.PASSWORDS_MANAGE))]
+
+
+class FarmerPasswordIn(BaseModel):
+    """Empty: the server makes one up (e.g. "kisan4821"). Farmers log in with it while DEMO_PASSWORD_LOGIN is on."""
+
+    password: str | None = Field(default=None, min_length=4, max_length=128)
+
+
+class FarmerPasswordOut(BaseModel):
+    password: str | None
+    readable: bool
+    note: str | None = None
+
+
+@router.post("/{farmer_id}/password", response_model=FarmerPasswordOut)
+def set_farmer_password(farmer_id: int, body: FarmerPasswordIn, who: PasswordAdmin, db: DbSession, request: Request):
+    """Sets the farmer's (demo) password and signs them out of every phone. Shown once in this answer."""
+    f = _owned(db, farmer_id)
+    password = body.password or f"kisan{secrets.randbelow(9000) + 1000}"
+    f.password_hash = hash_password(password)
+    password_view.remember(f, password)
+    _sign_out(db, f)
+    record(db, "farmer.password_set", "farmer", f.id, actor_id=who.user.id, request=request)
+    db.commit()
+    return FarmerPasswordOut(password=password, readable=True)
+
+
+@router.get("/{farmer_id}/password", response_model=FarmerPasswordOut)
+def view_farmer_password(farmer_id: int, who: PasswordAdmin, db: DbSession, request: Request):
+    """DEVELOPMENT ONLY (DEV_SHOW_PASSWORDS): the farmer's demo password. Every look is in the audit log."""
+    f = _owned(db, farmer_id)
+    if not get_settings().dev_show_passwords:
+        return FarmerPasswordOut(
+            password=None, readable=False, note="Passwords can't be read (DEV_SHOW_PASSWORDS is off)"
+        )
+    password = password_view.reveal(f)
+    if password is None and f.source == "import" and not f.password_hash:
+        password = get_settings().demo_default_password  # imported farmers use the shared demo default
+    record(db, "farmer.password_view", "farmer", f.id, actor_id=who.user.id, request=request, found=bool(password))
+    db.commit()
+    return FarmerPasswordOut(
+        password=password,
+        readable=True,
+        note=None if password else "No password kept for this farmer: set one to see it",
+    )

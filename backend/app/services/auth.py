@@ -17,6 +17,7 @@ from app.core.security import (
 )
 from app.models import Farmer, OtpChallenge, RefreshToken
 from app.schemas.common import normalize_indian_mobile
+from app.services import password_view
 from app.services.sms import SmsSender
 
 
@@ -254,6 +255,7 @@ def password_register(db: Session, phone: str | None, password: str, name: str |
         preferred_language=language,
         password_hash=hash_password(password),
     )
+    password_view.remember(farmer, password)
     db.add(farmer)
     db.commit()
     db.refresh(farmer)

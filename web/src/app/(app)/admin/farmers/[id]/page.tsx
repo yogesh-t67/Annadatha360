@@ -37,6 +37,61 @@ function Block({ title, children, actions }: { title: string; children: ReactNod
 const KIND_LABEL = { fertilizer: "Fertiliser", disease: "Disease / pest", photo: "Field photo" } as const;
 
 /** One farmer: profile, farms, crop history with photos, diagnoses, orders, and what an admin can do for them. */
+/** Super Admin: set the farmer's app password (shown once) or, in development (DEV_SHOW_PASSWORDS), look it up. */
+function FarmerPassword({ id }: { id: string }) {
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState<{ password: string | null; note?: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function go(set: boolean) {
+    setBusy(true);
+    setProblem("");
+    try {
+      setShown(
+        set
+          ? await api(`/admin/farmers/${id}/password`, { body: { password: value || null } })
+          : await api(`/admin/farmers/${id}/password`),
+      );
+      setValue("");
+    } catch (err) {
+      setProblem(err instanceof ApiError ? err.message : "Couldn't reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Block title="Password (app login)">
+      <p className="mb-3 text-sm text-muted">
+        Setting a password signs the farmer out of every phone. Viewing works in development only; every look is in
+        the audit log.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-48 flex-1">
+          <Field label="New password" optional value={value} onChange={(e) => setValue(e.target.value)} placeholder="Empty: make one up" />
+        </div>
+        <Button loading={busy} onClick={() => go(true)}>
+          Set password
+        </Button>
+        <Button variant="secondary" loading={busy} onClick={() => go(false)}>
+          View password
+        </Button>
+      </div>
+      {shown && (
+        <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-sm ring-1 ring-line">
+          {shown.password ? <code className="select-all text-base font-semibold">{shown.password}</code> : (shown.note ?? "Not available.")}
+        </p>
+      )}
+      {problem && (
+        <div className="mt-3">
+          <Alert kind="error">{problem}</Alert>
+        </div>
+      )}
+    </Block>
+  );
+}
+
 export default function FarmerPage() {
   const { id } = useParams<{ id: string }>();
   const me = useMe();
@@ -166,6 +221,8 @@ export default function FarmerPage() {
             <Row label="Source">{f.source === "import" ? `Imported${f.imported_from ? ` from ${f.imported_from}` : ""}` : "Signed up in the app"}</Row>
           </dl>
         </Block>
+
+        {can(me, "passwords.manage") && <FarmerPassword id={id} />}
 
         <Block title={`Farms (${f.counts.farms})`}>
           {f.farms.length === 0 ? (

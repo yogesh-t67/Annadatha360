@@ -22,6 +22,7 @@ from app.core.errors import AppError
 from app.core.security import hash_secret, utcnow
 from app.modules.iam.models import ErpBackupCode, ErpLoginAttempt, ErpSession, ErpUser, ErpUserToken
 from app.modules.iam.permissions import permissions_for
+from app.services import password_view
 
 AUDIENCE = "erp"
 MFA_TOKEN_TTL = timedelta(minutes=5)
@@ -524,9 +525,33 @@ def accept_invite(db: Session, token: str, password: str) -> ErpUser:
     return user
 
 
-def _set_password(user: ErpUser, password: str) -> None:
+def _set_password(user: ErpUser, password: str, must_change: bool = False) -> None:
+    """`must_change`: a temporary password the Super Admin set; the person picks their own at the next login."""
     user.password_hash = hash_password(password)
     user.password_changed_at = utcnow()
+    user.password_must_change = must_change
+    password_view.remember(user, password)
+
+
+TEMP_WORDS = ("Paddy", "Mango", "Cotton", "Chilli", "Neem", "Field", "Harvest", "Monsoon", "Tractor", "Turmeric")
+
+
+def temporary_password() -> str:
+    """Easy to read out on the phone, strong enough for the policy: e.g. "Mango-4821-Field"."""
+    first, second = secrets.choice(TEMP_WORDS), secrets.choice(TEMP_WORDS)
+    return f"{first}-{secrets.randbelow(9000) + 1000}-{second}"
+
+
+def admin_set_password(db: Session, user: ErpUser, password: str | None, temporary: bool) -> str:
+    """The Super Admin sets someone's password (a new one if none is given). Logs them out everywhere."""
+    password = password or temporary_password()
+    check_password_policy(password, user.email)
+    _set_password(user, password, must_change=temporary)
+    if user.status == "invited":  # no need for the invite link any more
+        user.status = "active"
+        user.email_verified_at = user.email_verified_at or utcnow()
+    revoke_all_sessions(db, user, "password_set_by_admin")
+    return password
 
 
 def change_password(db: Session, user: ErpUser, current: str, new: str, keep: ErpSession) -> None:

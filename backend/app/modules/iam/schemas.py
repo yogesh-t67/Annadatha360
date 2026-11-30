@@ -52,6 +52,7 @@ class MeOut(BaseModel):
     roles: list[str]
     permissions: list[str]
     email_verified: bool = True  # false: a vendor who hasn't opened the "verify your email" link yet
+    must_change_password: bool = False  # a temporary password from the Super Admin: choose your own now
 
 
 class SessionOut(BaseModel):
@@ -116,6 +117,20 @@ class UserInviteIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     phone: PhoneNumber | None = None
     role: Literal["super_admin", "admin"]
+
+
+class SetPasswordIn(BaseModel):
+    """Empty password: the server makes one up (easy to read out, e.g. "Mango-4821-Field")."""
+
+    password: str | None = Field(default=None, max_length=128)
+    temporary: bool = True  # they must choose their own at the next login
+
+
+class PasswordOut(BaseModel):
+    password: str | None  # None: not readable (see `readable`)
+    readable: bool  # DEV_SHOW_PASSWORDS is on (development only)
+    must_change: bool = False
+    note: str | None = None
 
 
 class UserRoleIn(BaseModel):

@@ -40,6 +40,8 @@ class Farmer(TimestampMixin, Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Demo password login only (settings.demo_password_login). Argon2 hash; null → the demo default password.
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    # DEV_SHOW_PASSWORDS only: the demo password, encrypted, so the Super Admin can read it.
+    password_view_enc: Mapped[str | None] = mapped_column(Text)
     # Demo only: a farmer who registered with a name instead of a phone logs in with this (lower case, single spaces;
     # see services/auth.username_key). Their `phone` is then a placeholder starting with NAME_ACCOUNT_PREFIX.
     username: Mapped[str | None] = mapped_column(String(60), unique=True, index=True)

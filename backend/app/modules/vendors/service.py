@@ -34,6 +34,7 @@ from app.modules.vendors.schemas import (
     RegisterIn,
 )
 from app.modules.vendors.verification import CheckResult, IfscInfo, KycVerifier, Lookups
+from app.services import password_view
 from app.services.google_auth import GoogleUser
 
 
@@ -97,7 +98,7 @@ def register_with_password(db: Session, body: RegisterIn, ip: str | None) -> Erp
         raise AppError(
             409, "email_taken", "This email already has an account. Log in instead.", {"email": "Already registered"}
         )
-    return _create_owner(
+    user = _create_owner(
         db,
         body.email,
         body.full_name,
@@ -108,6 +109,8 @@ def register_with_password(db: Session, body: RegisterIn, ip: str | None) -> Erp
         password_hash=iam.hash_password(body.password or ""),
         password_changed_at=utcnow(),
     )
+    password_view.remember(user, body.password or "")
+    return user
 
 
 def google_account(db: Session, google: GoogleUser, details: GoogleIn) -> tuple[ErpUser | None, bool]:

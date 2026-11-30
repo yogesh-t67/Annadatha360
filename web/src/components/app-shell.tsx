@@ -30,7 +30,7 @@ import { VerifyBanner } from "@/components/verify-banner";
 import { fetcher, type Schemas } from "@/lib/api";
 import { useVendorSignals } from "@/lib/vendor-signals";
 
-export type Me = Schemas["MeOut"];
+export type Me = Schemas["MeOut"] & { must_change_password?: boolean };
 
 type NavItem = { href: string; label: string; icon: LucideIcon; permission?: string; count?: number; short?: string };
 
@@ -45,7 +45,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/rules", label: "Rule book", icon: BookOpenCheck, permission: "rules.manage" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
   { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
-  { href: "/admin/users", label: "Staff users", icon: Users, permission: "users.manage" },
+  { href: "/admin/users", label: "Users", icon: Users, permission: "users.manage" },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, permission: "audit.view" },
 ];
 const COMMON_NAV: NavItem[] = [{ href: "/account", label: "My account", icon: UserCog }];
@@ -225,6 +225,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <main className={clsx("mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8", tabs.length > 0 && "pb-24 md:pb-8")}>
             {isVendor && !me.email_verified && <VerifyBanner email={me.email} />}
+            {me.must_change_password && pathname !== "/account" && (
+              <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
+                <span>You&apos;re using a temporary password from an AgriMart admin. Please choose your own now.</span>
+                <Link href="/account" className="font-semibold underline">
+                  Change password
+                </Link>
+              </div>
+            )}
             {children}
           </main>
           {tabs.length > 0 && (

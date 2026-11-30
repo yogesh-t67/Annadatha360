@@ -23,7 +23,7 @@ const AREAS = [
   { value: "erp.promotion", label: "Ads" },
   { value: "erp.document", label: "Documents (uploads and views)" },
   { value: "erp.password", label: "Passwords" },
-  { value: "erp.farmer", label: "Farmers (admin)" },
+  { value: "farmer.", label: "Farmers (admin)" },
 ];
 
 function filterParams(area: string, actor: string, since: string, until: string): URLSearchParams {

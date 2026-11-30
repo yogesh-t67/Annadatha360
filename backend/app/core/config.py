@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # password of their own (e.g. imported from a village list) use DEMO_DEFAULT_PASSWORD. Refused in production.
     demo_password_login: bool = False
     demo_default_password: str = "1234"
+    # DEVELOPMENT ONLY: keep an encrypted copy of every password set while this is on (ERP accounts and farmers'
+    # demo passwords), so the Super Admin can read it. Off by default; the server refuses to start in production.
+    dev_show_passwords: bool = False
 
     # --- Weather (Open-Meteo) ---
     open_meteo_base_url: str = "https://api.open-meteo.com"
@@ -189,6 +192,8 @@ def get_settings() -> Settings:
             raise RuntimeError("GUEST_LOGIN_ENABLED must be false in production")
         if settings.demo_password_login:
             raise RuntimeError("DEMO_PASSWORD_LOGIN must be false in production (farmers log in with SMS codes)")
+        if settings.dev_show_passwords:
+            raise RuntimeError("DEV_SHOW_PASSWORDS must be false in production (passwords are never readable)")
         if not settings.field_encryption_key:
             raise RuntimeError("FIELD_ENCRYPTION_KEY must be set in production")
         if not settings.turnstile_secret_key:

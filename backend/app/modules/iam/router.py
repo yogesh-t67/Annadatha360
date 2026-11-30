@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
@@ -23,15 +24,18 @@ from app.modules.iam.schemas import (
     MfaSetupOut,
     MfaTokenIn,
     PasswordChangeIn,
+    PasswordOut,
     RefreshIn,
     ResetPasswordIn,
     SessionInfo,
     SessionOut,
+    SetPasswordIn,
     UserInvitedOut,
     UserInviteIn,
     UserOut,
     UserRoleIn,
 )
+from app.services import password_view
 from app.services.email import EmailSender, get_email_sender
 
 router = APIRouter(prefix="/erp", tags=["erp-auth"])
@@ -47,6 +51,7 @@ def me_out(user: ErpUser) -> MeOut:
         roles=user.role_codes,
         permissions=sorted(service.user_permissions(user)),
         email_verified=user.email_verified_at is not None,
+        must_change_password=user.password_must_change,
     )
 
 
@@ -367,6 +372,66 @@ def disable_user(user_id: str, admin: UserAdmin, db: DbSession, request: Request
     record(db, "erp.user.disable", "erp_user", user.id, actor_id=admin.user.id, request=request)
     db.commit()
     return user_out(user)
+
+
+# ---------- Passwords (Super Admin) ----------
+
+PasswordAdmin = Annotated[Principal, Depends(require(P.PASSWORDS_MANAGE))]
+
+
+@router.post("/users/{user_id}/password", response_model=PasswordOut)
+def set_user_password(user_id: str, body: SetPasswordIn, admin: PasswordAdmin, db: DbSession, request: Request):
+    """Sets a staff or vendor account's password (a new one if none is given) and logs them out everywhere. The
+    password is shown once in this answer; with `temporary` they must choose their own at the next login."""
+    user = _get_user(db, user_id)
+    password = service.admin_set_password(db, user, body.password, body.temporary)
+    record(
+        db,
+        "erp.password.set_by_admin",
+        "erp_user",
+        user.id,
+        actor_id=admin.user.id,
+        request=request,
+        temporary=body.temporary,
+    )
+    db.commit()
+    return PasswordOut(password=password, readable=True, must_change=body.temporary)
+
+
+@router.post("/users/{user_id}/send-reset", status_code=status.HTTP_202_ACCEPTED)
+def send_reset_link(user_id: str, admin: PasswordAdmin, db: DbSession, request: Request, mail: Email):
+    """Emails the person a link to choose a new password (the usual reset email)."""
+    user = _get_user(db, user_id)
+    if user.status != "active":
+        raise AppError(409, "not_active", "Only an active account can reset its password (resend the invite instead)")
+    minutes = get_settings().erp_password_reset_ttl_minutes
+    token = service._new_link_token(db, user, "reset", timedelta(minutes=minutes))
+    link = service._link("reset-password", token, user.user_type)
+    record(db, "erp.password.reset_sent_by_admin", "erp_user", user.id, actor_id=admin.user.id, request=request)
+    db.commit()
+    mail.send(
+        user.email,
+        "Reset your Annadata 360 password",
+        f"An AgriMart admin sent you this link to set a new password (works once, for {minutes} minutes):\n{link}",
+    )
+    return {"message": f"Reset link sent to {user.email}"}
+
+
+@router.get("/users/{user_id}/password", response_model=PasswordOut)
+def view_user_password(user_id: str, admin: PasswordAdmin, db: DbSession, request: Request):
+    """DEVELOPMENT ONLY (DEV_SHOW_PASSWORDS): the account's password. Every look is in the audit log."""
+    user = _get_user(db, user_id)
+    if not get_settings().dev_show_passwords:
+        return PasswordOut(password=None, readable=False, note="Passwords can't be read (DEV_SHOW_PASSWORDS is off)")
+    password = password_view.reveal(user)
+    record(db, "erp.password.view", "erp_user", user.id, actor_id=admin.user.id, request=request, found=bool(password))
+    db.commit()
+    return PasswordOut(
+        password=password,
+        readable=True,
+        must_change=user.password_must_change,
+        note=None if password else "Set before passwords were kept: set a new one to see it",
+    )
 
 
 @router.put("/users/{user_id}/role", response_model=UserOut)

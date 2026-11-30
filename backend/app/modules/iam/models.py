@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -27,6 +27,10 @@ class ErpUser(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(10), default="invited", index=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A Super Admin set a temporary password: the person must choose their own at the next login.
+    password_must_change: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # DEV_SHOW_PASSWORDS only: the password, encrypted, so the Super Admin can read it (services/password_view.py).
+    password_view_enc: Mapped[str | None] = mapped_column(Text)
     totp_secret_enc: Mapped[str | None] = mapped_column(String(255))  # encrypted, see app.core.crypto
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     totp_last_step: Mapped[int | None] = mapped_column(Integer)  # last accepted 30 s step: a code works once
