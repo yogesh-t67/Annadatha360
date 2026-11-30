@@ -65,7 +65,7 @@ function LoginForm() {
     <Card>
       <div className="auth-in">
       <h1>Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Log in to your vendor portal. Annadata staff use email and password.</p>
+      <p className="mt-1 text-sm text-muted">Log in to your vendor portal. AgriMart staff use email and password.</p>
       {googleOn && (
         <div className="mt-6 space-y-5">
           <GoogleButton onCredential={google} />

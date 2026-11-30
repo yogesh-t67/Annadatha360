@@ -22,7 +22,7 @@ export type AttentionItem = {
 
 const SEVERITY_ORDER = { danger: 0, warning: 1, info: 2 };
 
-/** The current licence of each type: the newest one that isn't a renewal waiting for (or refused by) Annadata. */
+/** The current licence of each type: the newest one that isn't a renewal waiting for (or refused by) AgriMart. */
 export function currentLicences(licences: Licence[]): Licence[] {
   const byType = new Map<string, Licence>();
   for (const l of licences) {
@@ -33,7 +33,7 @@ export function currentLicences(licences: Licence[]): Licence[] {
   return [...byType.values()].sort((a, b) => a.days_left - b.days_left);
 }
 
-/** The latest renewal Annadata refused per licence, while nothing newer has been sent or approved since. */
+/** The latest renewal AgriMart refused per licence, while nothing newer has been sent or approved since. */
 function refusedRenewals(licences: Licence[]): Licence[] {
   return licences.filter(
     (l) =>
@@ -62,7 +62,7 @@ export function attentionItems(vendor: Vendor, listings: Listing[], promotions: 
         severity: "danger",
         kind: "licence",
         title: `${name} has expired`,
-        detail: "Listings that need it are hidden from farmers until Annadata approves a renewal.",
+        detail: "Products that need it are hidden from farmers until AgriMart approves a renewal.",
         href: "/vendor/licences",
         action: "Upload renewal",
       });
@@ -72,7 +72,7 @@ export function attentionItems(vendor: Vendor, listings: Listing[], promotions: 
         severity: l.days_left <= 7 ? "danger" : "warning",
         kind: "licence",
         title: `${name} expires in ${l.days_left} day${l.days_left === 1 ? "" : "s"}`,
-        detail: "Upload the renewal now so your listings stay visible.",
+        detail: "Upload the renewal now so your products stay visible.",
         href: "/vendor/licences",
         action: "Upload renewal",
       });
@@ -99,7 +99,7 @@ export function attentionItems(vendor: Vendor, listings: Listing[], promotions: 
       title: `${l.name.en} is hidden from farmers`,
       detail: l.hidden_reason ?? undefined,
       href: `/vendor/listings/${l.id}`,
-      action: "Fix listing",
+      action: "Fix product",
     });
   }
 

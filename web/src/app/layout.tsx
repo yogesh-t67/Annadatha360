@@ -10,8 +10,8 @@ const notoTelugu = Noto_Sans_Telugu({ subsets: ["telugu"], variable: "--font-not
 const baloo = Baloo_Tammudu_2({ subsets: ["latin", "telugu"], variable: "--font-baloo", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Annadata 360 ERP", template: "%s · Annadata 360" },
-  description: "Vendor portal and admin panel for Annadata 360",
+  title: { default: "AgriMart ERP", template: "%s · AgriMart" },
+  description: "Vendor portal and admin panel for AgriMart",
   robots: { index: false, follow: false }, // a private business tool: keep it out of search engines
 };
 

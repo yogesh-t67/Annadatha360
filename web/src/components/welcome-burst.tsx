@@ -52,7 +52,7 @@ export function WelcomeBurst({ name, onDone, delayMs = 3400 }: { name: string; o
         Welcome, {name.split(" ")[0]}!
       </h1>
       <p className="pay-rise mt-1.5 max-w-sm text-sm text-muted" style={{ animationDelay: "0.9s" }}>
-        Your vendor account is ready. Next, tell us about your business so Annadata can approve you.
+        Your vendor account is ready. Next, tell us about your business so AgriMart can approve you.
       </p>
 
       <ul className="mt-6 w-full max-w-xs space-y-2.5 text-left text-sm">

@@ -36,7 +36,7 @@ function CodeForm() {
       <p className="mt-1 text-sm text-muted">
         {useBackup
           ? "Use one of the 10 backup codes you saved. Each works once."
-          : "Open your authenticator app (Google Authenticator, Microsoft Authenticator…) and type the code for Annadata 360."}
+          : "Open your authenticator app (Google Authenticator, Microsoft Authenticator…) and type the code for AgriMart."}
       </p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         {error && <Alert kind="error">{error}</Alert>}

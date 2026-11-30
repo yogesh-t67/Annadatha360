@@ -18,24 +18,30 @@ from app.modules.vendors.rules import DISTRICT_CODES, district_code
 router = APIRouter(tags=["places"])
 
 DATA = Path(__file__).parent / "villages.json"
+# Telugu names for the mandals and villages LGD has only in English (about 45% of mandals, 37% of villages), plus
+# clean versions of LGD Telugu names carrying census codes ("(CT)", "H/o …", "-II"). Keyed by LGD code; written
+# for the app, not from LGD, so a rebuild of villages.json keeps them. They win over LGD's.
+TELUGU = Path(__file__).parent / "names_te.json"
 CACHE = "public, max-age=86400"
 
 
 class PlaceOut(BaseModel):
     code: int  # LGD code
     name: str
-    name_te: str | None  # LGD doesn't have every name in Telugu; show `name` then
+    name_te: str | None  # ours (names_te.json), else LGD's; null only if neither has one
 
 
 @lru_cache
 def _data() -> tuple[dict[str, list[PlaceOut]], dict[int, list[PlaceOut]]]:
     """(district code → mandals, mandal code → villages)."""
+    ours: dict[str, str] = json.loads(TELUGU.read_text(encoding="utf-8")) if TELUGU.exists() else {}
+    te = lambda code, lgd: ours.get(str(code)) or lgd  # noqa: E731
     mandals: dict[str, list[PlaceOut]] = {}
     villages: dict[int, list[PlaceOut]] = {}
     for district, rows in json.loads(DATA.read_text(encoding="utf-8"))["districts"].items():
-        mandals[district] = [PlaceOut(code=code, name=name, name_te=te) for code, name, te, _ in rows]
+        mandals[district] = [PlaceOut(code=code, name=name, name_te=te(code, t)) for code, name, t, _ in rows]
         for code, _, _, vs in rows:
-            villages[code] = [PlaceOut(code=c, name=n, name_te=t) for c, n, t in vs]
+            villages[code] = [PlaceOut(code=c, name=n, name_te=te(c, t)) for c, n, t in vs]
     return mandals, villages
 
 

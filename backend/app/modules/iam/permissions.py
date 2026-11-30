@@ -7,6 +7,8 @@ The server checks a permission on every request — the web app hiding a button 
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.core.config import get_settings
+
 
 class P(StrEnum):
     # Platform (Annadata staff)
@@ -25,6 +27,8 @@ class P(StrEnum):
     FARMERS_EDIT = "farmers.edit"  # edit a farmer, change their phone, sign them out, block them
     RULES_MANAGE = "rules.manage"  # the crop rule book: pesticides, waiting periods, crop-stage tips
     PRODUCE_VIEW = "produce.view"  # every crop farmers are selling, and buyers' offers
+    PROMOTIONS_MANAGE = "promotions.manage"  # make ads for vendors, record offline payments, pause and edit ads
+    PROMOTIONS_APPROVE = "promotions.approve"  # approve an ad before it goes live
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"
@@ -55,6 +59,13 @@ ROLES: dict[str, Role] = {
             "Operations",
             frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW, P.FARMERS_VIEW, P.PRODUCE_VIEW}),
         ),
+        # Sells and runs the farmer-app ads: no KYC documents, vendor approval or staff management.
+        Role(
+            "ads",
+            "platform",
+            "Ads team",
+            frozenset({P.VENDORS_VIEW, P.PROMOTIONS_VIEW, P.PROMOTIONS_MANAGE, P.PROMOTIONS_APPROVE}),
+        ),
         Role(
             "vendor_owner",
             "vendor",
@@ -78,4 +89,7 @@ PLATFORM_ROLES = tuple(code for code, r in ROLES.items() if r.scope == "platform
 
 
 def permissions_for(role_codes: list[str]) -> set[P]:
-    return {p for code in role_codes if code in ROLES for p in ROLES[code].permissions}
+    permissions = {p for code in role_codes if code in ROLES for p in ROLES[code].permissions}
+    if not get_settings().vendor_self_promote:
+        permissions.discard(P.VENDOR_PROMOTE)  # Annadata's team runs the ads: vendors don't buy them themselves
+    return permissions

@@ -167,6 +167,36 @@ def test_admin_takes_a_listing_down_and_vendor_is_told(client, shop, mail):
     assert client.get(f"{API}/admin/catalog/listings", headers=headers(vendor)).status_code == 403
 
 
+def test_admin_sees_products_vendor_by_vendor(client, shop):
+    vendor, admin = shop
+    seed = client.post(CAT, headers=headers(vendor), json=SEED).json()
+    client.post(CAT, headers=headers(vendor), json=DRONE)
+    client.post(
+        f"{API}/admin/catalog/listings/{seed['id']}/remove",
+        headers=headers(admin),
+        json={"reason": "Photo shows a different brand"},
+    )
+    url = f"{API}/admin/catalog/vendors"
+    [row] = client.get(url, headers=headers(admin)).json()
+    assert row | {"vendor_id": None} == {
+        "vendor_id": None,
+        "vendor_name": "Sri Lakshmi Agro",
+        "vendor_status": "approved",
+        "district_code": row["district_code"],
+        "total": 2,
+        "pending": 0,
+        "removed": 1,
+    }
+    assert client.get(url, headers=headers(admin), params={"q": "lakshmi"}).json()[0]["total"] == 2
+    assert client.get(url, headers=headers(admin), params={"q": "nobody"}).json() == []
+    assert client.get(url, headers=headers(admin), params={"pending": True}).json() == []
+    assert len(client.get(url, headers=headers(admin), params={"removed": True}).json()) == 1
+    # The vendor's own products: the existing list, filtered by vendor
+    mine = client.get(f"{API}/admin/catalog/listings", headers=headers(admin), params={"vendor": row["vendor_id"]})
+    assert len(mine.json()) == 2
+    assert client.get(url, headers=headers(vendor)).status_code == 403
+
+
 def test_approval_can_be_switched_on(client, shop, monkeypatch):
     vendor, admin = shop
     monkeypatch.setattr(get_settings(), "catalog_requires_approval", True)

@@ -16,7 +16,7 @@ const STEPS = [
   { key: "areas", label: "Districts", hint: "Where farmers find you" },
   { key: "bank", label: "Bank account", hint: "Where you get paid" },
   { key: "licences", label: "Licences", hint: "Needed for some products" },
-  { key: "submit", label: "Review and submit", hint: "Send to Annadata" },
+  { key: "submit", label: "Review and submit", hint: "Send to AgriMart" },
 ] as const;
 
 /** Filling in the application: one step at a time, with the steps and what's still missing alongside. */
@@ -47,7 +47,7 @@ export function Wizard({ vendor, options, onSaved }: { vendor: Vendor; options: 
     <div className="space-y-5">
       {vendor.status === "rejected" && vendor.rejection_reason && (
         <Alert kind="warning">
-          <p className="font-medium">Annadata asked for changes:</p>
+          <p className="font-medium">AgriMart asked for changes:</p>
           <p className="mt-1 whitespace-pre-line">{vendor.rejection_reason}</p>
           <p className="mt-2">Fix these and submit again.</p>
         </Alert>

@@ -138,6 +138,13 @@ class Settings(BaseSettings):
     media_dir: str = "storage/media"  # public product photos; a Docker volume in the compose files
     media_max_mb: int = 5
 
+    # --- Farmer-app ads ---
+    # Vendors buying ads themselves in the vendor portal (Promote). Off: Annadata's team creates every ad in the admin
+    # panel and records the payment collected offline, and vendors don't see Promote.
+    vendor_self_promote: bool = False
+    # An ad made in the admin panel goes live only after a second admin approves it (never the one who made it).
+    ads_two_person_approval: bool = True
+
     # --- Email ---
     email_provider: str = "console"  # "console" (dev: log only) | "resend" | "smtp"
     resend_api_key: str = ""

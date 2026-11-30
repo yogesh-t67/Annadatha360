@@ -78,7 +78,7 @@ export default function UsersPage() {
     <>
       <PageTitle
         title="Staff users"
-        subtitle="Annadata people who use this admin panel. Every account needs an authenticator app."
+        subtitle="AgriMart people who use this admin panel. Every account needs an authenticator app."
         actions={
           <Button onClick={() => setInviting(true)}>
             <UserPlus className="size-4" /> Invite
@@ -166,7 +166,8 @@ export default function UsersPage() {
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value })}
             options={[
-              { value: "ops", label: "Operations: vendors and listings, no KYC documents" },
+              { value: "ops", label: "Operations: vendors and products, no KYC documents" },
+              { value: "ads", label: "Ads team: makes, approves and runs farmer-app ads" },
               { value: "super_admin", label: "Super Admin: everything" },
             ]}
           />
