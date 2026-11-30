@@ -217,8 +217,12 @@ def password_login(db: Session, phone: str | None, password: str, login: str | N
             ok = _hasher.verify(farmer.password_hash, password)
         except Exception:
             ok = False
-    else:
+    elif farmer.source == "import":
+        # Only farmers Annadata imported from a village list (who never chose a password) use the shared default.
         ok = hmac.compare_digest(password, get_settings().demo_default_password)
+    else:
+        # Farmers who joined in the app (SMS code or guest) have no password: the shared default must not open them.
+        ok = False
     if not ok:
         raise AppError(401, "wrong_password", "Wrong password")
     if farmer.blocked_at is not None:

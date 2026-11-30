@@ -54,9 +54,18 @@ def test_blocked(client, demo, db_session):
     from app.core.security import utcnow
 
     with db_session() as db:
-        db.add(Farmer(phone="+919876500002", name="X", blocked_at=utcnow()))
+        db.add(Farmer(phone="+919876500002", name="X", source="import", blocked_at=utcnow()))
         db.commit()
     assert client.post(LOGIN, json={"phone": "9876500002", "password": "1234"}).status_code == 403
+
+
+def test_demo_default_does_not_open_app_farmers(client, demo, db_session):
+    """A farmer who joined with an SMS code (or as a guest) has no password; the shared default must not log in."""
+    with db_session() as db:
+        db.add(Farmer(phone="+919876500003", name="Joined in app"))  # source defaults to "app"
+        db.commit()
+    res = client.post(LOGIN, json={"phone": "9876500003", "password": "1234"})
+    assert res.status_code == 401 and res.json()["error"]["code"] == "wrong_password"
 
 
 # ---------- name + password accounts (testing: no phone number) ----------
