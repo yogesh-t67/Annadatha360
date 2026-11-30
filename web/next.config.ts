@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
   // Development only: other devices on the Wi-Fi (phones, a second laptop) may open the dev server by the laptop's
   // address, e.g. DEV_ALLOWED_ORIGINS=192.168.1.20 in web/.env. Next.js blocks its dev files for other hosts otherwise.
   allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+  experimental: {
+    agentUpgrade: "security", // Next.js suggests only security upgrades
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
