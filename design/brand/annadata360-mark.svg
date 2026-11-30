@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Annadata 360 – mark</title>
+  <defs>
+    <clipPath id="disc"><circle cx="256" cy="256" r="194"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#disc)">
+    <!-- Sky -->
+    <rect x="0" y="0" width="512" height="512" fill="#FDF3E2"/>
+    <!-- Rising sun -->
+    <circle cx="306" cy="268" r="88" fill="#F5B841"/>
+    <!-- Field rows -->
+    <path d="M40 296 C 160 250, 330 244, 480 284 L 480 520 L 40 520 Z" fill="#36A35E"/>
+    <path d="M40 346 C 170 300, 330 302, 480 340 L 480 520 L 40 520 Z" fill="#1F7A3F"/>
+    <path d="M40 398 C 170 356, 330 358, 480 394 L 480 520 L 40 520 Z" fill="#36A35E"/>
+    <path d="M40 448 C 170 414, 330 416, 480 448 L 480 520 L 40 520 Z" fill="#145C2F"/>
+
+    <!-- Paddy stalk -->
+    <path d="M200 470 C 194 370, 204 252, 254 146" fill="none" stroke="#145C2F" stroke-width="12" stroke-linecap="round"/>
+    <!-- Leaf blade -->
+    <path d="M201 372 C 160 340, 128 296, 118 236 C 160 262, 194 310, 201 372 Z" fill="#145C2F"/>
+    <!-- Grains -->
+    <g fill="#F5B841" stroke="#C97F0A" stroke-width="4">
+      <ellipse cx="256" cy="134" rx="13" ry="24" transform="rotate(28 256 134)"/>
+      <ellipse cx="228" cy="174" rx="12" ry="22" transform="rotate(-35 228 174)"/>
+      <ellipse cx="263" cy="186" rx="12" ry="22" transform="rotate(55 263 186)"/>
+      <ellipse cx="214" cy="218" rx="12" ry="22" transform="rotate(-40 214 218)"/>
+      <ellipse cx="247" cy="232" rx="12" ry="22" transform="rotate(55 247 232)"/>
+      <ellipse cx="204" cy="264" rx="11" ry="20" transform="rotate(-40 204 264)"/>
+      <ellipse cx="234" cy="276" rx="11" ry="20" transform="rotate(55 234 276)"/>
+    </g>
+  </g>
+
+  <!-- 360° ring: open circle, ends in an upward arrow on the right -->
+  <path d="M 384 106 A 210 210 0 1 0 452 196" fill="none" stroke="#1F7A3F" stroke-width="30" stroke-linecap="round"/>
+  <path d="M 486 186 L 437 140 L 418 206 Z" fill="#1F7A3F" stroke="#1F7A3F" stroke-width="12" stroke-linejoin="round"/>
+</svg>

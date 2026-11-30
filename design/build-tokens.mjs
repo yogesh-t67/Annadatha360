@@ -122,7 +122,7 @@ const files = [
   [join(root, "mobile/src/theme/tokens.generated.ts"), Buffer.from(mobile)],
   [join(root, "web/src/app/tokens.generated.css"), Buffer.from(web)],
   [join(root, "web/public/brand/logo.jpg"), readFileSync(join(root, tokens.brand.logo))],
-  [join(root, "web/src/app/icon.png"), readFileSync(join(root, tokens.brand.icon))],
+  [join(root, "web/src/app/icon.png"), readFileSync(join(root, tokens.brand.erpIcon))],
 ];
 let stale = 0;
 for (const [path, content] of files) {
