@@ -155,8 +155,9 @@ def test_not_excel(client, admin):
     assert upload(client, admin, data=b"hello").json()["error"]["code"] == "not_excel"
 
 
-def test_ops_can_view_not_import(client, super_admin, invite):
-    ops = invite(super_admin.login(), "ops@annadata.test", role="ops").login()
+def test_admin_can_view_not_import(client, super_admin, invite):
+    """The import carries full phone and Aadhaar numbers: Super Admin only."""
+    ops = invite(super_admin.login(), "ops@annadata.test", role="admin").login()
     assert upload(client, headers(ops)).status_code == 403
     assert client.get(f"{FARMERS}/places", headers=headers(ops)).status_code == 200
 

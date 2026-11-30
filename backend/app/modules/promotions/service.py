@@ -12,7 +12,7 @@ from app.core.security import utcnow
 from app.modules.catalog import rules as catalog_rules
 from app.modules.catalog import service as catalog_service
 from app.modules.catalog.media import media_url
-from app.modules.catalog.models import CatalogListing, CatalogVariant
+from app.modules.catalog.models import CatalogListing, CatalogListingArea, CatalogVariant
 from app.modules.catalog.schemas import AdDetailOut, AdOut, AdPackOut, AdPageOut, AdSellerOut
 from app.modules.iam.deps import Principal
 from app.modules.iam.models import ErpUser
@@ -30,7 +30,7 @@ from app.modules.promotions.schemas import (
     PromotionOut,
 )
 from app.modules.vendors import rules as vendor_rules
-from app.modules.vendors.models import Vendor
+from app.modules.vendors.models import Vendor, VendorServiceArea
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -310,11 +310,33 @@ def get_any(db: Session, public_id: str) -> Promotion:
     return p
 
 
+def add_districts(db: Session, vendor: Vendor, listing: CatalogListing, codes: list[str]) -> list[str]:
+    """Admins may run an ad in any district: the ones the vendor doesn't serve yet are added to the vendor's
+    districts and the product's (so the ad and the product page show there). Returns the districts added."""
+    unknown = [c for c in codes if c not in vendor_rules.DISTRICT_CODES]
+    if unknown:
+        raise AppError(422, "unknown_district", f"Unknown district: {', '.join(unknown)}", {"districts": unknown})
+    served = {a.district_code for a in vendor.service_areas}
+    offered = {a.district_code for a in listing.areas}
+    new = [c for c in dict.fromkeys(codes) if c not in offered]
+    for c in new:
+        if c not in served:
+            vendor.service_areas.append(VendorServiceArea(district_code=c))
+            served.add(c)
+        listing.areas.append(CatalogListingArea(district_code=c))
+    db.flush()
+    return new
+
+
 def admin_create(db: Session, principal: Principal, body: AdminPromotionIn) -> Promotion:
-    """The same checks and price as a vendor's own ad, made for the vendor; it waits for approval."""
+    """The same checks and price as a vendor's own ad, made for the vendor; it waits for approval (or, with
+    ADS_TWO_PERSON_APPROVAL off, the admin who made it approves it)."""
     vendor = db.scalar(select(Vendor).where(Vendor.public_id == body.vendor_id))
     if vendor is None:
         raise not_found("vendor")
+    if body.add_districts:
+        listing = catalog_service.get_own_listing(db, vendor, body.listing_id)
+        add_districts(db, vendor, listing, body.district_codes)
     p = create(db, principal, vendor, body)
     p.status = "in_review"
     p.complimentary_reason = (body.complimentary_reason or "").strip() or None
@@ -375,6 +397,8 @@ def edit(db: Session, p: Promotion, body: AdEditIn) -> None:
     if state in ("cancelled", "rejected", "removed", "ended"):
         raise AppError(409, "not_editable", "This ad can't be changed any more")
     listing = db.get(CatalogListing, p.listing_id)
+    if body.add_districts and body.district_codes:
+        add_districts(db, db.get(Vendor, p.vendor_id), listing, body.district_codes)
     given = body.model_fields_set
     if "headline" in given:
         p.headline = (body.headline or "").strip() or None

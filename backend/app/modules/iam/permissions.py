@@ -29,6 +29,7 @@ class P(StrEnum):
     PRODUCE_VIEW = "produce.view"  # every crop farmers are selling, and buyers' offers
     PROMOTIONS_MANAGE = "promotions.manage"  # make ads for vendors, record offline payments, pause and edit ads
     PROMOTIONS_APPROVE = "promotions.approve"  # approve an ad before it goes live
+    PASSWORDS_MANAGE = "passwords.manage"  # set or reset anyone's password (and, in development, see it)
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"
@@ -48,24 +49,27 @@ class Role:
 
 _PLATFORM = frozenset(p for p in P if not p.startswith("vendor."))
 
+# Sensitive: only the Super Admin.
+SUPER_ADMIN_ONLY = frozenset(
+    {
+        P.USERS_MANAGE,
+        P.PASSWORDS_MANAGE,
+        P.AUDIT_VIEW,
+        P.ID_VERIFY,
+        P.PROMOTIONS_RATES,
+        P.FARMERS_CONTACT,
+    }
+)
+
 ROLES: dict[str, Role] = {
     r.code: r
     for r in (
+        # Everything Annadata staff can do, including all of Admin's work.
         Role("super_admin", "platform", "Super Admin", _PLATFORM),
-        # Ops can see vendors and approve products, but not KYC documents or vendor approval (Super Admin only).
-        Role(
-            "ops",
-            "platform",
-            "Operations",
-            frozenset({P.VENDORS_VIEW, P.CATALOG_REVIEW, P.PROMOTIONS_VIEW, P.FARMERS_VIEW, P.PRODUCE_VIEW}),
-        ),
-        # Sells and runs the farmer-app ads: no KYC documents, vendor approval or staff management.
-        Role(
-            "ads",
-            "platform",
-            "Ads team",
-            frozenset({P.VENDORS_VIEW, P.PROMOTIONS_VIEW, P.PROMOTIONS_MANAGE, P.PROMOTIONS_APPROVE}),
-        ),
+        # Day-to-day work: vendors (review, approve, with their KYC documents), products, ads (make, approve, run,
+        # remove), farmers with masked phones, rule book, crop market. Not: staff accounts, passwords, the rate card,
+        # farmers' full phone / Aadhaar, Aadhaar/PAN reading or the audit log (Super Admin only).
+        Role("admin", "platform", "Admin", frozenset(_PLATFORM - SUPER_ADMIN_ONLY)),
         Role(
             "vendor_owner",
             "vendor",

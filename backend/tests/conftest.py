@@ -136,7 +136,7 @@ def super_admin(client, db_session, clock, mail):
 def invite(client, mail, clock):
     """Super Admin invites someone, who sets a password. Returns their Account (not logged in yet)."""
 
-    def _invite(admin_session: dict, email: str, role: str = "ops") -> Account:
+    def _invite(admin_session: dict, email: str, role: str = "admin") -> Account:
         res = client.post(
             f"{API}/users",
             headers=headers(admin_session),

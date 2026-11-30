@@ -241,7 +241,19 @@ def google_sign_in(
 
 @router.get("/vendor", response_model=VendorOut)
 def get_my_vendor(principal: CurrentPrincipal, db: DbSession):
-    return vendor_out(db, service.my_vendor(db, principal))
+    out = vendor_out(db, service.my_vendor(db, principal))
+    if not principal.has(P.VENDOR_PROFILE_EDIT):
+        # Vendor staff manage products only: no tax IDs, bank account or KYC documents (Team page promise).
+        out = out.model_copy(
+            update={
+                "gstin": None,
+                "pan": None,
+                "gst_certificate_document": None,
+                "pan_card_document": None,
+                "bank_account": None,
+            }
+        )
+    return out
 
 
 @router.put("/vendor/profile", response_model=VendorOut)

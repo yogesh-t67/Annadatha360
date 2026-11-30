@@ -191,11 +191,12 @@ def test_new_login_address_sends_an_email(client, super_admin, mail):
 # ---------- Users and permissions ----------
 
 
-def test_ops_cannot_manage_users_or_read_audit(client, super_admin, invite):
+def test_admin_cannot_manage_users_or_read_audit(client, super_admin, invite):
     admin = super_admin.login()
     ops = invite(admin, "ops@annadata.test").login()
-    assert ops["user"]["roles"] == ["ops"]
-    assert "kyc.documents.view" not in ops["user"]["permissions"]
+    assert ops["user"]["roles"] == ["admin"]
+    assert "kyc.documents.view" in ops["user"]["permissions"]  # Admins review vendors with their documents
+    assert "passwords.manage" not in ops["user"]["permissions"]
     assert client.get(f"{API}/users", headers=headers(ops)).status_code == 403
     assert client.get(f"{API}/audit", headers=headers(ops)).status_code == 403
     assert client.get(f"{API}/users", headers=headers(admin)).status_code == 200
@@ -238,7 +239,9 @@ def test_duplicate_email_is_refused(client, super_admin, invite):
     admin = super_admin.login()
     invite(admin, "ops@annadata.test")
     res = client.post(
-        f"{API}/users", headers=headers(admin), json={"email": "OPS@annadata.test", "full_name": "Again", "role": "ops"}
+        f"{API}/users",
+        headers=headers(admin),
+        json={"email": "OPS@annadata.test", "full_name": "Again", "role": "admin"},
     )
     assert res.json()["error"]["code"] == "email_taken"
 
@@ -260,7 +263,7 @@ def test_audit_log_records_who_did_what(client, super_admin, invite):
     assert invite_entry["ip"]
     login_entry = next(e for e in entries if e["action"] == "erp.login")
     assert login_entry["ip"] == "10.0.0.7"
-    assert invite_entry["detail"] == {"role": "ops"}
+    assert invite_entry["detail"] == {"role": "admin"}
 
 
 # ---------- Password strength ----------

@@ -57,13 +57,13 @@ def test_detail_has_contact_history_and_internal_notes(client, people):
     assert client.get(f"{ADMIN}/{vendor_id}", headers=headers(vendor)).status_code == 403
 
 
-def test_only_super_admin_decides_and_ops_cannot_open_kyc_documents(client, people):
-    admin, ops, _, vendor_id = people
-    for action, body in (("start-review", None), ("approve", CHECKED), ("reject", {"reason": "Blurry PAN card copy"})):
-        assert client.post(f"{ADMIN}/{vendor_id}/{action}", headers=headers(ops), json=body).status_code == 403
+def test_an_admin_reviews_vendors_with_their_documents_a_vendor_cannot(client, people):
+    admin, ops, vendor, vendor_id = people
     doc_id = client.get(f"{ADMIN}/{vendor_id}", headers=headers(ops)).json()["pan_card_document"]["id"]
-    assert client.post(f"{API}/documents/{doc_id}/view-link", headers=headers(ops)).status_code == 404
+    assert client.post(f"{API}/documents/{doc_id}/view-link", headers=headers(ops)).status_code == 200
     assert client.post(f"{API}/documents/{doc_id}/view-link", headers=headers(admin)).status_code == 200
+    assert client.post(f"{ADMIN}/{vendor_id}/start-review", headers=headers(ops)).json()["status"] == "under_review"
+    assert client.post(f"{ADMIN}/{vendor_id}/approve", headers=headers(vendor), json=CHECKED).status_code == 403
 
 
 def test_approve_needs_the_checks_and_emails_the_vendor(client, people, mail):

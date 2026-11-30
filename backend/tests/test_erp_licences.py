@@ -188,4 +188,6 @@ def test_watch_list_and_summary(client, shop, invite, calendar):
     ops = invite(admin, "ops@annadata.test").login()
     assert client.get(f"{API}/admin/licences/summary", headers=headers(ops)).status_code == 200
     some_id = expired[0]["id"]
-    assert client.post(f"{API}/admin/licences/{some_id}/approve", headers=headers(ops), json={}).status_code == 403
+    # An Admin reviews licences too (approving is checked elsewhere); a vendor can't
+    assert client.get(f"{API}/admin/licences/summary", headers=headers(admin)).status_code == 200
+    assert client.post(f"{API}/admin/licences/{some_id}/approve", headers=headers(shop[0]), json={}).status_code == 403

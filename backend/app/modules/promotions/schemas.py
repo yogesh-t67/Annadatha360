@@ -52,6 +52,9 @@ class AdminPromotionIn(PromotionIn):
 
     vendor_id: str = Field(max_length=36)
     complimentary_reason: str | None = Field(default=None, max_length=300)  # set: a free ad (no payment), and why
+    # Districts the vendor doesn't serve yet are refused (district_not_offered) unless this is true: then they are
+    # added to the vendor's districts and this product's first, so farmers there can open the product too.
+    add_districts: bool = False
 
 
 class OfflinePaymentIn(BaseModel):
@@ -68,6 +71,7 @@ class AdEditIn(BaseModel):
     offer_price_paise: int | None = Field(default=None, ge=1, le=10**10)  # an "offer" ad only
     district_codes: list[str] | None = Field(default=None, min_length=1, max_length=100)
     end_date: date | None = None  # a paid ad's last day
+    add_districts: bool = False  # admin only: also add new districts to the vendor and the product (see above)
 
 
 class AdVendorOut(BaseModel):

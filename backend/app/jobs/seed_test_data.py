@@ -1,7 +1,7 @@
 """Test data in one command: approved vendors with products, a second admin, and a farmer, ready to try ads.
 
     python -m app.jobs.seed_test_data            # vendors, products, admins, farmer
-    python -m app.jobs.seed_test_data --with-ad  # also one ad made by the Ads team, waiting for the Super Admin
+    python -m app.jobs.seed_test_data --with-ad  # also one ad made by the Admin, waiting for approval
 
 Everything is made-up (example.com style addresses, fake GSTIN/PAN/bank numbers, drawn product pictures) and goes
 through the same API steps a person would take (sign-up, application, approval, listings), so the data is exactly
@@ -33,7 +33,7 @@ API = "/api/v1/erp"
 FARMER_API = "/api/v1"
 
 SUPER_ADMIN = ("admin@annadata.test", "Test Super Admin", "Farm@1234")
-ADS_ADMIN = ("ads@annadata.test", "Test Ads Team", "Team@1234")
+ADS_ADMIN = ("ads@annadata.test", "Test Admin", "Team@1234")  # an Admin (day-to-day work)
 VENDOR_PASSWORD = "Shop@1234"
 FARMER = ("9876509999", "kisan123", "Test Farmer")
 
@@ -268,7 +268,7 @@ class Seeder:
         res = self.c.post(
             f"{API}/users",
             headers={"Authorization": f"Bearer {admin['access_token']}"},
-            json={"email": email, "full_name": name, "role": "ads"},
+            json={"email": email, "full_name": name, "role": "admin"},
         )
         if res.status_code not in (200, 201):
             self.notes.append(f"{email}: not created ({res.status_code}: {res.text[:120]})")
@@ -441,7 +441,7 @@ class Seeder:
                 "district_codes": ["ap-guntur"],
             },
         )
-        return f"'{listing['name']['en']}' in Guntur, waiting for the Super Admin to approve"
+        return f"'{listing['name']['en']}' in Guntur, waiting for approval (Admins and the Super Admin can approve it)"
 
 
 def main() -> int:
@@ -473,7 +473,7 @@ def main() -> int:
 
     print("\nTest data ready (all made-up):\n")
     print(f"  Super Admin   {SUPER_ADMIN[0]:28} {SUPER_ADMIN[2]}")
-    print(f"  Ads team      {ADS_ADMIN[0]:28} {ADS_ADMIN[2]}  (second admin: approves ads the other one makes)")
+    print(f"  Admin         {ADS_ADMIN[0]:28} {ADS_ADMIN[2]}  (day-to-day work: vendors, products, ads, farmers)")
     for v in vendors:
         print(f"  Vendor        {v['_email']:28} {VENDOR_PASSWORD}  {v['trade_name']} ({v['status']})")
     print(f"  Farmer app    {farmer}")

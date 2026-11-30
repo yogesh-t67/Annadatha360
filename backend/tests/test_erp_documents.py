@@ -80,17 +80,17 @@ def test_size_kind_and_daily_limits(client, super_admin, storage, settings):
     assert upload(client, admin).json()["error"]["code"] == "upload_limit"
 
 
-def test_others_cannot_see_a_document_but_super_admin_can(client, super_admin, invite, storage):
+def test_others_cannot_see_a_document_but_super_admin_can(client, super_admin, invite, register, storage):
     admin = super_admin.login()
     ops1 = invite(admin, "ops1@annadata.test").login()
-    ops2 = invite(admin, "ops2@annadata.test").login()
+    _, ops2 = register()  # a vendor: no access to other accounts' documents
     doc_id = upload(client, ops1).json()["id"]
 
     # Another account gets "not found" (not "forbidden", which would confirm the document exists)
     assert client.get(f"{API}/documents/{doc_id}", headers=headers(ops2)).status_code == 404
     assert client.post(f"{API}/documents/{doc_id}/view-link", headers=headers(ops2)).status_code == 404
     assert client.get(f"{API}/documents", headers=headers(ops2)).json() == []
-    # Super Admin may view KYC documents; ops may not view each other's
+    # Super Admin (and Admins) may view KYC documents; a vendor only its own
     assert open_link(client, admin, doc_id).content == PDF
     assert client.get(f"{API}/documents/{doc_id}", headers={}).status_code == 401
 

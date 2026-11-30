@@ -312,11 +312,17 @@ def ad_vendors(_: Manager, db: DbSession):
 
 @router.get("/erp/admin/promotions/options")
 def admin_options(_: Manager, db: DbSession, vendor_id: Annotated[str, Query(max_length=36)]):
-    """The rate card, plans and this vendor's products, as the vendor's own Promote page gets them."""
+    """The rate card, plans and this vendor's products, as the vendor's own Promote page gets them, plus every district:
+    an admin may run the ad anywhere (districts the vendor doesn't serve yet are added with `add_districts`)."""
     vendor = db.scalar(select(Vendor).where(Vendor.public_id == vendor_id))
     if vendor is None:
         raise not_found("vendor")
-    return _options(db, vendor)
+    return _options(db, vendor) | {
+        "all_districts": [
+            {"code": code, "name": name, "state": state}
+            for code, (name, state) in sorted(vendor_rules.DISTRICT_CODES.items(), key=lambda kv: kv[1])
+        ]
+    }
 
 
 @router.post("/erp/admin/promotions/quote", response_model=QuoteOut)

@@ -7,6 +7,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import useSWR from "swr";
 
 import { AdPreview, PlacementSketch } from "@/components/ad-preview";
+import { DistrictPicker } from "@/components/district-picker";
 import { TeluguFields } from "@/components/ad-telugu";
 import { Card, FieldLabel } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -65,6 +66,11 @@ export function AdBuilder({
   const planInfo = options.plans.find((p) => p.code === plan);
 
   const districts = pickedDistricts ?? listing?.districts.map((d) => d.code) ?? [];
+  // Admins may pick any district; ones the product isn't offered in yet are added to the vendor and the product.
+  const allDistricts = options.all_districts;
+  const offered = new Set(listing?.districts.map((d) => d.code) ?? []);
+  const newDistricts = allDistricts ? districts.filter((c) => !offered.has(c)) : [];
+  const districtName = (code: string) => allDistricts?.find((d) => d.code === code)?.name ?? code;
   const offerRupees = offerInput ?? (variant ? String(Math.floor((variant.price_paise * 0.9) / 100)) : "");
   const startDate = startInput || options.today;
 
@@ -120,6 +126,7 @@ export function AdBuilder({
             district_codes: districts,
             start_date: startDate || null,
             telugu,
+            ...(newDistricts.length > 0 ? { add_districts: true } : {}),
           },
         }
       : null;
@@ -432,6 +439,7 @@ export function AdBuilder({
                 <div className="mt-5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <FieldLabel required>Districts</FieldLabel>
+                    {!allDistricts && (
                     <button
                       type="button"
                       className="text-micro font-medium text-brand-700 hover:underline"
@@ -441,17 +449,29 @@ export function AdBuilder({
                     >
                       {districts.length === listing.districts.length ? "Clear all" : "Select all"}
                     </button>
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {listing.districts.map((d) => {
-                      const on = districts.includes(d.code);
-                      return (
-                        <Chip key={d.code} on={on} onClick={() => setDistricts(on ? districts.filter((c) => c !== d.code) : [...districts, d.code])}>
-                          {on && <Check className="size-3.5" />} {d.name}
-                        </Chip>
-                      );
-                    })}
-                  </div>
+                  {allDistricts ? (
+                    <DistrictPicker districts={allDistricts} value={districts} onChange={setDistricts} />
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {listing.districts.map((d) => {
+                        const on = districts.includes(d.code);
+                        return (
+                          <Chip key={d.code} on={on} onClick={() => setDistricts(on ? districts.filter((c) => c !== d.code) : [...districts, d.code])}>
+                            {on && <Check className="size-3.5" />} {d.name}
+                          </Chip>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {newDistricts.length > 0 && (
+                    <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">
+                      {options.vendor_name} doesn&apos;t serve {newDistricts.map(districtName).join(", ")} yet. Saving the ad
+                      adds {newDistricts.length > 1 ? "these districts" : "this district"} to the vendor and this product,
+                      so farmers there can open it too. Check the vendor can deliver there.
+                    </p>
+                  )}
                   {districts.length === 0 && <p className="text-sm text-danger">Choose at least one district</p>}
                   <p className="text-micro text-muted">Only farmers who chose these districts in the app see the ad.</p>
                 </div>

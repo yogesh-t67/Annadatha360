@@ -256,7 +256,10 @@ def test_owner_invites_staff_who_can_list_but_not_see_kyc(client, shop, mail, cl
 
     assert client.post(CAT, headers=headers(staff), json=SEED).status_code == 201
     mine = client.get(f"{API}/vendor", headers=headers(staff)).json()
-    pan_doc = mine["pan_card_document"]["id"]
+    # Staff don't see the tax IDs, bank account or KYC documents (audit WEB-01)
+    assert mine["pan"] is None and mine["gstin"] is None and mine["bank_account"] is None
+    assert mine["pan_card_document"] is None and mine["trade_name"]
+    pan_doc = client.get(f"{API}/vendor", headers=headers(vendor)).json()["pan_card_document"]["id"]
     assert client.get(f"{API}/documents/{pan_doc}", headers=headers(staff)).status_code == 404  # KYC: owner only
     assert client.get(f"{API}/documents/{pan_doc}", headers=headers(vendor)).status_code == 200
     assert client.put(f"{API}/vendor/bank-account", headers=headers(staff), json={}).status_code in (403, 422)

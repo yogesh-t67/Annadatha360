@@ -30,6 +30,7 @@ from app.modules.iam.schemas import (
     UserInvitedOut,
     UserInviteIn,
     UserOut,
+    UserRoleIn,
 )
 from app.services.email import EmailSender, get_email_sender
 
@@ -364,6 +365,37 @@ def disable_user(user_id: str, admin: UserAdmin, db: DbSession, request: Request
     user.updated_by_id = admin.user.id
     service.revoke_all_sessions(db, user, "disabled")
     record(db, "erp.user.disable", "erp_user", user.id, actor_id=admin.user.id, request=request)
+    db.commit()
+    return user_out(user)
+
+
+@router.put("/users/{user_id}/role", response_model=UserOut)
+def change_role(user_id: str, body: UserRoleIn, admin: UserAdmin, db: DbSession, request: Request):
+    """Staff only (Super Admin / Admin). Takes effect at the person's next request; their sessions stay."""
+    user = _get_user(db, user_id)
+    if user.user_type != "platform":
+        raise AppError(409, "not_staff", "Only Annadata staff have these roles")
+    before = sorted(user.role_codes)
+    if before == [body.role]:
+        return user_out(user)
+    if user.id == admin.user.id:
+        raise AppError(409, "cannot_change_own_role", "Ask another Super Admin to change your role")
+    if "super_admin" in before and user.status == "active" and _active_super_admins(db) <= 1:
+        raise AppError(409, "last_super_admin", "Keep at least one active Super Admin")
+    user.roles.clear()
+    db.flush()
+    user.roles.append(ErpUserRole(role_code=body.role, created_by_id=admin.user.id))
+    user.updated_by_id = admin.user.id
+    record(
+        db,
+        "erp.user.role_change",
+        "erp_user",
+        user.id,
+        actor_id=admin.user.id,
+        request=request,
+        before=before,
+        after=[body.role],
+    )
     db.commit()
     return user_out(user)
 

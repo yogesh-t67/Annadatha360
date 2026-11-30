@@ -27,6 +27,8 @@ export type PromoteOptions = {
   max_start_ahead_days: number;
   today: string;
   listings: PromotableListing[];
+  /** Admin only: every district, so an ad can run anywhere (new ones are added to the vendor and the product). */
+  all_districts?: { code: string; name: string; state: "AP" | "TG" }[];
 };
 
 export type PromotableListing = {
@@ -147,6 +149,8 @@ export type AdBody = {
   district_codes: string[];
   start_date: string | null;
   telugu: AdTelugu;
+  /** Admin only: also add districts the vendor doesn't serve yet (to the vendor and the product). */
+  add_districts?: boolean;
 };
 
 export const OFFLINE_METHODS = [

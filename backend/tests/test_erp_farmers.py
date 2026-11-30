@@ -161,14 +161,18 @@ def test_blocked_with_a_live_access_token(client, admin, farmer, db_session):
 def test_permissions(client, super_admin, invite, farmer):
     _, _, fid = farmer
     root = super_admin.login()
-    ops = headers(invite(root, "ops@annadata.test", role="ops").login())
-    # Operations may look (phones masked), but not see full numbers or change anything.
-    assert client.get(FARMERS, headers=ops).status_code == 200
+    ops = headers(invite(root, "ops@annadata.test", role="admin").login())
+    # An Admin works with farmers (edit, block, sign out) but sees phones masked and can't reveal full numbers.
+    listed = client.get(FARMERS, headers=ops)
+    assert listed.status_code == 200
+    row = next(r for r in listed.json()["items"] if r["id"] == fid)
+    assert "x" in row["phone"] and not row["phone"].startswith("+91")
+    full = next(r for r in client.get(FARMERS, headers=headers(root)).json()["items"] if r["id"] == fid)
+    assert full["phone"].startswith("+91")  # the Super Admin sees the full number
     assert client.get(f"{FARMERS}/{fid}", headers=ops).status_code == 200
     assert client.post(f"{FARMERS}/{fid}/phone", headers=ops).status_code == 403
-    assert client.patch(f"{FARMERS}/{fid}", headers=ops, json={"name": "x"}).status_code == 403
-    assert client.post(f"{FARMERS}/{fid}/block", headers=ops, json={"reason": "nope"}).status_code == 403
-    assert client.post(f"{FARMERS}/{fid}/sign-out", headers=ops).status_code == 403
+    assert client.patch(f"{FARMERS}/{fid}", headers=ops, json={"name": "x y"}).status_code == 200
+    assert client.post(f"{FARMERS}/{fid}/sign-out", headers=ops).status_code == 200
     assert client.get(FARMERS).status_code == 401
 
 

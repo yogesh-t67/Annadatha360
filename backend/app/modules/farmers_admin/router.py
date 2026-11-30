@@ -36,8 +36,8 @@ from app.services.auth import NAME_ACCOUNT_PREFIX
 
 router = APIRouter(prefix="/erp/admin/farmers", tags=["erp-admin-farmers"])
 
-# Annadata admins see farmers' full phone and Aadhaar numbers (owner's decision, 2026-11-24). Aadhaar is stored
-# encrypted and shown only on these admin pages.
+# The Super Admin (farmers.contact) sees farmers' full phone and Aadhaar numbers (owner's decision, 2026-11-24);
+# Admins see them masked. Aadhaar is stored encrypted and shown only on these admin pages.
 Viewer = Annotated[Principal, Depends(require(P.FARMERS_VIEW))]
 Contact = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_CONTACT))]
 Editor = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_EDIT))]
@@ -74,21 +74,23 @@ def _last_seen(db, farmer_ids: list[int]) -> dict[int, datetime]:
     return dict(rows.all())
 
 
-def phone_of(f: Farmer) -> str:
-    """The full number; "Guest (no phone)" for guests; "No login: <why>" for farmers imported without a phone."""
+def phone_of(f: Farmer, full: bool = True) -> str:
+    """The number (masked unless `full`); "Guest (no phone)" for guests; "No login: <why>" for farmers imported
+    without a phone."""
     if f.phone.startswith(importer.NO_LOGIN_PREFIX):
         return f"No login: {f.phone_note or 'no valid phone'}"
-    return mask(f.phone) if f.phone.startswith((GUEST_PREFIX, NAME_ACCOUNT_PREFIX)) else f.phone
+    return f.phone if full and not f.phone.startswith((GUEST_PREFIX, NAME_ACCOUNT_PREFIX)) else mask(f.phone)
 
 
-def aadhaar_of(f: Farmer) -> str | None:
+def aadhaar_of(f: Farmer, full: bool = True) -> str | None:
+    """The Aadhaar number, or only its last 4 digits unless `full`."""
     if not f.aadhaar_enc:
         return None
     try:
         d = decrypt(f.aadhaar_enc)
     except Exception:  # a key change would make old values unreadable: show nothing rather than fail the page
         return None
-    return f"{d[:4]} {d[4:8]} {d[8:]}"
+    return f"{d[:4]} {d[4:8]} {d[8:]}" if full else f"XXXX XXXX {d[8:]}"
 
 
 def _on_app(db, farmer_ids: list[int]) -> set[int]:
@@ -254,7 +256,8 @@ def places(
 
 # ---------- import from Excel ----------
 
-Importer = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_EDIT))]
+# The import file and its preview carry full phone and Aadhaar numbers: Super Admin only (farmers.contact).
+Importer = Annotated[Principal, Depends(require(P.FARMERS_VIEW, P.FARMERS_EDIT, P.FARMERS_CONTACT))]
 MAX_FILE = 10 * 1024 * 1024
 
 
@@ -351,7 +354,7 @@ class FarmerPage(BaseModel):
 
 @router.get("", response_model=FarmerPage)
 def list_farmers(
-    _: Viewer,
+    who: Viewer,
     db: DbSession,
     q: Annotated[str | None, Query(max_length=100, description="Name, phone (any part), village or mandal")] = None,
     district: Annotated[str | None, Query(max_length=80)] = None,
@@ -363,6 +366,7 @@ def list_farmers(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
     """Newest first."""
+    full = who.has(P.FARMERS_CONTACT)  # Super Admin: full phone and Aadhaar; Admin: masked
     query = select(Farmer)
     if q and q.strip():
         term = q.strip()
@@ -426,8 +430,8 @@ def list_farmers(
             FarmerRow(
                 id=f.id,
                 name=f.name,
-                phone=phone_of(f),
-                aadhaar=aadhaar_of(f),
+                phone=phone_of(f, full),
+                aadhaar=aadhaar_of(f, full),
                 aadhaar_valid=f.aadhaar_valid,
                 card_number=f.card_number,
                 family_members=f.family_members,
@@ -512,7 +516,8 @@ class FarmerDetail(BaseModel):
     orders: list[OrderRow]
 
 
-def _detail(db, f: Farmer) -> FarmerDetail:
+def _detail(db, f: Farmer, full: bool) -> FarmerDetail:
+    """`full`: the viewer may see full phone and Aadhaar numbers (Super Admin)."""
     now = utcnow()
     farms = list(db.scalars(select(FarmField).where(FarmField.farmer_id == f.id).order_by(FarmField.id)))
     names = _crop_names(db, [x.crop_code for x in farms] + [f.primary_crop_code])
@@ -550,8 +555,8 @@ def _detail(db, f: Farmer) -> FarmerDetail:
     return FarmerDetail(
         id=f.id,
         name=f.name,
-        phone=phone_of(f),
-        aadhaar=aadhaar_of(f),
+        phone=phone_of(f, full),
+        aadhaar=aadhaar_of(f, full),
         aadhaar_valid=f.aadhaar_valid,
         card_number=f.card_number,
         family_members=f.family_members,
@@ -612,8 +617,8 @@ def _detail(db, f: Farmer) -> FarmerDetail:
 
 
 @router.get("/{farmer_id}", response_model=FarmerDetail)
-def get_farmer(farmer_id: int, _: Viewer, db: DbSession):
-    return _detail(db, _owned(db, farmer_id))
+def get_farmer(farmer_id: int, who: Viewer, db: DbSession):
+    return _detail(db, _owned(db, farmer_id), who.has(P.FARMERS_CONTACT))
 
 
 class PhoneOut(BaseModel):
@@ -725,7 +730,7 @@ def edit_farmer(farmer_id: int, body: FarmerEdit, who: Editor, db: DbSession, re
         record(db, "farmer.edit", "farmer", f.id, actor_id=who.user.id, request=request, fields=changed, **detail)
     db.commit()
     db.refresh(f)
-    return _detail(db, f)
+    return _detail(db, f, who.has(P.FARMERS_CONTACT))
 
 
 @router.post("/{farmer_id}/sign-out", response_model=FarmerDetail)
@@ -735,7 +740,7 @@ def sign_out_everywhere(farmer_id: int, who: Editor, db: DbSession, request: Req
     n = _sign_out(db, f)
     record(db, "farmer.sign_out", "farmer", f.id, actor_id=who.user.id, request=request, sessions=n)
     db.commit()
-    return _detail(db, f)
+    return _detail(db, f, who.has(P.FARMERS_CONTACT))
 
 
 class BlockIn(BaseModel):
@@ -751,7 +756,7 @@ def block(farmer_id: int, body: BlockIn, who: Editor, db: DbSession, request: Re
         _sign_out(db, f)
         record(db, "farmer.block", "farmer", f.id, actor_id=who.user.id, request=request, reason=f.blocked_reason)
         db.commit()
-    return _detail(db, f)
+    return _detail(db, f, who.has(P.FARMERS_CONTACT))
 
 
 @router.post("/{farmer_id}/unblock", response_model=FarmerDetail)
@@ -762,7 +767,7 @@ def unblock(farmer_id: int, who: Editor, db: DbSession, request: Request):
         f.blocked_reason = None
         record(db, "farmer.unblock", "farmer", f.id, actor_id=who.user.id, request=request)
         db.commit()
-    return _detail(db, f)
+    return _detail(db, f, who.has(P.FARMERS_CONTACT))
 
 
 @router.get("/{farmer_id}/photos/{photo_id}", response_class=Response)

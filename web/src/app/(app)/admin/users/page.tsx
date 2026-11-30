@@ -10,10 +10,21 @@ import { Alert, Badge, Button, Card, Field, PageTitle, SelectField, Spinner, Req
 import { api, ApiError, fetcher, type Schemas } from "@/lib/api";
 
 type User = Schemas["UserOut"];
-type Confirm = { user: User; action: "disable" | "enable" | "reset-mfa" | "resend-invite" } | null;
+type Action = "disable" | "enable" | "reset-mfa" | "resend-invite" | "make-admin" | "make-super-admin";
+type Confirm = { user: User; action: Action } | null;
 
-const ROLE_LABELS: Record<string, string> = { super_admin: "Super Admin", ops: "Operations" };
-const CONFIRM_TEXT = {
+const ROLE_LABELS: Record<string, string> = { super_admin: "Super Admin", admin: "Admin" };
+const CONFIRM_TEXT: Record<Action, { title: string; body: string; button: string }> = {
+  "make-admin": {
+    title: "Make Admin",
+    body: "Day-to-day work only: vendors, products, ads and farmers (masked phones). No staff, passwords, rates, audit log or full phone / Aadhaar.",
+    button: "Make Admin",
+  },
+  "make-super-admin": {
+    title: "Make Super Admin",
+    body: "Everything an Admin can do, plus staff accounts, passwords, rates, the audit log and full phone / Aadhaar.",
+    button: "Make Super Admin",
+  },
   disable: { title: "Disable account", body: "They're logged out everywhere and can't log in until enabled again.", button: "Disable" },
   enable: { title: "Enable account", body: "They can log in again.", button: "Enable" },
   "reset-mfa": {
@@ -28,7 +39,7 @@ export default function UsersPage() {
   const me = useMe();
   const { data: users, error, mutate } = useSWR<User[]>("/users", fetcher);
   const [inviting, setInviting] = useState(false);
-  const [form, setForm] = useState({ email: "", full_name: "", phone: "", role: "ops" });
+  const [form, setForm] = useState({ email: "", full_name: "", phone: "", role: "admin" });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -47,7 +58,7 @@ export default function UsersPage() {
       await mutate();
       setNotice(`Invite sent to ${form.email}.`);
       setInviting(false);
-      setForm({ email: "", full_name: "", phone: "", role: "ops" });
+      setForm({ email: "", full_name: "", phone: "", role: "admin" });
     } catch (err) {
       if (err instanceof ApiError) {
         setFields(err.fields);
@@ -63,7 +74,12 @@ export default function UsersPage() {
     setBusy(true);
     setProblem("");
     try {
-      await api(`/users/${confirm.user.id}/${confirm.action}`, { method: "POST" });
+      if (confirm.action === "make-admin" || confirm.action === "make-super-admin") {
+        const role = confirm.action === "make-admin" ? "admin" : "super_admin";
+        await api(`/users/${confirm.user.id}/role`, { method: "PUT", body: { role } });
+      } else {
+        await api(`/users/${confirm.user.id}/${confirm.action}`, { method: "POST" });
+      }
       await mutate();
       setNotice(confirm.action === "resend-invite" ? `Invite sent again to ${confirm.user.email}.` : "");
       setConfirm(null);
@@ -78,7 +94,7 @@ export default function UsersPage() {
     <>
       <PageTitle
         title="Staff users"
-        subtitle="AgriMart people who use this admin panel. Every account needs an authenticator app."
+        subtitle="AgriMart people who use this admin panel: Super Admins (everything) and Admins (day-to-day work)."
         actions={
           <Button onClick={() => setInviting(true)}>
             <UserPlus className="size-4" /> Invite
@@ -102,7 +118,9 @@ export default function UsersPage() {
                 u.mfa_enabled && ("reset-mfa" as const),
                 !self && u.status !== "disabled" && ("disable" as const),
                 u.status === "disabled" && ("enable" as const),
-              ].filter(Boolean) as NonNullable<Confirm>["action"][];
+                !self && u.roles.includes("super_admin") && ("make-admin" as const),
+                !self && !u.roles.includes("super_admin") && ("make-super-admin" as const),
+              ].filter(Boolean) as Action[];
               return (
                 <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div className="text-sm">
@@ -166,9 +184,8 @@ export default function UsersPage() {
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value })}
             options={[
-              { value: "ops", label: "Operations: vendors and products, no KYC documents" },
-              { value: "ads", label: "Ads team: makes, approves and runs farmer-app ads" },
-              { value: "super_admin", label: "Super Admin: everything" },
+              { value: "admin", label: "Admin: vendors, products, ads and farmers (day-to-day work)" },
+              { value: "super_admin", label: "Super Admin: everything, including staff, passwords and the audit log" },
             ]}
           />
           <div className="flex justify-end gap-2">

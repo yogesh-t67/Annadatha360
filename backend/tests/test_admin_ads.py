@@ -10,13 +10,19 @@ from tests.test_promotions import _seed
 ADMIN = f"{API}/admin/promotions"
 
 
+@pytest.fixture(autouse=True)
+def two_person(monkeypatch):
+    """Most tests here cover the stricter mode (a second admin approves); the default is off (see below)."""
+    monkeypatch.setattr(get_settings(), "ads_two_person_approval", True)
+
+
 @pytest.fixture
 def team(client, shop, invite):
     """(vendor session, the vendor's public id, its paddy listing, Super Admin, an Ads team member)."""
     vendor, admin = shop
     listing = _seed(client, vendor)
     vendor_id = client.get(f"{API}/vendor", headers=headers(vendor)).json()["id"]
-    ads = invite(admin, "ads@annadata.test", role="ads").login()
+    ads = invite(admin, "ads@annadata.test", role="admin").login()
     return vendor, vendor_id, listing, admin, ads
 
 
@@ -166,12 +172,35 @@ def test_pause_resume_and_edit_a_running_ad(client, team, login):
     assert offer.json()["error"]["code"] == "not_an_offer"
 
 
-def test_only_the_ads_team_and_super_admin_make_ads(client, team, invite):
+def test_admins_and_the_super_admin_make_ads_vendors_dont(client, team, invite):
     vendor, vendor_id, listing, admin, _ = team
-    ops = invite(admin, "ops@annadata.test").login()
-    assert _make(client, ops, vendor_id, listing).status_code == 403
+    other = invite(admin, "admin2@annadata.test").login()
+    assert _make(client, other, vendor_id, listing).status_code == 201
+    assert _make(client, admin, vendor_id, listing).status_code == 201
     assert _make(client, vendor, vendor_id, listing).status_code == 403
-    assert client.get(f"{ADMIN}/vendors", headers=headers(ops)).status_code == 403
+    assert client.get(f"{ADMIN}/vendors", headers=headers(vendor)).status_code == 403
+
+
+def test_by_default_the_admin_who_made_an_ad_approves_it():
+    from app.core.config import Settings
+
+    assert Settings.model_fields["ads_two_person_approval"].default is False
+
+
+def test_an_admin_can_run_an_ad_in_a_district_the_vendor_doesnt_serve_yet(client, team, login):
+    vendor, vendor_id, listing, _, ads = team
+    res = _make(client, ads, vendor_id, listing, district_codes=["ap-guntur", "ap-kurnool"])
+    assert res.json()["error"]["code"] == "district_not_offered"  # asks first
+    assert res.json()["error"]["details"]["districts"] == ["ap-kurnool"]
+    res = _make(client, ads, vendor_id, listing, district_codes=["ap-guntur", "ap-kurnool"], add_districts=True)
+    assert res.status_code == 201, res.text
+    assert res.json()["district_codes"] == ["ap-guntur", "ap-kurnool"]
+    served = [a["code"] for a in client.get(f"{API}/vendor", headers=headers(vendor)).json()["service_areas"]]
+    assert "ap-kurnool" in served
+    mine = client.get(f"{API}/catalog/listings/{listing['id']}", headers=headers(vendor)).json()
+    assert "ap-kurnool" in mine["district_codes"]
+    bad = _make(client, ads, vendor_id, listing, district_codes=["ap-nowhere"], add_districts=True)
+    assert bad.json()["error"]["code"] == "unknown_district"
 
 
 def test_one_admin_can_approve_their_own_when_two_person_approval_is_off(client, team, monkeypatch):
