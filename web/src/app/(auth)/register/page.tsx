@@ -232,7 +232,7 @@ export default function RegisterPage() {
     <Card>
       <div className="auth-in">
         <h1>Create your vendor account</h1>
-        <p className="mt-1 text-sm text-muted">Free to join. Start selling once Annadata approves you.</p>
+        <p className="mt-1 text-sm text-muted">Free to join. Start selling once AgriMart approves you.</p>
 
         {googleOn && (
           <div className="mt-5 space-y-4">

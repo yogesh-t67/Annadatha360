@@ -7,7 +7,7 @@
 
 const COMMON_WORDS = new Set([
   "password", "passw", "pass", "qwerty", "qwertyuiop", "asdf", "admin", "administrator", "welcome", "letmein",
-  "iloveyou", "abc", "abcd", "abcdef", "test", "user", "login", "india", "bharat", "annadata", "kisan", "farmer",
+  "iloveyou", "abc", "abcd", "abcdef", "test", "user", "login", "india", "bharat", "annadata", "agrimart", "kisan", "farmer",
   "vendor",
 ]);
 

@@ -19,7 +19,7 @@ function EditListing() {
 
   return (
     <>
-      <Link href="/vendor/listings" className="mb-4 inline-block text-sm text-muted hover:text-ink">← Listings</Link>
+      <Link href="/vendor/listings" className="mb-4 inline-block text-sm text-muted hover:text-ink">← Products</Link>
       {failed && <Alert kind="error">{failed.message ?? "Couldn't load this listing."}</Alert>}
       {(!listing || !options) && !failed && <Spinner />}
       {listing && options && (
@@ -30,7 +30,7 @@ function EditListing() {
             actions={listing.visible_to_farmers ? <Badge tone="success">Visible to farmers</Badge> : <Badge tone="warning">Hidden</Badge>}
           />
           <div className="space-y-6">
-            {created && <Alert kind="success">Listing created. Add some photos so farmers can see it.</Alert>}
+            {created && <Alert kind="success">Product created. Add some photos so farmers can see it.</Alert>}
             {listing.hidden_reason && <Alert kind={listing.removed ? "error" : "warning"}>{listing.hidden_reason}</Alert>}
             <ListingPhotos listing={listing} onChange={(l) => mutate(l, { revalidate: false })} />
             <ListingForm key={listing.id} options={options} listing={listing} />

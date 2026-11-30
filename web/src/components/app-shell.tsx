@@ -35,7 +35,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon; permission?: str
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/vendors", label: "Vendors", icon: Store, permission: "vendors.view" },
-  { href: "/admin/listings", label: "Listings", icon: Package, permission: "catalog.review" },
+  { href: "/admin/listings", label: "Products", icon: Package, permission: "catalog.review" },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
   { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
@@ -49,7 +49,7 @@ function vendorNav(approved: boolean, counts: { listings: number; licences: numb
   return [
     [
       { href: "/vendor", label: "Overview", short: "Home", icon: LayoutDashboard },
-      { href: "/vendor/listings", label: "Listings", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
+      { href: "/vendor/listings", label: "Products", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
       { href: "/vendor/promote", label: "Promote", icon: Megaphone, permission: "vendor.promote", count: counts.promote },
       { href: "/vendor/licences", label: "Licences", icon: BadgeCheck, permission: "vendor.profile.edit", count: counts.licences },
     ],
@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     g.filter((item) => can(me, item.permission)),
   );
   const isActive = (href: string) => pathname === href || (href !== "/admin" && href !== "/vendor" && pathname.startsWith(href));
-  const business = isVendor ? signals.vendor?.trade_name : "Annadata 360 team";
+  const business = isVendor ? signals.vendor?.trade_name : "AgriMart team";
 
   const sidebar = (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">

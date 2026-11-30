@@ -49,7 +49,7 @@ function SetupCard({ vendor }: { vendor: Vendor }) {
   const ready = vendor.editable && vendor.missing.length === 0;
   const heading =
     vendor.status === "rejected"
-      ? "Annadata asked for some changes"
+      ? "AgriMart asked for some changes"
       : vendor.status === "suspended"
         ? "Your account is suspended"
         : vendor.editable
@@ -59,12 +59,12 @@ function SetupCard({ vendor }: { vendor: Vendor }) {
           : "Your application is being reviewed";
   const text =
     vendor.status === "suspended"
-      ? "Farmers can't see your listings right now. Contact Annadata to find out why."
+      ? "Farmers can't see your products right now. Contact AgriMart to find out why."
       : !vendor.editable
-        ? "Annadata is checking your documents. We'll email you as soon as it's decided."
+        ? "AgriMart is checking your documents. We'll email you as soon as it's decided."
         : ready
-          ? "Everything is filled in. Submit your application so Annadata can approve it and you can start listing."
-          : `Complete the remaining steps, then submit. Once Annadata approves you, farmers in your districts can find you.`;
+          ? "Everything is filled in. Submit your application so AgriMart can approve it and you can start adding products."
+          : `Complete the remaining steps, then submit. Once AgriMart approves you, farmers in your districts can find you.`;
 
   return (
     <section className="mb-8 overflow-hidden rounded-md border border-line bg-surface shadow-sm">
@@ -147,7 +147,7 @@ function Attention({ items, total }: { items: AttentionItem[]; total: number }) 
         <div>
           <p className="font-semibold text-brand-800">All good. Nothing needs your attention.</p>
           <p className="text-sm text-muted">
-            {total > 0 ? `Farmers can see your ${plural(total, "live listing")}.` : "Add your first listing so farmers can find you."}
+            {total > 0 ? `Farmers can see your ${plural(total, "live product")}.` : "Add your first product so farmers can find you."}
           </p>
         </div>
       </section>
@@ -182,7 +182,7 @@ function Attention({ items, total }: { items: AttentionItem[]; total: number }) 
           );
         })}
       </ul>
-      {items.length > 6 && <p className="border-t border-line px-5 py-2.5 text-sm text-muted">And {items.length - 6} more on the Listings and Licences pages.</p>}
+      {items.length > 6 && <p className="border-t border-line px-5 py-2.5 text-sm text-muted">And {items.length - 6} more on the Products and Licences pages.</p>}
     </section>
   );
 }
@@ -403,7 +403,7 @@ function ReachPanel({ vendor, listings }: { vendor: Vendor; listings: Listing[] 
                   {a.name}
                   {a.code === vendor.district_code && <span className="ml-2 text-micro font-normal text-muted">Main district</span>}
                 </span>
-                <span className={clsx("tabular-nums", n === 0 ? "text-muted" : "font-semibold")}>{plural(n, "listing")}</span>
+                <span className={clsx("tabular-nums", n === 0 ? "text-muted" : "font-semibold")}>{plural(n, "product")}</span>
               </li>
             );
           })}
@@ -488,7 +488,7 @@ export default function VendorHome() {
           )}
           {canList && (
             <ButtonLink href="/vendor/listings/new">
-              <PackagePlus className="size-4" aria-hidden /> Add listing
+              <PackagePlus className="size-4" aria-hidden /> Add product
             </ButtonLink>
           )}
         </div>
@@ -505,9 +505,11 @@ export default function VendorHome() {
           <Panel title="What happens after approval">
             <ul className="space-y-3 text-sm">
               {[
-                ["List your products and services", "Farmers in your districts see them in the Annadata 360 app."],
+                ["List your products and services", "Farmers in your districts see them in the AgriMart app."],
                 ["Keep stock up to date", "We warn you here when a pack size runs low or out."],
-                ["Promote what you want to sell", "Put a product at the top of the farmer app, from one day at a time."],
+                canPromote
+                  ? ["Promote what you want to sell", "Put a product at the top of the farmer app, from one day at a time."]
+                  : ["Advertise to farmers", "Ask AgriMart to put your product at the top of the farmer app."],
               ].map(([t, d]) => (
                 <li key={t} className="flex gap-3">
                   <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
@@ -535,7 +537,7 @@ export default function VendorHome() {
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           icon={Package}
-          label="Live listings"
+          label="Live products"
           value={live.length}
           note={all.length === 0 ? "None yet" : notLive ? `of ${all.length} · ${notLive} not visible` : "All visible to farmers"}
           href="/vendor/listings"

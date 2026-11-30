@@ -48,7 +48,7 @@ function SetupFlow() {
   }
 
   if (backupCodes) {
-    const text = `Annadata 360 backup codes (each works once)\n\n${backupCodes.join("\n")}\n`;
+    const text = `AgriMart backup codes (each works once)\n\n${backupCodes.join("\n")}\n`;
     return (
       <Card>
         <h1>Save your backup codes</h1>
@@ -78,7 +78,7 @@ function SetupFlow() {
             onClick={() => {
               const a = document.createElement("a");
               a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-              a.download = "annadata360-backup-codes.txt";
+              a.download = "agrimart-backup-codes.txt";
               a.click();
             }}
           >
