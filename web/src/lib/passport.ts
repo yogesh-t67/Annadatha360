@@ -44,7 +44,16 @@ export type PassportEntry = {
   photos: { url: string; thumb_url: string }[];
 };
 
+export type CropCheck = {
+  taken_on: string;
+  health_status: string | null;
+  issue: string | null;
+  photo: { url: string; thumb_url: string };
+};
+
 export type Passport = {
+  /** Crop Diagnosis photos of this crop this season (healthy checks too). */
+  crop_checks?: CropCheck[];
   plan_id: number;
   crop: CropRef | null;
   season: string;

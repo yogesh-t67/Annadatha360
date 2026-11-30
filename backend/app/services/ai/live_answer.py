@@ -126,7 +126,7 @@ def prepare(
         if len(audio) > MAX_AUDIO_BYTES:
             raise AppError(413, "audio_too_large", "Recording must be 5 MB or smaller")
     check_budget(db, farmer.id)  # before streaming starts, so the app gets a normal error
-    if thread is not None and thread.field_id is not None:
+    if field is None and thread is not None and thread.field_id is not None:  # the farm on screen wins
         field = db.get(Field, thread.field_id)
     system = [{"type": "text", "text": ASSISTANT_SYSTEM}]
     if audio is not None:

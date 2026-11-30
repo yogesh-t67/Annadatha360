@@ -64,6 +64,9 @@ const T = {
     notReviewed: "Rule not yet checked by our agronomist",
     noEntries: "No entries in this season yet.",
     photo: "Photo",
+    cropChecks: "Crop check photos",
+    cropChecksNote: "Photos the farmer took with Crop Diagnosis this season.",
+    healthy: "Healthy",
   },
   te: {
     kinds: { sowing: "విత్తనం", fertilizer: "ఎరువు", pesticide: "పిచికారీ", disease: "పురుగు / తెగులు", irrigation: "నీటి తడి", harvest: "కోత", photo: "పొలం ఫోటో" } as Record<string, string>,
@@ -87,6 +90,9 @@ const T = {
     notReviewed: "ఈ నియమాన్ని మా నిపుణులు ఇంకా తనిఖీ చేయలేదు",
     noEntries: "ఈ సీజన్‌లో ఇంకా నమోదులు లేవు.",
     photo: "ఫోటో",
+    cropChecks: "పంట పరీక్ష ఫోటోలు",
+    cropChecksNote: "ఈ సీజన్‌లో రైతు పంట సమస్య గుర్తింపుతో తీసిన ఫోటోలు.",
+    healthy: "ఆరోగ్యంగా ఉంది",
   },
 };
 
@@ -254,6 +260,25 @@ export function PassportView({
           </ol>
         )}
       </section>
+
+      {(p.crop_checks?.length ?? 0) > 0 && (
+        <section className="rounded-md border border-line bg-surface p-5 shadow-sm">
+          <h3 className="font-semibold">{t.cropChecks}</h3>
+          <p className="mt-0.5 text-caption text-muted">{t.cropChecksNote}</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {p.crop_checks!.map((c, i) => (
+              <a key={i} href={photoSrc(c.photo.url)} target="_blank" rel="noreferrer" className="block w-28 overflow-hidden rounded-sm ring-1 ring-line hover:ring-brand-600">
+                {/* eslint-disable-next-line @next/next/no-img-element -- signed photo link through our server, not a static asset */}
+                <img src={photoSrc(c.photo.thumb_url)} alt={`${t.photo} ${c.taken_on}`} loading="lazy" className="size-28 object-cover" />
+                <span className="block px-1.5 py-1 text-micro">
+                  {new Date(c.taken_on).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} ·{" "}
+                  {c.health_status === "healthy" ? t.healthy : (c.issue ?? "")}
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <p className="rounded-sm bg-canvas px-4 py-3 text-micro text-muted">{p.disclaimer}</p>
     </div>

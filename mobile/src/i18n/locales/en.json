@@ -294,7 +294,8 @@
       "other": "This looks like {{seen}}, not your {{crop}} crop.",
       "unclear": "Could not tell if this is your {{crop}} crop.",
       "notPlant": "This photo does not show a plant."
-    }
+    },
+    "photoKept": "Your photo is saved with your crop record. It may be shown to buyers when you sell this crop."
   },
   "weather": {
     "title": "Farm Weather",

@@ -32,14 +32,7 @@ def send_message(
     client: Annotated[object, Depends(get_ai_client)],
     weather: Annotated[WeatherProvider, Depends(get_weather_provider)],
 ):
-    thread = field = None
-    if body.thread_id is not None:
-        thread = _owned_thread(db, farmer, body.thread_id)
-    elif body.field_id is not None:
-        field = db.get(Field, body.field_id)
-        if field is None or field.farmer_id != farmer.id:
-            raise not_found("field")
-
+    thread, field = _thread_and_field(db, farmer, body.thread_id, body.field_id)
     thread, user_msg, reply = ask(db, client, farmer, thread, field, body.message.strip(), weather)
     return AskOut(thread=thread, message=user_msg, reply=reply)
 
@@ -64,13 +57,7 @@ def send_voice_message(
         media_type = "audio/mp4"  # phones send M4A; some clients label it application/octet-stream
     elif media_type in ("audio/m4a", "audio/x-m4a"):
         media_type = "audio/mp4"
-    thread = field = None
-    if thread_id is not None:
-        thread = _owned_thread(db, farmer, thread_id)
-    elif field_id is not None:
-        field = db.get(Field, field_id)
-        if field is None or field.farmer_id != farmer.id:
-            raise not_found("field")
+    thread, field = _thread_and_field(db, farmer, thread_id, field_id)
     data = audio.file.read(MAX_AUDIO_BYTES + 1)
     thread, user_msg, reply = ask_by_voice(db, client, farmer, thread, field, data, media_type, weather)
     return AskOut(thread=thread, message=user_msg, reply=reply)
@@ -88,14 +75,23 @@ def _stream(client, turn) -> StreamingResponse:
 
 
 def _thread_and_field(db, farmer, thread_id: int | None, field_id: int | None):
+    """One conversation per farmer: the thread asked for, else the farmer's latest one (so yesterday's questions
+    carry on, across app restarts and reinstalls). The farm on screen (field_id) says which farm it's about."""
     if thread_id is not None:
-        return _owned_thread(db, farmer, thread_id), None
+        thread = _owned_thread(db, farmer, thread_id)
+    else:
+        thread = db.scalar(
+            select(ChatThread)
+            .where(ChatThread.farmer_id == farmer.id)
+            .order_by(ChatThread.updated_at.desc(), ChatThread.id.desc())
+            .limit(1)
+        )
+    field = None
     if field_id is not None:
         field = db.get(Field, field_id)
         if field is None or field.farmer_id != farmer.id:
             raise not_found("field")
-        return None, field
-    return None, None
+    return thread, field
 
 
 @router.post("/messages/stream")

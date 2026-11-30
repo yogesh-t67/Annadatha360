@@ -179,6 +179,63 @@ def _scheme_lines(db: Session) -> list[str]:
     return lines
 
 
+MEMORY_DAYS = 5  # day summaries given to the AI
+RECENT_RECORDS = 5  # diagnoses and crop history entries given to the AI
+
+
+def _memory_lines(db: Session, farmer: Farmer) -> list[str]:
+    """What earlier conversations and records say: the running summary, the last few days, recent diagnoses and
+    crop history. Lets the assistant carry on from yesterday even after the full chats were summarised away."""
+    from app.models import ConversationDay, CropRecord, Diagnosis, FarmerMemory
+
+    lines: list[str] = []
+    memory = db.get(FarmerMemory, farmer.id)
+    if memory is not None and memory.summary.strip():
+        lines.append("What you remember about this farmer from earlier conversations:")
+        lines.append(memory.summary.strip())
+    days = list(
+        db.scalars(
+            select(ConversationDay)
+            .where(ConversationDay.farmer_id == farmer.id)
+            .order_by(ConversationDay.day.desc())
+            .limit(MEMORY_DAYS)
+        )
+    )
+    if days:
+        lines.append("Recent days of conversation (newest first):")
+        lines.extend(f"- {d.day.isoformat()}: {d.summary.strip()}" for d in days)
+    diagnoses = list(
+        db.scalars(
+            select(Diagnosis)
+            .where(Diagnosis.farmer_id == farmer.id)
+            .order_by(Diagnosis.id.desc())
+            .limit(RECENT_RECORDS)
+        )
+    )
+    if diagnoses:
+        lines.append("Recent crop photo diagnoses (newest first):")
+        for d in diagnoses:
+            result = d.result or {}
+            issue = (result.get("issue") or {}).get("name") or "no problem named"
+            status = result.get("health_status") or "unknown"
+            when = d.created_at.date().isoformat() if d.created_at else ""
+            lines.append(f"- {when}: {_crop_name(db, d.crop_code) or 'crop not given'}: {issue} ({status})")
+    records = list(
+        db.scalars(
+            select(CropRecord)
+            .where(CropRecord.farmer_id == farmer.id)
+            .order_by(CropRecord.happened_on.desc(), CropRecord.id.desc())
+            .limit(RECENT_RECORDS)
+        )
+    )
+    if records:
+        lines.append("Recent crop history entries (what the farmer did or faced, newest first):")
+        for r in records:
+            crop = _crop_name(db, r.crop_code) or "crop not given"
+            lines.append(f"- {r.happened_on.isoformat()}: {r.kind}: {r.name} ({crop})")
+    return lines
+
+
 def farmer_context(
     db: Session,
     farmer: Farmer,
@@ -215,4 +272,5 @@ def farmer_context(
 
     lines.extend(_market_lines(db, farmer, today))
     lines.extend(_scheme_lines(db))
+    lines.extend(_memory_lines(db, farmer))
     return "\n".join(lines)

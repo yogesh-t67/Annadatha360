@@ -60,7 +60,7 @@ def ask_by_voice(
         raise AppError(422, "audio_required", "Attach the recording")
     if len(audio) > MAX_AUDIO_BYTES:
         raise AppError(413, "audio_too_large", "Recording must be 5 MB or smaller")
-    if thread is not None and thread.field_id is not None:
+    if field is None and thread is not None and thread.field_id is not None:  # the farm on screen wins
         field = db.get(Field, thread.field_id)
     context = farmer_context(db, farmer, field, weather)
 
@@ -127,7 +127,7 @@ def ask(
     """Answer `question`. With thread=None a new thread is created — but only once Claude has answered,
     so failed or declined first messages leave nothing behind."""
     settings = get_settings()
-    if thread is not None and thread.field_id is not None:
+    if field is None and thread is not None and thread.field_id is not None:  # the farm on screen wins
         field = db.get(Field, thread.field_id)
     context = farmer_context(db, farmer, field, weather)
 

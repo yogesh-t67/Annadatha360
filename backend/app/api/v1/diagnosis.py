@@ -11,7 +11,7 @@ from app.modules.documents.storage import DocumentStorage, get_document_storage
 from app.schemas.diagnosis import DiagnosisOut, DiagnosisResult
 from app.services.ai.claude import get_ai_client
 from app.services.ai.diagnosis import MAX_IMAGE_BYTES, diagnose
-from app.services.crop_history import record_from_diagnosis
+from app.services.crop_history import keep_diagnosis_photo, record_from_diagnosis
 from app.services.serializers import crop_ref
 from app.services.weather import WeatherProvider, get_weather_provider
 
@@ -58,7 +58,8 @@ def create_diagnosis(
     ensure_crop_exists(db, crop_code)
     data = image.file.read(MAX_IMAGE_BYTES + 1)  # read one byte past the limit to detect oversize cheaply
     record = diagnose(db, client, farmer, field, crop_code, (notes or "").strip() or None, data, weather)
-    record_from_diagnosis(db, storage, farmer, record, data)  # a problem found → the crop history, with the photo
+    photo = keep_diagnosis_photo(db, storage, farmer, record, data)  # every photo kept, compressed
+    record_from_diagnosis(db, storage, farmer, record, data, photo)  # a problem found → the crop history too
     return _out(db, record, farmer.preferred_language)
 
 

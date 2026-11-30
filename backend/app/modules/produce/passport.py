@@ -12,8 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import CropPlan, Farmer, Field
-from app.models.crop_history import CropRecord
+from app.models import CropPlan, Diagnosis, Farmer, Field
+from app.models.crop_history import CropRecord, FarmerPhoto
 from app.modules.croprules.service import AdviceOut, RuleBook, SeasonSafety, season_records, season_safety
 from app.schemas.farmer import CropRef
 from app.services.crop_history import photo_url, season_of, today_ist
@@ -28,6 +28,15 @@ DISCLAIMER = (
 class PassportPhoto(BaseModel):
     url: str
     thumb_url: str
+
+
+class PassportCheck(BaseModel):
+    """A Crop Diagnosis photo of this crop this season (healthy ones too): what the crop looked like, and when."""
+
+    taken_on: date
+    health_status: str | None  # healthy | problem | unclear (from the AI's check)
+    issue: str | None
+    photo: PassportPhoto
 
 
 class PassportEntry(BaseModel):
@@ -69,6 +78,7 @@ class PassportOut(BaseModel):
     place: PassportPlace
     safety: SeasonSafety
     entries: list[PassportEntry]
+    crop_checks: list[PassportCheck] = []  # Crop Diagnosis photos of this crop this season
     share_url: str | None  # owner only
     disclaimer: str
 
@@ -85,6 +95,40 @@ def share_url(plan: CropPlan) -> str | None:
 
 def new_share_token() -> str:
     return secrets.token_urlsafe(18)[:24]
+
+
+def crop_checks(db: Session, plan: CropPlan) -> list[PassportCheck]:
+    """Crop Diagnosis photos of this crop in this season that aren't already on an entry (healthy checks, mostly).
+    Photos that weren't of a plant, or were too unclear, are left out."""
+    rows = db.execute(
+        select(FarmerPhoto, Diagnosis)
+        .join(Diagnosis, Diagnosis.id == FarmerPhoto.diagnosis_id)
+        .where(
+            FarmerPhoto.farmer_id == plan.farmer_id,
+            FarmerPhoto.record_id.is_(None),
+            Diagnosis.crop_code == plan.crop_code,
+        )
+        .order_by(FarmerPhoto.id)
+    ).all()
+    out = []
+    for photo, d in rows:
+        if d.field_id is not None and d.field_id != plan.field_id:
+            continue
+        result = d.result or {}
+        if result.get("is_plant_image") is False or result.get("image_quality") == "poor":
+            continue
+        taken = (photo.created_at or d.created_at).date()
+        if season_of(taken) != (plan.season, plan.year):
+            continue
+        out.append(
+            PassportCheck(
+                taken_on=taken,
+                health_status=result.get("health_status"),
+                issue=(result.get("issue") or {}).get("name"),
+                photo=PassportPhoto(url=photo_url(photo.id), thumb_url=photo_url(photo.id, "thumb")),
+            )
+        )
+    return out
 
 
 def build(db: Session, plan: CropPlan, lang: str, owner: bool = False, book: RuleBook | None = None) -> PassportOut:
@@ -135,6 +179,7 @@ def build(db: Session, plan: CropPlan, lang: str, owner: bool = False, book: Rul
         ),
         safety=safety,
         entries=entries,
+        crop_checks=crop_checks(db, plan),
         share_url=share_url(plan) if owner else None,
         disclaimer=DISCLAIMER,
     )

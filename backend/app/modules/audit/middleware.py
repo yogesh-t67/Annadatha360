@@ -41,6 +41,7 @@ SENSITIVE_READS = {
     "/erp/files/{token}",
     "/erp/admin/farmers",
     "/erp/admin/farmers/{farmer_id}",
+    "/erp/admin/farmers/{farmer_id}/conversation",
     "/erp/admin/farmers/{farmer_id}/photos/{photo_id}",
     "/erp/admin/vendors/{vendor_id}",
     "/erp/admin/id-verify/records",

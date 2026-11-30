@@ -8,7 +8,7 @@ a full number and every change is in the audit log.
 """
 
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -22,7 +22,17 @@ from app.core.crypto import decrypt
 from app.core.errors import AppError, not_found
 from app.core.i18n import resolve
 from app.core.security import utcnow
-from app.models import ChatThread, Crop, Diagnosis, Farmer, Order, RefreshToken
+from app.models import (
+    ChatMessage,
+    ChatThread,
+    ConversationDay,
+    Crop,
+    Diagnosis,
+    Farmer,
+    FarmerMemory,
+    Order,
+    RefreshToken,
+)
 from app.models import Field as FarmField
 from app.models.crop_history import CropRecord, FarmerPhoto
 from app.modules.audit.service import record
@@ -837,4 +847,86 @@ def view_farmer_password(farmer_id: int, who: PasswordAdmin, db: DbSession, requ
         password=password,
         readable=True,
         note=None if password else "No password kept for this farmer: set one to see it",
+    )
+
+
+# ---------- What the farmer asked, and their crop check photos (Super Admin, Admins) ----------
+
+
+class DaySummaryOut(BaseModel):
+    day: date
+    summary: str
+    questions: int
+
+
+class RecentMessageOut(BaseModel):
+    role: str  # user | assistant
+    content: str
+    created_at: datetime
+
+
+class DiagnosisPhotoOut(BaseModel):
+    diagnosis_id: int
+    taken_at: datetime
+    crop: str | None
+    issue: str | None
+    health_status: str | None
+    thumb_path: str  # through the ERP's API proxy: /api/erp/admin/farmers/{id}/photos/{photo}?size=thumb
+    full_path: str
+    kb: int
+
+
+class ConversationOut(BaseModel):
+    memory: str
+    memory_updated_at: datetime | None
+    days: list[DaySummaryOut]
+    recent: list[RecentMessageOut]  # the full text still kept (CHAT_RAW_RETENTION_DAYS), newest first
+    diagnosis_photos: list[DiagnosisPhotoOut]
+
+
+@router.get("/{farmer_id}/conversation", response_model=ConversationOut)
+def farmer_conversation(farmer_id: int, _: Viewer, db: DbSession, request: Request):
+    """The assistant's memory of this farmer, one line per day they asked something, the recent full questions and
+    answers, and every Crop Diagnosis photo (compressed). Not shown to the farmer; buyers only see the photos of a
+    crop the farmer sells (Crop Passport). Every look is in the audit log."""
+    f = _owned(db, farmer_id)
+    memory = db.get(FarmerMemory, f.id)
+    days = db.scalars(
+        select(ConversationDay).where(ConversationDay.farmer_id == f.id).order_by(ConversationDay.day.desc()).limit(120)
+    ).all()
+    recent = db.scalars(
+        select(ChatMessage)
+        .join(ChatThread, ChatThread.id == ChatMessage.thread_id)
+        .where(ChatThread.farmer_id == f.id)
+        .order_by(ChatMessage.id.desc())
+        .limit(60)
+    ).all()
+    rows = db.execute(
+        select(FarmerPhoto, Diagnosis)
+        .join(Diagnosis, Diagnosis.id == FarmerPhoto.diagnosis_id)
+        .where(FarmerPhoto.farmer_id == f.id)
+        .order_by(FarmerPhoto.id.desc())
+        .limit(100)
+    ).all()
+    names = _crop_names(db, {d.crop_code for _, d in rows if d.crop_code})
+    base = f"/api/erp/admin/farmers/{f.id}/photos"
+    photos = [
+        DiagnosisPhotoOut(
+            diagnosis_id=d.id,
+            taken_at=p.created_at,
+            crop=names.get(d.crop_code) if d.crop_code else None,
+            issue=((d.result or {}).get("issue") or {}).get("name"),
+            health_status=(d.result or {}).get("health_status"),
+            thumb_path=f"{base}/{p.id}?size=thumb",
+            full_path=f"{base}/{p.id}?size=full",
+            kb=round(p.bytes / 1024),
+        )
+        for p, d in rows
+    ]
+    return ConversationOut(
+        memory=memory.summary if memory else "",
+        memory_updated_at=memory.updated_at if memory else None,
+        days=[DaySummaryOut(day=d.day, summary=d.summary, questions=d.questions) for d in days],
+        recent=[RecentMessageOut(role=m.role, content=m.content, created_at=m.created_at) for m in recent],
+        diagnosis_photos=photos,
     )

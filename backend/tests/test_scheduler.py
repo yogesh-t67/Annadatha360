@@ -70,6 +70,7 @@ def test_default_jobs_are_wired():
         "sync_market_prices",
         "housekeeping",
         "licence_reminders",
+        "summarize_conversations",
     }
 
 

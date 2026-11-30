@@ -1,5 +1,5 @@
 from app.models.advisory import Advisory
-from app.models.ai import AiUsage, ChatMessage, ChatThread
+from app.models.ai import AiUsage, ChatMessage, ChatThread, ConversationDay, FarmerMemory
 from app.models.auth import OtpChallenge, RefreshToken
 from app.models.crop import Crop
 from app.models.crop_history import CropRecord, FarmerPhoto
@@ -46,11 +46,13 @@ __all__ = [
     "CartItem",
     "ChatMessage",
     "ChatThread",
+    "ConversationDay",
     "Crop",
     "CropPlan",
     "CropRecord",
     "Diagnosis",
     "Farmer",
+    "FarmerMemory",
     "FarmerPhoto",
     "Field",
     "HarvestRecord",

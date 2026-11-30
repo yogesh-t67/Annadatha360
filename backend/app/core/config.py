@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     ai_call_reserve_usd: float = 0.20
     ai_farmer_daily_request_limit: int = 30
     ai_chat_history_messages: int = 20
+    # Full text of farmers' questions and answers is kept this many days; the nightly job keeps short summaries
+    # (jobs/summarize_conversations.py) and deletes older text once it is summarised.
+    chat_raw_retention_days: int = 30
 
     # --- Payments ---
     payment_provider: str = "fake"  # "fake" (dev: no money moves) | "razorpay"

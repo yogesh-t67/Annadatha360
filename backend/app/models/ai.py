@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -49,3 +49,32 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     thread: Mapped[ChatThread] = relationship(back_populates="messages")
+
+
+class FarmerMemory(Base):
+    """What the assistant remembers about a farmer: a short running summary of all their conversations (crops,
+    problems, inputs used, advice given, decisions). Written by the nightly summary job
+    (jobs/summarize_conversations.py) and given to the AI with every question, so older chats can be deleted."""
+
+    __tablename__ = "farmer_memory"
+
+    farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), primary_key=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    # Messages up to this chat_messages.id are in the summary (and may be deleted after the retention days).
+    summarized_upto_id: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ConversationDay(Base):
+    """One day of a farmer's questions, in a few lines (what they asked, what they were told). Kept for good; the
+    full text of the messages is deleted after CHAT_RAW_RETENTION_DAYS."""
+
+    __tablename__ = "conversation_days"
+    __table_args__ = (UniqueConstraint("farmer_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    summary: Mapped[str] = mapped_column(Text)
+    questions: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

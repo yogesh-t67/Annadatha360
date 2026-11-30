@@ -55,6 +55,8 @@ class FarmerPhoto(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     farmer_id: Mapped[int] = mapped_column(ForeignKey("farmers.id", ondelete="CASCADE"), index=True)
     record_id: Mapped[int | None] = mapped_column(ForeignKey("crop_records.id", ondelete="CASCADE"), index=True)
+    # Every Crop Diagnosis photo is kept (compressed); a problem found also links it to a crop history entry.
+    diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id", ondelete="SET NULL"), index=True)
     storage_key: Mapped[str] = mapped_column(String(60))
     thumb_key: Mapped[str] = mapped_column(String(60))
     width: Mapped[int] = mapped_column(Integer)

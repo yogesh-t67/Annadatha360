@@ -72,14 +72,14 @@ def test_fertilizer_entry_with_photos(client, farmer, storage):
     assert len(r["photos"]) == 2
 
     p = r["photos"][0]
-    assert (p["width"], p["height"]) == (1600, 800)  # shrunk
+    assert (p["width"], p["height"]) == (1280, 640)  # shrunk to a decent size
     full = client.get(p["url"], headers=headers)
     assert full.status_code == 200 and full.headers["content-type"] == "image/jpeg"
     assert "private" in full.headers["cache-control"]
     img = Image.open(io.BytesIO(full.content))
-    assert img.size == (1600, 800) and not img.getexif()  # no phone model, no GPS
+    assert img.size == (1280, 640) and not img.getexif()  # no phone model, no GPS
     thumb = Image.open(io.BytesIO(client.get(p["thumb_url"], headers=headers).content))
-    assert max(thumb.size) == 400
+    assert max(thumb.size) == 320
 
 
 def test_disease_entry_and_edits(client, farmer):
@@ -180,14 +180,17 @@ def test_problem_found_goes_into_history_with_photo(client, claude, farmer):  # 
     assert client.get("/api/v1/diagnoses", headers=headers).json()[0]["history_record_id"] == rid
 
 
-def test_healthy_crop_adds_nothing(client, claude, farmer, db_session):  # noqa: F811
+def test_healthy_crop_adds_no_entry_but_the_photo_is_kept(client, claude, farmer, db_session):  # noqa: F811
     headers, fid = farmer
     healthy = {**RESULT, "health_status": "healthy", "issue": {"name": "", "category": "none", "confidence": "high"}}
     claude.responses[0].content[1].text = json.dumps(healthy)
-    res = _diagnose(client, headers, fid, jpeg(800, 600))
+    res = _diagnose(client, headers, fid, jpeg(3000, 2000))
     assert res.status_code == 201 and res.json()["history_record_id"] is None
     with db_session() as db:
-        assert db.query(CropRecord).count() == 0 and db.query(FarmerPhoto).count() == 0
+        assert db.query(CropRecord).count() == 0  # nothing in the farmer's own history
+        photo = db.query(FarmerPhoto).one()  # but the photo is kept, compressed, for admins and buyers
+        assert photo.record_id is None and photo.diagnosis_id is not None
+        assert max(photo.width, photo.height) <= 1280
 
 
 def test_history_save_failure_never_fails_the_diagnosis(client, claude, farmer, db_session):  # noqa: F811

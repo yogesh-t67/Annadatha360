@@ -37,6 +37,95 @@ function Block({ title, children, actions }: { title: string; children: ReactNod
 const KIND_LABEL = { fertilizer: "Fertiliser", disease: "Disease / pest", photo: "Field photo" } as const;
 
 /** One farmer: profile, farms, crop history with photos, diagnoses, orders, and what an admin can do for them. */
+type Conversation = {
+  memory: string;
+  memory_updated_at: string | null;
+  days: { day: string; summary: string; questions: number }[];
+  recent: { role: string; content: string; created_at: string }[];
+  diagnosis_photos: {
+    diagnosis_id: number;
+    taken_at: string;
+    crop: string | null;
+    issue: string | null;
+    health_status: string | null;
+    thumb_path: string;
+    full_path: string;
+    kb: number;
+  }[];
+};
+
+/** What the farmer asked (as the assistant remembers it) and every Crop Diagnosis photo. Not shown to the farmer. */
+function FarmerConversation({ id }: { id: string }) {
+  const { data: c, error } = useSWR<Conversation>(`/admin/farmers/${id}/conversation`, fetcher);
+  const [showRecent, setShowRecent] = useState(false);
+  if (error) return null;
+  if (!c) return null;
+  const when = (s: string) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <>
+      <Block title="What the farmer asked">
+        {c.memory ? (
+          <div className="rounded-md bg-canvas p-3 text-sm ring-1 ring-line">
+            <p className="text-micro font-semibold uppercase tracking-wide text-muted">
+              Assistant&apos;s memory{c.memory_updated_at ? ` · updated ${when(c.memory_updated_at)}` : ""}
+            </p>
+            <p className="mt-1 whitespace-pre-line">{c.memory}</p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">No summary yet (made every night from the day&apos;s questions).</p>
+        )}
+        {c.days.length > 0 && (
+          <ul className="mt-3 divide-y divide-line text-sm">
+            {c.days.map((d) => (
+              <li key={d.day} className="py-2">
+                <span className="font-medium">{when(d.day)}</span>
+                <span className="text-muted"> · {d.questions} question{d.questions === 1 ? "" : "s"}</span>
+                <p className="mt-0.5">{d.summary}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {c.recent.length > 0 && (
+          <div className="mt-3">
+            <button className="text-sm font-semibold text-brand-700 hover:underline" onClick={() => setShowRecent(!showRecent)}>
+              {showRecent ? "Hide" : "Show"} the recent full questions and answers ({c.recent.length})
+            </button>
+            {showRecent && (
+              <ul className="mt-2 space-y-2 text-sm">
+                {c.recent.map((m, i) => (
+                  <li key={i} className={m.role === "user" ? "font-medium" : "text-muted"}>
+                    <span className="text-micro uppercase">{m.role === "user" ? "Farmer" : "Assistant"} · {when(m.created_at)}</span>
+                    <p className="whitespace-pre-line">{m.content}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </Block>
+      <Block title={`Crop check photos (${c.diagnosis_photos.length})`}>
+        {c.diagnosis_photos.length === 0 ? (
+          <p className="text-sm text-muted">No Crop Diagnosis photos yet.</p>
+        ) : (
+          <div className="flex flex-wrap gap-3">
+            {c.diagnosis_photos.map((p) => (
+              <a key={p.diagnosis_id} href={p.full_path} target="_blank" rel="noreferrer" className="block w-32 overflow-hidden rounded-md ring-1 ring-line hover:ring-brand-600">
+                {/* eslint-disable-next-line @next/next/no-img-element -- private photo through our server */}
+                <img src={p.thumb_path} alt={`Crop check ${when(p.taken_at)}`} loading="lazy" className="size-32 object-cover" />
+                <span className="block px-2 py-1 text-micro">
+                  {when(p.taken_at)} · {p.crop ?? "crop?"}
+                  <br />
+                  {p.health_status === "healthy" ? "Healthy" : (p.issue ?? p.health_status ?? "")} · {p.kb} KB
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
+      </Block>
+    </>
+  );
+}
+
 /** Super Admin: set the farmer's app password (shown once) or, in development (DEV_SHOW_PASSWORDS), look it up. */
 function FarmerPassword({ id }: { id: string }) {
   const [value, setValue] = useState("");
@@ -223,6 +312,7 @@ export default function FarmerPage() {
         </Block>
 
         {can(me, "passwords.manage") && <FarmerPassword id={id} />}
+        <FarmerConversation id={id} />
 
         <Block title={`Farms (${f.counts.farms})`}>
           {f.farms.length === 0 ? (

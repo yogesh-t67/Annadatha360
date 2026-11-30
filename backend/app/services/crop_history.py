@@ -34,8 +34,11 @@ IST = ZoneInfo("Asia/Kolkata")
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 MAX_PHOTO_PIXELS = 50_000_000  # refuses "decompression bombs"
 MAX_PHOTOS_PER_RECORD = 4
-FULL_PX = 1600
-THUMB_PX = 400
+# Stored size: a decent JPEG (about 100-200 KB) and a small thumbnail (about 10-20 KB). Location (EXIF) is never kept.
+FULL_PX = 1280
+FULL_QUALITY = 72
+THUMB_PX = 320
+THUMB_QUALITY = 70
 # Orders that really went through (cash on delivery counts once confirmed).
 BOUGHT = ("paid", "shipped", "delivered", "confirmed")
 SHOP_KINDS = ("fertilizers",)
@@ -74,12 +77,19 @@ def _jpeg(img: Image.Image, px: int, quality: int) -> bytes:
 
 def save_photo(db: Session, storage: DocumentStorage, farmer: Farmer, data: bytes, record: CropRecord) -> FarmerPhoto:
     """Checks, cleans and stores one photo for `record` (not committed)."""
+    if len(record.photos) >= MAX_PHOTOS_PER_RECORD:
+        raise AppError(422, "too_many_photos", f"At most {MAX_PHOTOS_PER_RECORD} photos per entry")
+    photo = store_photo(db, storage, farmer, data)
+    record.photos.append(photo)
+    return photo
+
+
+def store_photo(db: Session, storage: DocumentStorage, farmer: Farmer, data: bytes) -> FarmerPhoto:
+    """Checks, compresses (FULL_PX / FULL_QUALITY), strips location and stores one photo, encrypted (not committed)."""
     if not data:
         raise AppError(422, "image_required", "Attach a photo")
     if len(data) > MAX_PHOTO_BYTES:
         raise AppError(413, "image_too_large", "Photo must be 10 MB or smaller")
-    if len(record.photos) >= MAX_PHOTOS_PER_RECORD:
-        raise AppError(422, "too_many_photos", f"At most {MAX_PHOTOS_PER_RECORD} photos per entry")
     try:
         img = Image.open(io.BytesIO(data))
         if img.format not in ("JPEG", "PNG", "WEBP"):
@@ -90,15 +100,31 @@ def save_photo(db: Session, storage: DocumentStorage, farmer: Farmer, data: byte
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise AppError(415, "unsupported_image", "Photo must be JPEG, PNG or WebP") from exc
 
-    full = _jpeg(img, FULL_PX, 85)
-    thumb = _jpeg(img, THUMB_PX, 75)
+    full = _jpeg(img, FULL_PX, FULL_QUALITY)
+    thumb = _jpeg(img, THUMB_PX, THUMB_QUALITY)
     key, thumb_key = _new_key(), _new_key()
     storage.put(key, full)
     storage.put(thumb_key, thumb)
     w, h = Image.open(io.BytesIO(full)).size
     photo = FarmerPhoto(farmer_id=farmer.id, storage_key=key, thumb_key=thumb_key, width=w, height=h, bytes=len(full))
-    record.photos.append(photo)
+    db.add(photo)
     return photo
+
+
+def keep_diagnosis_photo(
+    db: Session, storage: DocumentStorage, farmer: Farmer, diagnosis: Diagnosis, image: bytes
+) -> FarmerPhoto | None:
+    """Every Crop Diagnosis photo is kept, compressed, for the Super Admin / Admins and (for crops the farmer sells)
+    buyers. Not shown in the farmer's own history unless a problem was found. Never fails the diagnosis."""
+    try:
+        photo = store_photo(db, storage, farmer, image)
+        photo.diagnosis_id = diagnosis.id
+        db.commit()
+        return photo
+    except Exception:
+        db.rollback()
+        log.exception("Could not keep the photo of diagnosis %s", diagnosis.id)
+        return None
 
 
 def delete_photo_files(storage: DocumentStorage, photos: list[FarmerPhoto]) -> None:
@@ -234,7 +260,12 @@ def shop_purchase(db: Session, farmer: Farmer, order_item_id: int) -> OrderItem:
 
 
 def record_from_diagnosis(
-    db: Session, storage: DocumentStorage, farmer: Farmer, diagnosis: Diagnosis, image: bytes
+    db: Session,
+    storage: DocumentStorage,
+    farmer: Farmer,
+    diagnosis: Diagnosis,
+    image: bytes,
+    photo: FarmerPhoto | None = None,
 ) -> CropRecord | None:
     """When Crop Diagnosis found a problem, it goes into the history with its photo. Healthy crops, unclear photos
     and photos that aren't plants add nothing (and their photo isn't kept). Never fails the diagnosis."""
@@ -262,7 +293,10 @@ def record_from_diagnosis(
 
         db.add(record)
         attach_season(db, record)
-        save_photo(db, storage, farmer, image, record)
+        if photo is not None:  # the photo kept for the diagnosis: linked, not stored twice
+            record.photos.append(photo)
+        else:
+            save_photo(db, storage, farmer, image, record)
         db.commit()
     except Exception:  # (the farmer still gets their diagnosis)
         db.rollback()

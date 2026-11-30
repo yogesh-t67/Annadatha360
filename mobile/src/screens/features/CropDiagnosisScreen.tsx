@@ -249,6 +249,9 @@ export function CropDiagnosisScreen() {
             {t('diagnosis.photoTip')}
           </Text>
         ) : null}
+        <Text variant="caption" align="center" color={theme.color.text.muted}>
+          {t('diagnosis.photoKept')}
+        </Text>
       </Hero>
       {denied ? <Notice icon={Lock} message={t('diagnosis.cameraDenied')} /> : null}
 
