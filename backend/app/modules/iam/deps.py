@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api.deps import DbSession
@@ -29,7 +29,7 @@ class Principal:
 
 
 def get_principal(
-    db: DbSession, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+    request: Request, db: DbSession, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
 ) -> Principal:
     if credentials is None:
         raise AppError(401, "unauthorized", "Missing bearer token")
@@ -37,6 +37,7 @@ def get_principal(
     if found is None:
         raise AppError(401, "invalid_token", "Session ended or token expired. Log in again.")
     user, session = found
+    request.state.audit_user_id = user.id  # who did it, for the audit log (modules/audit/middleware.py)
     return Principal(user=user, session=session, permissions=user_permissions(user))
 
 

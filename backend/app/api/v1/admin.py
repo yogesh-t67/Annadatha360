@@ -200,4 +200,6 @@ def load_content(kind: ContentKind, staff: AdminOnly, db: DbSession, items: list
 
 @router.get("/audit", response_model=list[AuditEntryOut])
 def audit_log(staff: AdminOnly, db: DbSession, limit: Annotated[int, Query(ge=1, le=500)] = 100):
-    return db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)).all()
+    # The named events only; the per-request entries are read in the ERP's audit page.
+    q = select(AuditLog).where(AuditLog.target_type != "request")
+    return db.scalars(q.order_by(AuditLog.id.desc()).limit(limit)).all()
