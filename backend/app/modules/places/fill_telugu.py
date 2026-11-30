@@ -1,4 +1,3 @@
-# ruff: noqa: E501  (advice text and Telugu read better unwrapped)
 """Fill the Telugu names LGD doesn't have (about a third of villages, half the mandals) in villages.json.
 
 LGD gives many places only in English, so a Telugu farmer saw a list mixing Telugu and English. The spelling is
@@ -24,24 +23,95 @@ VIRAMA, ANUSVARA = "్", "ం"
 
 # Common place-name endings (also learned from data; these cover words seen only once).
 SUFFIXES = {
-    "palle": "పల్లె", "palli": "పల్లి", "pally": "పల్లి", "peta": "పేట", "pet": "పేట", "puram": "పురం",
-    "padu": "పాడు", "palem": "పాలెం", "gudem": "గూడెం", "guda": "గూడ", "konda": "కొండ", "varam": "వరం",
-    "cheruvu": "చెరువు", "kota": "కోట", "wada": "వాడ", "vada": "వాడ", "nagar": "నగర్", "puri": "పురి",
-    "lanka": "లంక", "dinne": "దిన్నె", "valasa": "వలస", "kunta": "కుంట", "thanda": "తండా", "tanda": "తండా",
-    "gutta": "గుట్ట", "gudi": "గుడి", "kallu": "కల్లు", "pur": "పూర్", "abad": "ాబాద్", "bad": "బాద్",
-    "gaon": "గావ్", "ghat": "ఘాట్", "vaka": "వాక", "veedu": "వీడు", "metta": "మెట్ట", "pudi": "పూడి", "parru": "పర్రు", "rru": "ర్రు",
+    "palle": "పల్లె",
+    "palli": "పల్లి",
+    "pally": "పల్లి",
+    "peta": "పేట",
+    "pet": "పేట",
+    "puram": "పురం",
+    "padu": "పాడు",
+    "palem": "పాలెం",
+    "gudem": "గూడెం",
+    "guda": "గూడ",
+    "konda": "కొండ",
+    "varam": "వరం",
+    "cheruvu": "చెరువు",
+    "kota": "కోట",
+    "wada": "వాడ",
+    "vada": "వాడ",
+    "nagar": "నగర్",
+    "puri": "పురి",
+    "lanka": "లంక",
+    "dinne": "దిన్నె",
+    "valasa": "వలస",
+    "kunta": "కుంట",
+    "thanda": "తండా",
+    "tanda": "తండా",
+    "gutta": "గుట్ట",
+    "gudi": "గుడి",
+    "kallu": "కల్లు",
+    "pur": "పూర్",
+    "abad": "ాబాద్",
+    "bad": "బాద్",
+    "gaon": "గావ్",
+    "ghat": "ఘాట్",
+    "vaka": "వాక",
+    "veedu": "వీడు",
+    "metta": "మెట్ట",
+    "pudi": "పూడి",
+    "parru": "పర్రు",
+    "rru": "ర్రు",
 }
 
 VOWELS = [  # latin, independent letter, sign after a consonant
-    ("aa", "ఆ", "ా"), ("ai", "ఐ", "ై"), ("au", "ఔ", "ౌ"), ("ou", "ఔ", "ౌ"), ("ee", "ఈ", "ీ"), ("ii", "ఈ", "ీ"),
-    ("oo", "ఊ", "ూ"), ("uu", "ఊ", "ూ"), ("a", "అ", ""), ("i", "ఇ", "ి"), ("u", "ఉ", "ు"), ("e", "ఎ", "ె"),
-    ("o", "ఒ", "ొ"), ("y", "ఇ", "ి"),
+    ("aa", "ఆ", "ా"),
+    ("ai", "ఐ", "ై"),
+    ("au", "ఔ", "ౌ"),
+    ("ou", "ఔ", "ౌ"),
+    ("ee", "ఈ", "ీ"),
+    ("ii", "ఈ", "ీ"),
+    ("oo", "ఊ", "ూ"),
+    ("uu", "ఊ", "ూ"),
+    ("a", "అ", ""),
+    ("i", "ఇ", "ి"),
+    ("u", "ఉ", "ు"),
+    ("e", "ఎ", "ె"),
+    ("o", "ఒ", "ొ"),
+    ("y", "ఇ", "ి"),
 ]
 CONSONANTS = [
-    ("ksh", "క్ష"), ("chh", "ఛ"), ("kh", "ఖ"), ("gh", "ఘ"), ("ch", "చ"), ("jh", "ఝ"), ("th", "త"), ("dh", "ధ"),
-    ("ph", "ఫ"), ("bh", "భ"), ("sh", "ష"), ("x", "క్స"), ("q", "క"), ("k", "క"), ("g", "గ"), ("c", "క"),
-    ("j", "జ"), ("t", "ట"), ("d", "డ"), ("n", "న"), ("p", "ప"), ("b", "బ"), ("m", "మ"), ("y", "య"), ("r", "ర"),
-    ("l", "ల"), ("v", "వ"), ("w", "వ"), ("s", "స"), ("h", "హ"), ("f", "ఫ"), ("z", "జ"),
+    ("ksh", "క్ష"),
+    ("chh", "ఛ"),
+    ("kh", "ఖ"),
+    ("gh", "ఘ"),
+    ("ch", "చ"),
+    ("jh", "ఝ"),
+    ("th", "త"),
+    ("dh", "ధ"),
+    ("ph", "ఫ"),
+    ("bh", "భ"),
+    ("sh", "ష"),
+    ("x", "క్స"),
+    ("q", "క"),
+    ("k", "క"),
+    ("g", "గ"),
+    ("c", "క"),
+    ("j", "జ"),
+    ("t", "ట"),
+    ("d", "డ"),
+    ("n", "న"),
+    ("p", "ప"),
+    ("b", "బ"),
+    ("m", "మ"),
+    ("y", "య"),
+    ("r", "ర"),
+    ("l", "ల"),
+    ("v", "వ"),
+    ("w", "వ"),
+    ("s", "స"),
+    ("h", "హ"),
+    ("f", "ఫ"),
+    ("z", "జ"),
 ]
 
 
@@ -54,7 +124,14 @@ def phonetic(w: str) -> str:
         if c and not (c[0] == "y" and after_consonant):
             latin, tel = c
             nxt = w[i + 1 : i + 2]
-            if latin in ("n", "m") and nxt and nxt != latin and nxt not in "aeiouy" and after_consonant is False and out:
+            if (
+                latin in ("n", "m")
+                and nxt
+                and nxt != latin
+                and nxt not in "aeiouy"
+                and after_consonant is False
+                and out
+            ):
                 out += ANUSVARA
                 i += 1
                 continue
