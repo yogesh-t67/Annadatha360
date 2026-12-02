@@ -30,6 +30,7 @@ services:
       DOCUMENTS_DIR: /data/documents
       MEDIA_DIR: /data/media
       ERP_WEB_BASE_URL: ${ERP_WEB_BASE_URL:-https://erp.187.127.186.5.sslip.io}  # links in ERP emails
+      ERP_ADMIN_WEB_BASE_URL: ${ADMIN_SITE_URL:-}  # staff invite/reset links go to the admin website (empty = one site)
     volumes:
       - tts:/data/tts  # generated voice files survive rebuilds
       - documents:/data/documents  # private KYC files (encrypted)
@@ -49,6 +50,9 @@ services:
       ERP_API_URL: http://api:8000/api/v1
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}  # "Continue with Google"; empty = button hidden
+      # Separate vendor and admin websites (set both in .env, or neither for one website)
+      VENDOR_SITE_URL: ${VENDOR_SITE_URL:-}
+      ADMIN_SITE_URL: ${ADMIN_SITE_URL:-}
     ports:
       - "127.0.0.1:${ANNADATA_WEB_PORT:-3020}:3000"
     depends_on:
