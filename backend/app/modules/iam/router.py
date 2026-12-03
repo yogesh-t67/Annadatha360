@@ -412,7 +412,7 @@ def send_reset_link(user_id: str, admin: PasswordAdmin, db: DbSession, request: 
     mail.send(
         user.email,
         "Reset your Annadata 360 password",
-        f"An AgriMart admin sent you this link to set a new password (works once, for {minutes} minutes):\n{link}",
+        f"An Annadata admin sent you this link to set a new password (works once, for {minutes} minutes):\n{link}",
     )
     return {"message": f"Reset link sent to {user.email}"}
 

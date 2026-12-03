@@ -60,7 +60,7 @@ function NotApprovedYet() {
         ? "Your application is complete but not submitted yet. Submit it to start listing your products and services."
         : vendor?.editable
           ? `Finish and submit your application to start listing. ${vendor.missing.length} item${vendor.missing.length === 1 ? "" : "s"} still to fill in.`
-          : "You can add products and services as soon as AgriMart approves your application."}
+          : "You can add products and services as soon as Annadata approves your application."}
     </EmptyState>
   );
 }
@@ -182,7 +182,7 @@ function StockDialog({ listing, onClose, onSaved }: { listing: Listing | null; o
             <Thumb l={listing} />
             <div className="min-w-0">
               <p className="truncate font-semibold">{listing.name.en}</p>
-              <p className="text-sm text-muted">Stock changes go live at once. They don&apos;t need AgriMart&apos;s approval.</p>
+              <p className="text-sm text-muted">Stock changes go live at once. They don&apos;t need Annadata&apos;s approval.</p>
             </div>
           </div>
           {error && <Alert kind="error">{error}</Alert>}
@@ -328,7 +328,7 @@ function Listings() {
       />
       {options?.requires_approval && (
         <div className="mb-4">
-          <Alert kind="info">New and edited products are checked by AgriMart before farmers see them. Stock updates go live at once.</Alert>
+          <Alert kind="info">New and edited products are checked by Annadata before farmers see them. Stock updates go live at once.</Alert>
         </div>
       )}
 
@@ -390,7 +390,7 @@ function Listings() {
             )
           }
         >
-          Farmers in your districts see your products in the AgriMart app, with your prices, pack sizes and photos.
+          Farmers in your districts see your products in the Annadata app, with your prices, pack sizes and photos.
         </EmptyState>
       )}
 

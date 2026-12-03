@@ -78,7 +78,7 @@ function Promotions() {
     <>
       <PageTitle
         title="Promotions"
-        subtitle="Ads in the farmer app: made by the AgriMart team, approved, paid for and running"
+        subtitle="Ads in the farmer app: made by the Annadata team, approved, paid for and running"
         actions={
           canManage && (
             <ButtonLink href="/admin/promotions/new">
@@ -218,14 +218,14 @@ function Promotions() {
                         </dl>
                         {p.status === "rejected" && p.review_note && (
                           <div className="mt-4 rounded-md border border-danger/30 bg-danger-bg px-3 py-2.5 text-sm">
-                            <p className="font-medium text-danger">Rejected by {p.reviewed_by_name ?? "AgriMart"}</p>
+                            <p className="font-medium text-danger">Rejected by {p.reviewed_by_name ?? "Annadata"}</p>
                             <p className="mt-0.5 text-ink">Reason: {p.review_note}</p>
                           </div>
                         )}
                         {p.status === "removed" ? (
                           <div className="mt-4 rounded-md border border-danger/30 bg-danger-bg px-3 py-2.5 text-sm">
                             <p className="font-medium text-danger">
-                              Removed by {p.removed_by_name ?? "AgriMart"} on {fmtDateTime(p.removed_at)}
+                              Removed by {p.removed_by_name ?? "Annadata"} on {fmtDateTime(p.removed_at)}
                             </p>
                             <p className="mt-0.5 text-ink">Reason: {p.removed_reason}</p>
                           </div>
@@ -254,7 +254,7 @@ function Promotions() {
       <Dialog open={removing !== null} onClose={closeRemove} title="Remove this ad?">
         <p className="text-sm text-muted">
           “{removing?.product_name}” by {removing?.vendor_name} stops showing in the farmer app at once. It stays here under{" "}
-          <span className="font-medium text-ink">Removed by AgriMart</span> with your name and the reason, and the vendor is emailed
+          <span className="font-medium text-ink">Removed by Annadata</span> with your name and the reason, and the vendor is emailed
           the reason. The payment isn&apos;t refunded automatically.
         </p>
         <form

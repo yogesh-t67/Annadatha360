@@ -49,7 +49,7 @@ function SetupCard({ vendor }: { vendor: Vendor }) {
   const ready = vendor.editable && vendor.missing.length === 0;
   const heading =
     vendor.status === "rejected"
-      ? "AgriMart asked for some changes"
+      ? "Annadata asked for some changes"
       : vendor.status === "suspended"
         ? "Your account is suspended"
         : vendor.editable
@@ -59,12 +59,12 @@ function SetupCard({ vendor }: { vendor: Vendor }) {
           : "Your application is being reviewed";
   const text =
     vendor.status === "suspended"
-      ? "Farmers can't see your products right now. Contact AgriMart to find out why."
+      ? "Farmers can't see your products right now. Contact Annadata to find out why."
       : !vendor.editable
-        ? "AgriMart is checking your documents. We'll email you as soon as it's decided."
+        ? "Annadata is checking your documents. We'll email you as soon as it's decided."
         : ready
-          ? "Everything is filled in. Submit your application so AgriMart can approve it and you can start adding products."
-          : `Complete the remaining steps, then submit. Once AgriMart approves you, farmers in your districts can find you.`;
+          ? "Everything is filled in. Submit your application so Annadata can approve it and you can start adding products."
+          : `Complete the remaining steps, then submit. Once Annadata approves you, farmers in your districts can find you.`;
 
   return (
     <section className="mb-8 overflow-hidden rounded-md border border-line bg-surface shadow-sm">
@@ -505,11 +505,11 @@ export default function VendorHome() {
           <Panel title="What happens after approval">
             <ul className="space-y-3 text-sm">
               {[
-                ["List your products and services", "Farmers in your districts see them in the AgriMart app."],
+                ["List your products and services", "Farmers in your districts see them in the Annadata app."],
                 ["Keep stock up to date", "We warn you here when a pack size runs low or out."],
                 canPromote
                   ? ["Promote what you want to sell", "Put a product at the top of the farmer app, from one day at a time."]
-                  : ["Advertise to farmers", "Ask AgriMart to put your product at the top of the farmer app."],
+                  : ["Advertise to farmers", "Ask Annadata to put your product at the top of the farmer app."],
               ].map(([t, d]) => (
                 <li key={t} className="flex gap-3">
                   <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">

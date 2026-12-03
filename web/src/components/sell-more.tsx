@@ -13,7 +13,7 @@ import { type DocumentRef, GROUP_LABELS, type Vendor, type VendorOptions } from 
 type LicenceForm = { number: string; issuing_authority: string; valid_from: string; valid_until: string; doc: DocumentRef | null };
 const EMPTY: LicenceForm = { number: "", issuing_authority: "", valid_from: "", valid_until: "", doc: null };
 
-/** Offerings an approved vendor asked for later: being checked, or refused with AgriMart's reason. */
+/** Offerings an approved vendor asked for later: being checked, or refused with Annadata's reason. */
 export function requestsOf(vendor: Vendor) {
   return vendor.capabilities.filter((c) => (c.status === "pending" || c.status === "rejected") && (c.requested_at || c.review_reason));
 }
@@ -33,7 +33,7 @@ function neededLicences(vendor: Vendor, options: VendorOptions, codes: string[],
   return out;
 }
 
-/** "Sell something new": pick offerings, attach the licences they need, send to AgriMart. */
+/** "Sell something new": pick offerings, attach the licences they need, send to Annadata. */
 export function SellMoreDialog({
   vendor,
   options,
@@ -104,13 +104,13 @@ export function SellMoreDialog({
     <Dialog open={open} onClose={onClose} title="Sell something new">
       <form onSubmit={submit} className="space-y-5">
         <p className="text-sm text-muted">
-          Choose what you want to start selling. If it needs a licence, add it here. AgriMart checks it, and you can list these products as soon as
+          Choose what you want to start selling. If it needs a licence, add it here. Annadata checks it, and you can list these products as soon as
           it&apos;s approved. What you sell today isn&apos;t affected.
         </p>
         {error && <Alert kind="error">{error}</Alert>}
 
         {available.length === 0 ? (
-          <Alert kind="info">You already sell, or have asked for, everything AgriMart offers.</Alert>
+          <Alert kind="info">You already sell, or have asked for, everything Annadata offers.</Alert>
         ) : (
           <fieldset className="space-y-3">
             <legend className="mb-2">
@@ -192,7 +192,7 @@ export function SellMoreDialog({
             Cancel
           </Button>
           <Button type="submit" loading={busy} disabled={!complete}>
-            Send to AgriMart
+            Send to Annadata
           </Button>
         </div>
       </form>
@@ -215,7 +215,7 @@ export function OfferingRequests({ vendor, onAskAgain }: { vendor: Vendor; onAsk
             </span>
             <div className="min-w-0 flex-1 basis-60">
               <p className="text-caption font-semibold">
-                {pending ? `AgriMart is checking your request to sell ${c.name}` : `AgriMart didn't approve ${c.name}`}
+                {pending ? `Annadata is checking your request to sell ${c.name}` : `Annadata didn't approve ${c.name}`}
               </p>
               <p className="text-sm text-muted">
                 {pending

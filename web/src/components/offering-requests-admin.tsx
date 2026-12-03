@@ -16,7 +16,7 @@ type Row = Schemas["OfferingRequestRow"];
 const date = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
 
-/** Approved vendors asking to sell something new, with the licences they sent. AgriMart decides on both at once. */
+/** Approved vendors asking to sell something new, with the licences they sent. Annadata decides on both at once. */
 export function OfferingRequestsQueue() {
   const me = useMe();
   const reviewer = can(me, "vendors.review");

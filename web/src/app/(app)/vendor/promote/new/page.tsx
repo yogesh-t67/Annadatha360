@@ -33,7 +33,7 @@ function Builder() {
     return (
       <>
         <PageTitle title="Promote a product" />
-        <Alert kind="info">You can promote your products once AgriMart approves your application.</Alert>
+        <Alert kind="info">You can promote your products once Annadata approves your application.</Alert>
       </>
     );
   }

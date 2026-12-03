@@ -25,8 +25,8 @@ import { BUSINESS_TYPE_LABELS, type DocumentRef, GROUP_LABELS, type Vendor, type
 import { AreasStep } from "./steps";
 
 /**
- * The application once it's with AgriMart or approved: the vendor's details as a read-only profile, in sections.
- * Only the districts can be changed here (any time after approval); everything else goes through AgriMart support.
+ * The application once it's with Annadata or approved: the vendor's details as a read-only profile, in sections.
+ * Only the districts can be changed here (any time after approval); everything else goes through Annadata support.
  */
 export function ApplicationSummary({
   vendor,
@@ -43,7 +43,7 @@ export function ApplicationSummary({
   const district = options.districts.find((d) => d.code === vendor.district_code);
   const groupOf = new Map(options.capabilities.map((c) => [c.code, c.group]));
   const offerGroups = Object.entries(
-    // Once approved, only what AgriMart approved; requests made later show below with where they stand.
+    // Once approved, only what Annadata approved; requests made later show below with where they stand.
     vendor.capabilities
       .filter((c) => !approved || c.status === "approved")
       .reduce<Record<string, string[]>>((acc, c) => {
@@ -76,7 +76,7 @@ export function ApplicationSummary({
             <p className="text-sm text-muted">
               {approved
                 ? "Farmers in your districts can see your products and services."
-                : "AgriMart is checking your details and documents. You'll get an email when it's decided."}
+                : "Annadata is checking your details and documents. You'll get an email when it's decided."}
             </p>
           </div>
         </div>
@@ -280,8 +280,8 @@ export function ApplicationSummary({
 
       <p className="text-center text-sm text-muted">
         {approved
-          ? "You can change your districts at any time. To change other details, contact AgriMart support."
-          : "Details can't be changed while AgriMart reviews them."}
+          ? "You can change your districts at any time. To change other details, contact Annadata support."
+          : "Details can't be changed while Annadata reviews them."}
       </p>
     </div>
   );

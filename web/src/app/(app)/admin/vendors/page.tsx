@@ -42,7 +42,7 @@ export default function VendorsPage() {
 
   return (
     <>
-      <PageTitle title="Vendors" subtitle="Applications to review, and every vendor on AgriMart" />
+      <PageTitle title="Vendors" subtitle="Applications to review, and every vendor on Annadata" />
       <OfferingRequestsQueue />
 
       <div role="tablist" aria-label="Status" className="mb-4 flex flex-wrap gap-1 border-b border-line">

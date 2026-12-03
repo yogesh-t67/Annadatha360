@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     g.filter((item) => can(me, item.permission)),
   );
   const isActive = (href: string) => pathname === href || (href !== "/admin" && href !== "/vendor" && pathname.startsWith(href));
-  const business = isVendor ? signals.vendor?.trade_name : "AgriMart team";
+  const business = isVendor ? signals.vendor?.trade_name : "Annadata team";
 
   const sidebar = (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-6 overflow-y-auto px-3 py-5">
@@ -227,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {isVendor && !me.email_verified && <VerifyBanner email={me.email} />}
             {me.must_change_password && pathname !== "/account" && (
               <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-                <span>You&apos;re using a temporary password from an AgriMart admin. Please choose your own now.</span>
+                <span>You&apos;re using a temporary password from an Annadata admin. Please choose your own now.</span>
                 <Link href="/account" className="font-semibold underline">
                   Change password
                 </Link>

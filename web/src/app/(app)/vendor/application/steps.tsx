@@ -255,7 +255,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
             </div>
           </Group>
 
-          <Group title="Contact" hint="How AgriMart and farmers reach you">
+          <Group title="Contact" hint="How Annadata and farmers reach you">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Phone" required type="tel" placeholder="98765 43210" value={f.contact_phone} onChange={set("contact_phone")} error={fields.contact_phone} />
               <Field label="Email" optional type="email" placeholder="shop@example.com" value={f.contact_email} onChange={set("contact_email")} error={fields.contact_email} />
@@ -698,12 +698,12 @@ export function SubmitStep({ vendor, onSaved, locked, goTo, onBack }: StepProps 
       </Section>
     ) : (
       <Section title="Submitted">
-        <Alert kind="info">Your application is with AgriMart. We&apos;ll email you when it&apos;s reviewed.</Alert>
+        <Alert kind="info">Your application is with Annadata. We&apos;ll email you when it&apos;s reviewed.</Alert>
       </Section>
     );
   }
   return (
-    <Section title="Review and submit" intro="Once submitted, the application is locked while AgriMart reviews it.">
+    <Section title="Review and submit" intro="Once submitted, the application is locked while Annadata reviews it.">
       {vendor.missing.length > 0 ? (
         <Alert kind="warning">
           <p className="font-medium">Before you can submit, add:</p>
@@ -723,7 +723,7 @@ export function SubmitStep({ vendor, onSaved, locked, goTo, onBack }: StepProps 
           {error && <Alert kind="error">{error}</Alert>}
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-            I confirm the details and documents are true and belong to my business. I agree that AgriMart may check them.
+            I confirm the details and documents are true and belong to my business. I agree that Annadata may check them.
           </label>
           <Button onClick={submit} loading={busy} disabled={!confirmed}>
             Submit application

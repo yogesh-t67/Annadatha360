@@ -192,7 +192,7 @@ export const STATUS: Record<PromotionStatus, { label: string; tone: "neutral" | 
   pending_payment: { label: "Payment pending", tone: "warning" },
   ended: { label: "Ended", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "neutral" },
-  removed: { label: "Removed by AgriMart", tone: "danger" },
+  removed: { label: "Removed by Annadata", tone: "danger" },
 };
 
 /** "₹1,299" (no paise unless there are some). */

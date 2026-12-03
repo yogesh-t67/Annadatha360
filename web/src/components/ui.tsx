@@ -11,8 +11,8 @@ import { createContext, forwardRef, useContext, useId, useState } from "react";
 /** Small set of building blocks used by every ERP screen. */
 
 /**
- * The AgriMart logo. With the name: the emblem (brand/mark.png, the logo's artwork without its built-in
- * lettering, so the name isn't shown twice) next to "AgriMart" in the heading font. Without the name: the emblem
+ * The Annadata logo. With the name: the emblem (brand/mark.png, the logo's artwork without its built-in
+ * lettering, so the name isn't shown twice) next to "Annadata" in the heading font. Without the name: the emblem
  * alone (brand/logo.jpg still has the old "Annadata 360" lettering, so it isn't used here).
  */
 export function Logo({
@@ -29,7 +29,7 @@ export function Logo({
 }) {
   if (!showName) {
     const px = size === "lg" ? 72 : 36;
-    return <Image src="/brand/mark.png" alt="AgriMart" width={px} height={px} priority className="rounded-full" />;
+    return <Image src="/brand/mark.png" alt="Annadata" width={px} height={px} priority className="rounded-full" />;
   }
   const px = size === "lg" ? (caption ? 48 : 64) : caption ? 40 : 34;
   return (
@@ -50,8 +50,8 @@ export function Logo({
             onDark ? "text-white" : "text-brand-800",
           )}
         >
-          {/* On dark green the brand amber is too dark to read, so "Mart" uses the light amber there. */}
-          Agri<span className={onDark ? "text-amber300" : "text-accent"}>Mart</span>
+          {/* On dark green the brand amber is too dark to read, so "data" uses the light amber there. */}
+          Anna<span className={onDark ? "text-amber300" : "text-accent"}>data</span>
         </span>
         {caption && (
           <span className={clsx("text-micro font-semibold uppercase leading-none tracking-[0.12em]", onDark ? "text-white/75" : "text-muted")}>

@@ -53,7 +53,7 @@ export const LOW_STOCK = 10;
 
 /**
  * Where a listing stands for the vendor, which decides their next step:
- * live (farmers see it), fix (taken down, or a licence or approval problem), review (AgriMart is checking it),
+ * live (farmers see it), fix (taken down, or a licence or approval problem), review (Annadata is checking it),
  * paused (hidden by the vendor). Mirrors hidden_reason() in the backend's catalog service.
  */
 export type ListingState = "live" | "fix" | "review" | "paused";

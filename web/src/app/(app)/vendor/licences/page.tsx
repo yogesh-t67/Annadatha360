@@ -59,7 +59,7 @@ function RenewDialog({ licence, onClose, onDone }: { licence: Licence | null; on
     <Dialog open={licence !== null} onClose={onClose} title={`Renew: ${licence?.licence_name.split(" (")[0] ?? ""}`}>
       <form onSubmit={submit} className="space-y-4">
         <RequiredNote />
-        <p className="text-sm text-muted">AgriMart checks the new copy. Your products stay as they are until it&apos;s approved.</p>
+        <p className="text-sm text-muted">Annadata checks the new copy. Your products stay as they are until it&apos;s approved.</p>
         {error && <Alert kind="error">{error}</Alert>}
         <Field label="New licence number" required value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} />
         <Field label="Issued by" optional value={f.issuing_authority} onChange={(e) => setF({ ...f, issuing_authority: e.target.value })} />
@@ -152,7 +152,7 @@ export default function VendorLicencesPage() {
         >
           Seeds, fertilisers and pesticides need a licence before you can list them.{" "}
           {canAsk ? (
-            "Add one with what you want to start selling, and AgriMart checks it."
+            "Add one with what you want to start selling, and Annadata checks it."
           ) : (
             <>
               Add them in your{" "}
@@ -207,12 +207,12 @@ export default function VendorLicencesPage() {
                 )}
                 {l.status === "pending_review" && !l.is_renewal && (
                   <p className="mt-3 rounded-sm bg-info-bg px-3 py-2 text-micro text-info">
-                    Sent with your request to sell {requestFor(l.licence_type)?.name ?? "something new"}. AgriMart checks them together.
+                    Sent with your request to sell {requestFor(l.licence_type)?.name ?? "something new"}. Annadata checks them together.
                   </p>
                 )}
                 {pending && (
                   <p className="mt-3 rounded-sm bg-info-bg px-3 py-2 text-micro text-info">
-                    Renewal sent (No. {pending.number}, valid until {date(pending.valid_until)}). AgriMart is checking it.
+                    Renewal sent (No. {pending.number}, valid until {date(pending.valid_until)}). Annadata is checking it.
                   </p>
                 )}
                 {refused && (

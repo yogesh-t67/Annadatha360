@@ -73,7 +73,7 @@ function LoginForm() {
           ? "For the Annadata team. Log in with your work email."
           : portal === "vendor"
             ? "Log in to your vendor portal."
-            : "Log in to your vendor portal. AgriMart staff use email and password."}
+            : "Log in to your vendor portal. Annadata staff use email and password."}
       </p>
       {googleOn && (
         <div className="mt-6 space-y-5">

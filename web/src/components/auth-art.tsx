@@ -37,7 +37,7 @@ export function AuthSwitch() {
   if (!onRegister && path !== "/login") return null;
   return (
     <p className="flex items-center gap-3 text-sm text-white/75">
-      <span className="hidden sm:inline">{onRegister ? "Already have an account?" : "New to AgriMart?"}</span>
+      <span className="hidden sm:inline">{onRegister ? "Already have an account?" : "New to Annadata?"}</span>
       <Link
         href={onRegister ? "/login" : "/register"}
         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/12 px-4 font-semibold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-white/20"

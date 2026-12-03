@@ -11,7 +11,7 @@ import { Alert, Button, Card, Field, PageTitle, SelectField, Spinner } from "@/c
 import { api, ApiError, fetcher } from "@/lib/api";
 import { type AdminPromotion, type AdVendor, inr, type PromoteOptions, type PromotionSummary } from "@/lib/promotions";
 
-/** AgriMart's team makes an ad for a vendor. It goes live after a second admin approves it and the payment is in. */
+/** Annadata's team makes an ad for a vendor. It goes live after a second admin approves it and the payment is in. */
 export default function NewAdPage() {
   const router = useRouter();
   const { data: vendors, error } = useSWR<AdVendor[]>("/admin/promotions/vendors", fetcher);

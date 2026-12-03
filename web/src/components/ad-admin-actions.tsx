@@ -14,7 +14,7 @@ import { type AdminPromotion, type AdTelugu, fmtDate, inr, OFFLINE_METHODS } fro
 type Kind = "reject" | "payment" | "edit" | "telugu";
 
 /**
- * What AgriMart's team can do with an ad, by its status: approve or reject it, record the payment, pause and resume
+ * What Annadata's team can do with an ad, by its status: approve or reject it, record the payment, pause and resume
  * it, change it, correct its Telugu, or cancel it before it's paid. The server checks every permission again.
  */
 export function AdActions({
