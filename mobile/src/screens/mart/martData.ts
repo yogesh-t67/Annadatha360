@@ -82,6 +82,25 @@ const PALETTE = [
   ['#7a5230', '#8bc34a'],
 ] as const;
 
+/**
+ * Studio pictures (design/agrimart/products.mjs) for products without a vendor photo. Each shows a specific
+ * product, so it is used only when the product's name matches; otherwise the generated pack below is shown, so
+ * a farmer never sees one product's pack on another product.
+ */
+const STOCK_IMAGES: { match: RegExp; image: number }[] = [
+  { match: /bpt|5204|samba/i, image: require('../../../assets/mart/products/paddy-seed.png') },
+  { match: /\bdap\b|18\s*:\s*46/i, image: require('../../../assets/mart/products/dap-fertilizer.png') },
+  { match: /imidacloprid/i, image: require('../../../assets/mart/products/insecticide.png') },
+  { match: /neem/i, image: require('../../../assets/mart/products/neem-oil.png') },
+  { match: /sprayer/i, image: require('../../../assets/mart/products/battery-sprayer.png') },
+  { match: /drip|lateral/i, image: require('../../../assets/mart/products/drip-pipe.png') },
+  { match: /cotton/i, image: require('../../../assets/mart/products/cotton-seed.png') },
+  { match: /vermi/i, image: require('../../../assets/mart/products/vermicompost.png') },
+];
+
+export const stockImage = (name: string | null | undefined): number | null =>
+  (name && STOCK_IMAGES.find((s) => s.match.test(name))?.image) || null;
+
 /** The generated pack picture used when a product has no photo: shape from the category, colours from the brand. */
 export function packLook(category: string, organic: boolean, brand: string | null): PackLook {
   let h = 0;

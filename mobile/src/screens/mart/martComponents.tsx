@@ -10,7 +10,7 @@ import type { MartProductOut } from '../../api/types';
 import type { MartStackParamList } from '../../navigation/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Text } from '../../components/primitives';
-import { cheapest, imageUrl, langOf, packLabel, packLook, rupees, saving } from './martData';
+import { cheapest, imageUrl, langOf, packLabel, packLook, rupees, saving, stockImage } from './martData';
 import { PackShot } from './PackShot';
 import { cartCount, useMartStore } from './martStore';
 
@@ -32,6 +32,7 @@ export function ProductPicture({
   category,
   organic,
   brand,
+  name,
   size,
   radius = theme.radius.md,
 }: {
@@ -39,15 +40,20 @@ export function ProductPicture({
   category: string;
   organic: boolean;
   brand: string | null;
+  /** English or Telugu product name: picks a matching studio picture when there is no photo. */
+  name?: string | null;
   size?: number;
   radius?: number;
 }) {
   const [failed, setFailed] = useState(false);
   const dim = size ? { width: size, height: size } : { width: '100%' as const, aspectRatio: 1 };
+  const studio = stockImage(name);
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: theme.color.surface.brandSoft }, dim]}>
       {image && !failed ? (
         <Image source={{ uri: imageUrl(image) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
+      ) : studio ? (
+        <Image source={studio} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
         <PackShot look={packLook(category, organic, brand)} brand={brand ?? ''} title={category[0].toUpperCase() + category.slice(1)} size={size} />
       )}
@@ -56,7 +62,17 @@ export function ProductPicture({
 }
 
 export function ProductImage({ product, size, radius, index = 0 }: { product: MartProductOut; size?: number; radius?: number; index?: number }) {
-  return <ProductPicture image={product.images[index] ?? null} category={product.category} organic={product.organic} brand={product.brand} size={size} radius={radius} />;
+  return (
+    <ProductPicture
+      image={product.images[index] ?? null}
+      category={product.category}
+      organic={product.organic}
+      brand={product.brand}
+      name={product.name}
+      size={size}
+      radius={radius}
+    />
+  );
 }
 
 function Tag({ tone, label, icon: Icon }: { tone: 'brand' | 'sun'; label: string; icon?: typeof ShieldCheck }) {

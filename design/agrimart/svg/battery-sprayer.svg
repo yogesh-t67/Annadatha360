@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <radialGradient id="e-bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#faf2db"/>
+      <stop offset="0.6" stop-color="#f4e4b3"/>
+      <stop offset="1" stop-color="#eacd73"/>
+    </radialGradient>
+    <radialGradient id="e-floor" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="e-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#362900" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#362900" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="e-sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.28"/>
+      <stop offset="0.18" stop-color="#fff" stop-opacity="0.05"/>
+      <stop offset="0.34" stop-color="#fff" stop-opacity="0.38"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0.04"/>
+      <stop offset="0.85" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#e-bg)"/>
+  <ellipse cx="400" cy="640" rx="330" ry="90" fill="url(#e-floor)"/>
+  <ellipse cx="400" cy="668" rx="220" ry="26" fill="url(#e-shadow)"/>
+  <defs><linearGradient id="e-body" x1="0" x2="1"><stop offset="0" stop-color="#b58600"/><stop offset="0.35" stop-color="#ffd54f"/><stop offset="0.7" stop-color="#f2b705"/><stop offset="1" stop-color="#a07400"/></linearGradient></defs>
+  <rect x="250" y="190" width="260" height="440" rx="60" fill="url(#e-body)"/>
+  <rect x="330" y="150" width="100" height="56" rx="14" fill="#1b1b1b"/>
+  <rect x="262" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
+  <rect x="478" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
+  <rect x="292" y="300" width="176" height="190" rx="18" fill="#fff"/>
+  <text x="380" y="346" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="25" fill="#14532d">KISAN PRO</text>
+  <text x="380" y="394" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="40" fill="#1b1b1b">16 L</text>
+  <text x="380" y="430" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="18" fill="#444">Battery sprayer</text>
+  <rect x="320" y="448" width="120" height="28" rx="14" fill="#14532d"/><text x="380" y="468" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#fff">12V · 8Ah</text>
+  <path d="M510 520 Q600 520 610 430 L640 250" stroke="#1b1b1b" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <rect x="628" y="214" width="26" height="60" rx="8" fill="#14532d" transform="rotate(10 641 244)"/>
+  <rect x="250" y="190" width="260" height="440" rx="60" fill="url(#e-sheen)" opacity="0.6"/></svg>

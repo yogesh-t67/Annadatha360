@@ -73,7 +73,7 @@ function CartBody({ cart }: { cart: MartCartOut }) {
       <View style={{ backgroundColor: theme.color.surface.raised, borderWidth: 1, borderColor: theme.color.border.default, borderRadius: theme.radius.lg, overflow: 'hidden' }}>
         {cart.items.map((line, index) => (
           <View key={line.variant_id} style={{ flexDirection: 'row', gap: theme.spacing.sm, padding: theme.spacing.sm, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: theme.color.border.default }}>
-            <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} size={84} />
+            <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} name={line.name} size={84} />
             <View style={{ flex: 1, gap: 4 }}>
               <Text variant="label" numberOfLines={2}>
                 {line.name}

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <radialGradient id="h-bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#ece7e2"/>
+      <stop offset="0.6" stop-color="#d7cbc1"/>
+      <stop offset="1" stop-color="#b6a08d"/>
+    </radialGradient>
+    <radialGradient id="h-floor" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#1f150c" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#1f150c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="h-sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.28"/>
+      <stop offset="0.18" stop-color="#fff" stop-opacity="0.05"/>
+      <stop offset="0.34" stop-color="#fff" stop-opacity="0.38"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0.04"/>
+      <stop offset="0.85" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#h-bg)"/>
+  <ellipse cx="400" cy="640" rx="330" ry="90" fill="url(#h-floor)"/>
+  <ellipse cx="400" cy="668" rx="250" ry="26" fill="url(#h-shadow)"/>
+  <defs><clipPath id="h-clip"><path d="M215 170 Q400 128 585 170 L612 640 Q400 690 188 640 Z"/></clipPath></defs>
+  <path d="M215 170 Q400 128 585 170 L612 640 Q400 690 188 640 Z" fill="#b98a55"/>
+  <g clip-path="url(#h-clip)">
+    <circle cx="220" cy="190" r="1" fill="#3b2412" opacity="0.12"/><circle cx="317" cy="243" r="2" fill="#3b2412" opacity="0.12"/><circle cx="414" cy="296" r="3" fill="#3b2412" opacity="0.12"/><circle cx="511" cy="349" r="1" fill="#3b2412" opacity="0.12"/><circle cx="238" cy="402" r="2" fill="#3b2412" opacity="0.12"/><circle cx="335" cy="455" r="3" fill="#3b2412" opacity="0.12"/><circle cx="432" cy="508" r="1" fill="#3b2412" opacity="0.12"/><circle cx="529" cy="561" r="2" fill="#3b2412" opacity="0.12"/><circle cx="256" cy="614" r="3" fill="#3b2412" opacity="0.12"/><circle cx="353" cy="227" r="1" fill="#3b2412" opacity="0.12"/><circle cx="450" cy="280" r="2" fill="#3b2412" opacity="0.12"/><circle cx="547" cy="333" r="3" fill="#3b2412" opacity="0.12"/><circle cx="274" cy="386" r="1" fill="#3b2412" opacity="0.12"/><circle cx="371" cy="439" r="2" fill="#3b2412" opacity="0.12"/><circle cx="468" cy="492" r="3" fill="#3b2412" opacity="0.12"/><circle cx="565" cy="545" r="1" fill="#3b2412" opacity="0.12"/><circle cx="292" cy="598" r="2" fill="#3b2412" opacity="0.12"/><circle cx="389" cy="211" r="3" fill="#3b2412" opacity="0.12"/><circle cx="486" cy="264" r="1" fill="#3b2412" opacity="0.12"/><circle cx="583" cy="317" r="2" fill="#3b2412" opacity="0.12"/><circle cx="310" cy="370" r="3" fill="#3b2412" opacity="0.12"/><circle cx="407" cy="423" r="1" fill="#3b2412" opacity="0.12"/><circle cx="504" cy="476" r="2" fill="#3b2412" opacity="0.12"/><circle cx="231" cy="529" r="3" fill="#3b2412" opacity="0.12"/><circle cx="328" cy="582" r="1" fill="#3b2412" opacity="0.12"/><circle cx="425" cy="195" r="2" fill="#3b2412" opacity="0.12"/><circle cx="522" cy="248" r="3" fill="#3b2412" opacity="0.12"/><circle cx="249" cy="301" r="1" fill="#3b2412" opacity="0.12"/><circle cx="346" cy="354" r="2" fill="#3b2412" opacity="0.12"/><circle cx="443" cy="407" r="3" fill="#3b2412" opacity="0.12"/><circle cx="540" cy="460" r="1" fill="#3b2412" opacity="0.12"/><circle cx="267" cy="513" r="2" fill="#3b2412" opacity="0.12"/><circle cx="364" cy="566" r="3" fill="#3b2412" opacity="0.12"/><circle cx="461" cy="619" r="1" fill="#3b2412" opacity="0.12"/><circle cx="558" cy="232" r="2" fill="#3b2412" opacity="0.12"/><circle cx="285" cy="285" r="3" fill="#3b2412" opacity="0.12"/><circle cx="382" cy="338" r="1" fill="#3b2412" opacity="0.12"/><circle cx="479" cy="391" r="2" fill="#3b2412" opacity="0.12"/><circle cx="576" cy="444" r="3" fill="#3b2412" opacity="0.12"/><circle cx="303" cy="497" r="1" fill="#3b2412" opacity="0.12"/><circle cx="400" cy="550" r="2" fill="#3b2412" opacity="0.12"/><circle cx="497" cy="603" r="3" fill="#3b2412" opacity="0.12"/><circle cx="224" cy="216" r="1" fill="#3b2412" opacity="0.12"/><circle cx="321" cy="269" r="2" fill="#3b2412" opacity="0.12"/><circle cx="418" cy="322" r="3" fill="#3b2412" opacity="0.12"/><circle cx="515" cy="375" r="1" fill="#3b2412" opacity="0.12"/><circle cx="242" cy="428" r="2" fill="#3b2412" opacity="0.12"/><circle cx="339" cy="481" r="3" fill="#3b2412" opacity="0.12"/><circle cx="436" cy="534" r="1" fill="#3b2412" opacity="0.12"/><circle cx="533" cy="587" r="2" fill="#3b2412" opacity="0.12"/><circle cx="260" cy="200" r="3" fill="#3b2412" opacity="0.12"/><circle cx="357" cy="253" r="1" fill="#3b2412" opacity="0.12"/><circle cx="454" cy="306" r="2" fill="#3b2412" opacity="0.12"/><circle cx="551" cy="359" r="3" fill="#3b2412" opacity="0.12"/><circle cx="278" cy="412" r="1" fill="#3b2412" opacity="0.12"/><circle cx="375" cy="465" r="2" fill="#3b2412" opacity="0.12"/><circle cx="472" cy="518" r="3" fill="#3b2412" opacity="0.12"/><circle cx="569" cy="571" r="1" fill="#3b2412" opacity="0.12"/><circle cx="296" cy="624" r="2" fill="#3b2412" opacity="0.12"/><circle cx="393" cy="237" r="3" fill="#3b2412" opacity="0.12"/>
+    <rect x="180" y="120" width="440" height="80" fill="#785a37" opacity="0.55"/>
+    <path d="M180 196 Q400 172 620 196" stroke="#fff" stroke-opacity="0.35" stroke-width="3" fill="none" stroke-dasharray="10 8"/>
+    <rect x="180" y="560" width="440" height="120" fill="#5b8c2a"/>
+    <rect x="180" y="300" width="440" height="12" fill="#5b8c2a" opacity="0.9"/>
+    <rect x="180" y="0" width="440" height="800" fill="url(#h-sheen)"/>
+  </g>
+  <rect x="240" y="330" width="320" height="200" rx="18" fill="#fff" opacity="0.97"/>
+  <text x="400" y="262" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="34" letter-spacing="3" fill="#fff">GREEN AGRO</text>
+  <text x="400" y="392" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="52" fill="#5a3b1c">Vermi</text>
+  <text x="400" y="436" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="22" fill="#836c55">compost · 100% organic</text>
+  <rect x="330" y="462" width="140" height="44" rx="22" fill="#5a3b1c"/>
+  <text x="400" y="492" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" fill="#fff">5 kg</text>
+  <circle cx="548" cy="560" r="46" fill="#5b8c2a" stroke="#fff" stroke-width="4"/><text x="548" y="566" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="16" fill="#fff">ORGANIC</text>
+  <text x="400" y="628" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="22" letter-spacing="2" fill="#fff" opacity="0.9">ANNADATA AGRIMART</text><ellipse cx="400" cy="690" rx="230" ry="20" fill="#4a2f17"/><g transform="translate(120 700) rotate(-20) scale(0.8)"><path d="M0 0 C30 -40 90 -40 120 0 C90 40 30 40 0 0 Z" fill="#6aa84f"/><path d="M0 0 L118 0" stroke="#456d33" stroke-width="3"/></g></svg>

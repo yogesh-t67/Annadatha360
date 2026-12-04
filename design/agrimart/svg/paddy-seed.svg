@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <radialGradient id="a-bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#e2efe6"/>
+      <stop offset="0.6" stop-color="#c1dcc9"/>
+      <stop offset="1" stop-color="#8dbf9b"/>
+    </radialGradient>
+    <radialGradient id="a-floor" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="a-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#0c2313" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#0c2313" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a-sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity="0.28"/>
+      <stop offset="0.18" stop-color="#fff" stop-opacity="0.05"/>
+      <stop offset="0.34" stop-color="#fff" stop-opacity="0.38"/>
+      <stop offset="0.5" stop-color="#fff" stop-opacity="0.04"/>
+      <stop offset="0.85" stop-color="#000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.32"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#a-bg)"/>
+  <ellipse cx="400" cy="640" rx="330" ry="90" fill="url(#a-floor)"/>
+  <ellipse cx="400" cy="668" rx="250" ry="26" fill="url(#a-shadow)"/>
+  <defs><clipPath id="a-clip"><path d="M215 170 Q400 128 585 170 L612 640 Q400 690 188 640 Z"/></clipPath></defs>
+  <path d="M215 170 Q400 128 585 170 L612 640 Q400 690 188 640 Z" fill="#1f7a3f"/>
+  <g clip-path="url(#a-clip)">
+    
+    <rect x="180" y="120" width="440" height="80" fill="#144f29" opacity="0.55"/>
+    <path d="M180 196 Q400 172 620 196" stroke="#fff" stroke-opacity="0.35" stroke-width="3" fill="none" stroke-dasharray="10 8"/>
+    <rect x="180" y="560" width="440" height="120" fill="#e8b923"/>
+    <rect x="180" y="300" width="440" height="12" fill="#e8b923" opacity="0.9"/>
+    <rect x="180" y="0" width="440" height="800" fill="url(#a-sheen)"/>
+  </g>
+  <rect x="240" y="330" width="320" height="200" rx="18" fill="#fff" opacity="0.97"/>
+  <text x="400" y="262" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="34" letter-spacing="3" fill="#fff">SRI LAKSHMI</text>
+  <text x="400" y="392" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="52" fill="#145c2f">BPT 5204</text>
+  <text x="400" y="436" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="22" fill="#4f8563">Samba Mahsuri paddy</text>
+  <rect x="330" y="462" width="140" height="44" rx="22" fill="#145c2f"/>
+  <text x="400" y="492" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" fill="#fff">25 kg</text>
+  <circle cx="548" cy="560" r="44" fill="#e8b923" stroke="#fff" stroke-width="4"/><text x="548" y="556" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="16" fill="#145c2f">85%</text><text x="548" y="576" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="11" fill="#145c2f">GERMINATION</text>
+  <text x="400" y="628" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="22" letter-spacing="2" fill="#fff" opacity="0.9">ANNADATA AGRIMART</text><ellipse cx="150" cy="650" rx="11" ry="5" transform="rotate(0 150 650)" fill="#d8b45a" opacity="0.95"/><ellipse cx="223" cy="687" rx="11" ry="5" transform="rotate(47 223 687)" fill="#d8b45a" opacity="0.95"/><ellipse cx="296" cy="664" rx="11" ry="5" transform="rotate(94 296 664)" fill="#d8b45a" opacity="0.95"/><ellipse cx="369" cy="701" rx="11" ry="5" transform="rotate(141 369 701)" fill="#d8b45a" opacity="0.95"/><ellipse cx="442" cy="678" rx="11" ry="5" transform="rotate(8 442 678)" fill="#d8b45a" opacity="0.95"/><ellipse cx="515" cy="655" rx="11" ry="5" transform="rotate(55 515 655)" fill="#d8b45a" opacity="0.95"/><ellipse cx="588" cy="692" rx="11" ry="5" transform="rotate(102 588 692)" fill="#d8b45a" opacity="0.95"/><ellipse cx="161" cy="669" rx="11" ry="5" transform="rotate(149 161 669)" fill="#d8b45a" opacity="0.95"/><ellipse cx="234" cy="706" rx="11" ry="5" transform="rotate(16 234 706)" fill="#d8b45a" opacity="0.95"/><ellipse cx="307" cy="683" rx="11" ry="5" transform="rotate(63 307 683)" fill="#d8b45a" opacity="0.95"/><ellipse cx="380" cy="660" rx="11" ry="5" transform="rotate(110 380 660)" fill="#d8b45a" opacity="0.95"/><ellipse cx="453" cy="697" rx="11" ry="5" transform="rotate(157 453 697)" fill="#d8b45a" opacity="0.95"/><ellipse cx="526" cy="674" rx="11" ry="5" transform="rotate(24 526 674)" fill="#d8b45a" opacity="0.95"/><ellipse cx="599" cy="651" rx="11" ry="5" transform="rotate(71 599 651)" fill="#d8b45a" opacity="0.95"/><ellipse cx="172" cy="688" rx="11" ry="5" transform="rotate(118 172 688)" fill="#d8b45a" opacity="0.95"/><ellipse cx="245" cy="665" rx="11" ry="5" transform="rotate(165 245 665)" fill="#d8b45a" opacity="0.95"/><ellipse cx="318" cy="702" rx="11" ry="5" transform="rotate(32 318 702)" fill="#d8b45a" opacity="0.95"/><ellipse cx="391" cy="679" rx="11" ry="5" transform="rotate(79 391 679)" fill="#d8b45a" opacity="0.95"/></svg>
