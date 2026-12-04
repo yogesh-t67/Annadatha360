@@ -12,6 +12,7 @@ import {
   Package,
   PackagePlus,
   RefreshCw,
+  ShoppingBag,
   Store,
   TimerOff,
   type LucideIcon,
@@ -21,10 +22,12 @@ import type { ReactNode } from "react";
 import useSWR from "swr";
 
 import { can, useMe } from "@/components/app-shell";
-import { Badge, ButtonLink, Skeleton } from "@/components/ui";
+import { useMartSummary } from "@/components/mart-dashboard";
+import { Badge, ButtonLink, Panel, Skeleton, StatCard } from "@/components/ui";
 import { fetcher, type Schemas } from "@/lib/api";
 import { ACTION_LABELS, ROUTINE_ACTIONS } from "@/lib/audit";
 import { type AdminPromotion, inr, type PromotionSummary } from "@/lib/promotions";
+import { rs } from "@/lib/mart";
 import { type VendorOptions } from "@/lib/vendor";
 
 type VendorRow = Schemas["VendorSummary"];
@@ -95,6 +98,7 @@ export default function AdminHome() {
   const approver = can(me, "promotions.approve");
   const { data: adsToApprove } = useSWR<AdminPromotion[]>(approver ? "/admin/promotions?state=in_review&limit=50" : null, fetcher);
   const { data: activity } = useSWR<AuditRow[]>(audit ? "/audit?action=erp.&limit=50" : null, fetcher);
+  const { data: mart } = useMartSummary("admin", listings);
   const { data: options } = useSWR<VendorOptions>(vendors ? "/vendor-options" : null, fetcher, { revalidateOnFocus: false });
   const capName = (code: string) => options?.capabilities.find((c) => c.code === code)?.name ?? code;
 
@@ -183,6 +187,52 @@ export default function AdminHome() {
           </>
         )}
       </Hero>
+
+      {listings && (
+        <Panel
+          title={
+            <span className="flex items-center gap-2">
+              <ShoppingBag className="size-5 text-brand-700" aria-hidden />
+              AgriMart, last 30 days
+            </span>
+          }
+          action={
+            <Link href="/admin/mart" className="text-sm font-medium text-brand-700 hover:underline">
+              Dashboard, orders and stock
+            </Link>
+          }
+          className="mb-6"
+        >
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <StatCard icon={ShoppingBag} label="Orders sold" value={mart ? mart.kpis.orders.toLocaleString("en-IN") : <Skeleton className="h-8 w-14" />} note={mart ? `${mart.kpis.units.toLocaleString("en-IN")} units` : undefined} href="/admin/mart?tab=orders" />
+            <StatCard icon={IndianRupee} label="Sales" value={mart ? rs(mart.kpis.revenue) : <Skeleton className="h-8 w-20" />} note={mart ? `Average order ${rs(mart.kpis.average_order)}` : undefined} href="/admin/mart" />
+            <StatCard
+              icon={PackagePlus}
+              tone={mart?.kpis.awaiting_dispatch ? "warning" : "neutral"}
+              label="To pack and send"
+              value={mart ? mart.kpis.awaiting_dispatch.toLocaleString("en-IN") : <Skeleton className="h-8 w-10" />}
+              note="Paid, not packed yet"
+              href="/admin/mart?tab=orders"
+            />
+            <StatCard
+              icon={Package}
+              tone={mart && mart.stock.low + mart.stock.out > 0 ? "danger" : "neutral"}
+              label="Low or out of stock"
+              value={mart ? (mart.stock.low + mart.stock.out).toLocaleString("en-IN") : <Skeleton className="h-8 w-10" />}
+              note={mart ? `${mart.stock.out} out · ${mart.stock.low} low` : undefined}
+              href="/admin/mart?tab=products"
+            />
+            <StatCard
+              icon={ClipboardCheck}
+              tone={mart?.listings.waiting_approval ? "warning" : "neutral"}
+              label="Products to approve"
+              value={mart ? mart.listings.waiting_approval.toLocaleString("en-IN") : <Skeleton className="h-8 w-10" />}
+              note="Organic and bio products"
+              href="/admin/listings?show=pending"
+            />
+          </div>
+        </Panel>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         {(vendors || listings) && (

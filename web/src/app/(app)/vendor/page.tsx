@@ -7,12 +7,14 @@ import {
   Check,
   CircleCheckBig,
   ImageOff,
+  IndianRupee,
   Info,
   MapPin,
   Megaphone,
   Package,
   PackagePlus,
   PackageX,
+  ShoppingBag,
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -20,7 +22,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { can, useMe } from "@/components/app-shell";
+import { useMartSummary } from "@/components/mart-dashboard";
 import { Alert, Badge, ButtonLink, Panel, Skeleton, StatCard } from "@/components/ui";
+import { rs } from "@/lib/mart";
 import { LOW_STOCK, listingState, outOfStock, type Listing } from "@/lib/catalog";
 import { fmtDate, type Promotion } from "@/lib/promotions";
 import { currentLicences, useVendorSignals, type AttentionItem } from "@/lib/vendor-signals";
@@ -437,6 +441,7 @@ export default function VendorHome() {
   const { vendor, error, approved, listings, promotions, ready, items } = useVendorSignals(me);
   const canList = can(me, "vendor.catalog.edit");
   const canPromote = can(me, "vendor.promote");
+  const { data: sales } = useMartSummary("vendor", canList);
 
   if (error) return <Alert kind="error">{error.message ?? "Couldn't load your business."}</Alert>;
   if (!vendor || !ready) return <LoadingOverview />;
@@ -577,6 +582,44 @@ export default function VendorHome() {
           href="/vendor/licences"
         />
       </div>
+
+      {canList && (
+        <Panel
+          title="AgriMart, last 30 days"
+          action={
+            <span className="flex gap-4 text-sm font-medium">
+              <Link href="/vendor/orders" className="text-brand-700 hover:underline">
+                Orders
+              </Link>
+              <Link href="/vendor/sales" className="text-brand-700 hover:underline">
+                Sales and stock
+              </Link>
+            </span>
+          }
+          className="mb-6"
+        >
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard icon={IndianRupee} label="Sales" value={sales ? rs(sales.kpis.revenue) : <Skeleton className="h-8 w-20" />} note={sales ? `${sales.kpis.units.toLocaleString("en-IN")} units sold` : undefined} href="/vendor/sales" />
+            <StatCard icon={ShoppingBag} label="Orders" value={sales ? sales.kpis.orders.toLocaleString("en-IN") : <Skeleton className="h-8 w-10" />} note={sales ? `${sales.kpis.delivered_orders} delivered` : undefined} href="/vendor/orders" />
+            <StatCard
+              icon={PackagePlus}
+              tone={sales?.kpis.awaiting_dispatch ? "warning" : "neutral"}
+              label="To pack and send"
+              value={sales ? sales.kpis.awaiting_dispatch.toLocaleString("en-IN") : <Skeleton className="h-8 w-10" />}
+              note="Paid, not packed yet"
+              href="/vendor/orders"
+            />
+            <StatCard
+              icon={PackageX}
+              tone={sales && sales.stock.low + sales.stock.out > 0 ? "danger" : "neutral"}
+              label="Stock left"
+              value={sales ? sales.stock.units_in_stock.toLocaleString("en-IN") : <Skeleton className="h-8 w-14" />}
+              note={sales ? `${sales.stock.out} out · ${sales.stock.low} running low` : undefined}
+              href="/vendor/sales"
+            />
+          </div>
+        </Panel>
+      )}
 
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
