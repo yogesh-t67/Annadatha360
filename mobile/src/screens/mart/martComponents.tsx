@@ -1,15 +1,16 @@
-import React from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Image, Pressable, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Heart, Mic, Minus, Plus, Search, ShieldCheck, ShoppingCart } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
+import type { MartProductOut } from '../../api/types';
 import type { MartStackParamList } from '../../navigation/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Text } from '../../components/primitives';
-import { cheapestInStock, langOf, type MartProduct, packLabel, rupees, saving, text } from './martData';
+import { cheapest, imageUrl, langOf, packLabel, packLook, rupees, saving } from './martData';
 import { PackShot } from './PackShot';
 import { cartCount, useMartStore } from './martStore';
 
@@ -22,14 +23,40 @@ export function useLang() {
   return langOf(i18n.language);
 }
 
-/** A product's picture: the pack in its own colours, with brand and name on the label. */
-export function ProductImage({ product, size, radius = theme.radius.md }: { product: MartProduct; size?: number; radius?: number }) {
-  const lang = useLang();
+/**
+ * A product's picture: the vendor's photo when there is one, otherwise a pack drawn in code (shape from the
+ * category, colours from the brand) so lists never show empty boxes.
+ */
+export function ProductPicture({
+  image,
+  category,
+  organic,
+  brand,
+  size,
+  radius = theme.radius.md,
+}: {
+  image: string | null;
+  category: string;
+  organic: boolean;
+  brand: string | null;
+  size?: number;
+  radius?: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  const dim = size ? { width: size, height: size } : { width: '100%' as const, aspectRatio: 1 };
   return (
-    <View style={{ borderRadius: radius, overflow: 'hidden', width: size }}>
-      <PackShot look={product.look} brand={product.brand} title={text(product, lang === 'te' ? 'en' : lang).name.split(' ')[0]} size={size} />
+    <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: theme.color.surface.brandSoft }, dim]}>
+      {image && !failed ? (
+        <Image source={{ uri: imageUrl(image) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
+      ) : (
+        <PackShot look={packLook(category, organic, brand)} brand={brand ?? ''} title={category[0].toUpperCase() + category.slice(1)} size={size} />
+      )}
     </View>
   );
+}
+
+export function ProductImage({ product, size, radius, index = 0 }: { product: MartProductOut; size?: number; radius?: number; index?: number }) {
+  return <ProductPicture image={product.images[index] ?? null} category={product.category} organic={product.organic} brand={product.brand} size={size} radius={radius} />;
 }
 
 function Tag({ tone, label, icon: Icon }: { tone: 'brand' | 'sun'; label: string; icon?: typeof ShieldCheck }) {
@@ -53,9 +80,9 @@ export function OrganicTag() {
 }
 
 /** Licensed products show that their licence and approvals were checked; farmers look for this first. */
-export function ApprovedTag({ product }: { product: MartProduct }) {
+export function ApprovedTag({ product }: { product: MartProductOut }) {
   const { t } = useTranslation();
-  if (!product.licenceNumber) return null;
+  if (!product.licence_number) return null;
   return <Tag tone="brand" icon={ShieldCheck} label={t('mart.approvedTag', { defaultValue: 'Licence checked' })} />;
 }
 
@@ -71,19 +98,18 @@ export function SaveChip({ amount }: { amount: number }) {
   );
 }
 
-export function ProductCard({ product, width }: { product: MartProduct; width?: number }) {
+export function ProductCard({ product, width }: { product: MartProductOut; width?: number }) {
   const { t } = useTranslation();
   const lang = useLang();
   const nav = useMartNav();
   const wished = useMartStore((s) => s.wishlist.includes(product.id));
   const toggleWish = useMartStore((s) => s.toggleWish);
-  const size = cheapestInStock(product);
-  const low = product.sizes.find((s) => s.stock > 0 && s.stock <= 5);
-  const name = text(product, lang).name;
+  const pack = cheapest(product);
+  const low = product.variants.find((v) => v.stock > 0 && v.stock <= 5);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${rupees(size.price)}`}
+      accessibilityLabel={`${product.name}, ${rupees(pack.price)}`}
       onPress={() => nav.navigate('MartProduct', { id: product.id })}
       style={({ pressed }) => ({
         width,
@@ -111,40 +137,41 @@ export function ProductCard({ product, width }: { product: MartProduct; width?: 
       </View>
       <View style={{ padding: theme.spacing.xs, gap: 4 }}>
         <Text variant="label" numberOfLines={2}>
-          {name}
+          {product.name}
         </Text>
         <Text variant="caption" color={theme.color.text.muted} numberOfLines={1}>
-          {product.brand} · {product.sizes.length > 1 ? t('mart.packSizes', { defaultValue: '{{n}} pack sizes', n: product.sizes.length }) : packLabel(product.sizes[0].label, lang)}
+          {product.brand ? `${product.brand} · ` : ''}
+          {product.variants.length > 1 ? t('mart.packSizes', { defaultValue: '{{n}} pack sizes', n: product.variants.length }) : packLabel(product.variants[0].label, lang)}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-          <Text variant="title">{rupees(size.price)}</Text>
-          {size.mrp > size.price ? (
+          <Text variant="title">{rupees(pack.price)}</Text>
+          {pack.mrp > pack.price ? (
             <Text variant="caption" color={theme.color.text.muted} style={{ textDecorationLine: 'line-through' }}>
-              {rupees(size.mrp)}
+              {rupees(pack.mrp)}
             </Text>
           ) : null}
         </View>
-        <SaveChip amount={saving(size)} />
+        <SaveChip amount={saving(pack)} />
         <ApprovedTag product={product} />
         {product.organic ? <OrganicTag /> : null}
-        {low ? <Tag tone="sun" label={t('mart.onlyLeft', { defaultValue: 'Only {{n}} left', n: low.stock })} /> : null}
+        {!pack.in_stock ? <Tag tone="sun" label={t('mart.outOfStock', { defaultValue: 'Out of stock' })} /> : low ? <Tag tone="sun" label={t('mart.onlyLeft', { defaultValue: 'Only {{n}} left', n: low.stock })} /> : null}
       </View>
     </Pressable>
   );
 }
 
-export function QtyStepper({ qty, onChange }: { qty: number; onChange: (n: number) => void }) {
+export function QtyStepper({ qty, onChange, busy }: { qty: number; onChange: (n: number) => void; busy?: boolean }) {
   const { t } = useTranslation();
   const btn = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } as const;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: theme.color.border.default, borderRadius: theme.radius.md, backgroundColor: theme.color.surface.base }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('mart.fewer', { defaultValue: 'Fewer' })} onPress={() => onChange(Math.max(1, qty - 1))} style={btn}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: theme.color.border.default, borderRadius: theme.radius.md, backgroundColor: theme.color.surface.base, opacity: busy ? 0.6 : 1 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('mart.fewer', { defaultValue: 'Fewer' })} disabled={busy} onPress={() => onChange(Math.max(1, qty - 1))} style={btn}>
         <Minus size={18} color={theme.color.surface.brandDeep} strokeWidth={2.5} />
       </Pressable>
       <Text variant="title" style={{ minWidth: 28, textAlign: 'center' }}>
         {qty}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('mart.more', { defaultValue: 'More' })} onPress={() => onChange(qty + 1)} style={btn}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('mart.more', { defaultValue: 'More' })} disabled={busy} onPress={() => onChange(qty + 1)} style={btn}>
         <Plus size={18} color={theme.color.surface.brandDeep} strokeWidth={2.5} />
       </Pressable>
     </View>
@@ -174,21 +201,34 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
   );
 }
 
-/** Search (type or speak) and the cart at the top of AgriMart. The search box is a placeholder in this preview. */
+/** Search (type or speak) and the cart at the top of AgriMart. Typing a word and pressing search opens the results. */
 export function MartBar({ showSearch = true }: { showSearch?: boolean }) {
   const { t } = useTranslation();
   const nav = useMartNav();
   const { talk } = useAppNavigation();
-  const count = cartCount(useMartStore((s) => s.cart));
+  const [text, setText] = useState('');
+  const cart = useMartStore((s) => s.cart);
+  const reload = useMartStore((s) => s.reload);
+  useEffect(() => {
+    reload().catch(() => undefined); // the badge fills in when the cart loads; a failure shows on the cart screen
+  }, [reload]);
+  const count = cartCount(cart);
   const box = { width: 48, height: 48, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' } as const;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
       {showSearch ? (
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.color.surface.base, borderWidth: 1.5, borderColor: theme.color.border.default, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.sm, minHeight: 48 }}>
           <Search size={20} color={theme.color.text.muted} />
-          <Text variant="body" color={theme.color.text.muted} numberOfLines={1} style={{ flex: 1 }}>
-            {t('mart.search', { defaultValue: 'Search seeds, fertilizers…' })}
-          </Text>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            returnKeyType="search"
+            onSubmitEditing={() => text.trim() && nav.navigate('MartList', { category: 'all', q: text.trim() })}
+            placeholder={t('mart.search', { defaultValue: 'Search seeds, fertilizers…' })}
+            placeholderTextColor={theme.color.text.tertiary}
+            accessibilityLabel={t('mart.search', { defaultValue: 'Search seeds, fertilizers…' })}
+            style={{ flex: 1, minHeight: 44, fontSize: theme.typography.body.fontSize, color: theme.color.text.primary }}
+          />
         </View>
       ) : (
         <View style={{ flex: 1 }} />

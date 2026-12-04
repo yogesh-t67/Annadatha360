@@ -3,19 +3,23 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, MapPin, MessageCircleQuestion } from 'lucide-react-native';
 
+import { getMartOrders, getMartProducts } from '../../api/endpoints';
+import type { MartProductOut } from '../../api/types';
+import { useFarmStore } from '../../store/farmStore';
 import { theme } from '../../theme';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { Text } from '../../components/primitives';
 import { SectionTitle } from '../../components/SectionTitle';
-import { CATEGORIES, CROPS, PROBLEMS, productById, PRODUCTS, saving, cheapestInStock } from './martData';
+import { CATEGORIES, cheapest, CROPS, cropName, PROBLEMS, saving } from './martData';
+import { useMartQuery, QueryState } from './martHooks';
 import { Chip, MartBar, ProductCard, useLang, useMartNav } from './martComponents';
 
-function Row({ ids }: { ids: number[] }) {
+function Row({ items }: { items: MartProductOut[] }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md, paddingBottom: 4 }}>
-      {ids.map((id) => (
-        <ProductCard key={id} product={productById(id)} width={168} />
+      {items.map((p) => (
+        <ProductCard key={p.id} product={p} width={168} />
       ))}
     </ScrollView>
   );
@@ -30,7 +34,16 @@ export function MartHomeScreen() {
   const lang = useLang();
   const nav = useMartNav();
   const { open } = useAppNavigation();
-  const offers = PRODUCTS.filter((p) => saving(cheapestInStock(p)) >= 50).map((p) => p.id);
+  const crop = useFarmStore((s) => s.crop);
+  const all = useMartQuery(() => getMartProducts({ limit: 100 }), []);
+  const forCrop = useMartQuery(() => getMartProducts({ crop, limit: 20 }), [crop]);
+  const orders = useMartQuery(getMartOrders, []);
+
+  const offers = (all.data ?? []).filter((p) => saving(cheapest(p)) > 0 && cheapest(p).discount_percent >= 10);
+  // Products the farmer bought before: the order lines carry the product's name and pack, which is what we match on.
+  const boughtNames = new Set((orders.data ?? []).filter((o) => o.items.some((i) => i.variant_id)).flatMap((o) => o.items.map((i) => i.name)));
+  const again = (all.data ?? []).filter((p) => boughtNames.has(p.name));
+
   return (
     <ScreenContainer>
       <MartBar />
@@ -38,7 +51,7 @@ export function MartHomeScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
           <MapPin size={16} color={theme.color.text.muted} />
           <Text variant="caption" color={theme.color.text.muted} numberOfLines={1}>
-            {t('mart.deliveringTo', { defaultValue: 'Delivering to Guntur 522001' })}
+            {t('mart.deliveringToYou', { defaultValue: 'Products available in your district' })}
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => nav.navigate('MartOrders')} hitSlop={10}>
@@ -92,20 +105,6 @@ export function MartHomeScreen() {
         })}
       </View>
 
-      <View style={{ backgroundColor: theme.color.surface.brandDeep, borderRadius: theme.radius.lg, padding: theme.spacing.md, gap: 4 }}>
-        <Text variant="h2" color={theme.color.text.inverse}>
-          {t('mart.bannerTitle', { defaultValue: 'Kharif seed offers' })}
-        </Text>
-        <Text variant="body" color={theme.color.text.inverseMuted}>
-          {t('mart.bannerText', { defaultValue: 'Paddy and cotton seed at lower prices' })}
-        </Text>
-        <Pressable accessibilityRole="button" onPress={() => nav.navigate('MartList', { category: 'seeds' })} style={{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: theme.color.surface.base, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, minHeight: 44, justifyContent: 'center' }}>
-          <Text variant="label" weight="bold" color={theme.color.surface.brandDeep}>
-            {t('mart.shopSeeds', { defaultValue: 'Shop seeds' })}
-          </Text>
-        </Pressable>
-      </View>
-
       <SectionTitle>{t('mart.shopByCategory', { defaultValue: 'Shop by category' })}</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
         {CATEGORIES.map((c) => {
@@ -140,31 +139,52 @@ export function MartHomeScreen() {
         })}
       </View>
 
-      <SectionTitle>{t('mart.forYourCrop', { defaultValue: 'Popular for Paddy' })}</SectionTitle>
-      <Row ids={[1, 2, 8]} />
-
-      <SectionTitle>{t('mart.offersToday', { defaultValue: 'Offers today' })}</SectionTitle>
-      <Row ids={offers} />
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => open('Expert')}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, backgroundColor: theme.color.status.infoBg, borderRadius: theme.radius.lg, padding: theme.spacing.sm, minHeight: 72, opacity: pressed ? 0.85 : 1 })}
-      >
-        <MessageCircleQuestion size={30} color={theme.color.status.infoText} />
-        <View style={{ flex: 1 }}>
-          <Text variant="label" weight="bold" color={theme.color.status.infoText}>
-            {t('mart.needAdvice', { defaultValue: 'Not sure what to buy?' })}
-          </Text>
-          <Text variant="caption" color={theme.color.status.infoText}>
-            {t('mart.talkExpert', { defaultValue: 'Talk to an expert' })}
-          </Text>
-        </View>
-        <ChevronRight size={22} color={theme.color.status.infoText} />
-      </Pressable>
-
-      <SectionTitle>{t('mart.buyAgain', { defaultValue: 'Buy again' })}</SectionTitle>
-      <Row ids={[2, 3]} />
+      <QueryState q={all}>
+        {(products) =>
+          products.length === 0 ? (
+            <Text variant="body" color={theme.color.text.muted}>
+              {t('mart.nothingYet', { defaultValue: 'No products are on sale in your district yet. Please check again soon.' })}
+            </Text>
+          ) : (
+            <>
+              {forCrop.data && forCrop.data.length > 0 ? (
+                <>
+                  <SectionTitle>{t('mart.forYourCrop', { defaultValue: 'Popular for {{crop}}', crop: cropName(crop, lang) })}</SectionTitle>
+                  <Row items={forCrop.data} />
+                </>
+              ) : null}
+              {offers.length > 0 ? (
+                <>
+                  <SectionTitle>{t('mart.offersToday', { defaultValue: 'Offers today' })}</SectionTitle>
+                  <Row items={offers} />
+                </>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => open('Expert')}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, backgroundColor: theme.color.status.infoBg, borderRadius: theme.radius.lg, padding: theme.spacing.sm, minHeight: 72, opacity: pressed ? 0.85 : 1 })}
+              >
+                <MessageCircleQuestion size={30} color={theme.color.status.infoText} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="label" weight="bold" color={theme.color.status.infoText}>
+                    {t('mart.needAdvice', { defaultValue: 'Not sure what to buy?' })}
+                  </Text>
+                  <Text variant="caption" color={theme.color.status.infoText}>
+                    {t('mart.talkExpert', { defaultValue: 'Talk to an expert' })}
+                  </Text>
+                </View>
+                <ChevronRight size={22} color={theme.color.status.infoText} />
+              </Pressable>
+              {again.length > 0 ? (
+                <>
+                  <SectionTitle>{t('mart.buyAgain', { defaultValue: 'Buy again' })}</SectionTitle>
+                  <Row items={again} />
+                </>
+              ) : null}
+            </>
+          )
+        }
+      </QueryState>
     </ScreenContainer>
   );
 }

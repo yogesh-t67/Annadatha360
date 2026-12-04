@@ -806,7 +806,7 @@
     "remove": "Remove",
     "freeDeliveryAt": "Add {{amount}} more for free delivery",
     "orderPlaced": "Order placed",
-    "orderPlacedText": "Order AG-24-10482 · {{amount}}",
+    "orderPlacedText": "Order {{id}} · {{amount}}",
     "previewNote": "This is a preview. No payment was taken.",
     "trackOrder": "Track order",
     "keepShopping": "Keep shopping",
@@ -838,7 +838,7 @@
     "bannerText": "Paddy and cotton seed at lower prices",
     "shopSeeds": "Shop seeds",
     "shopByCategory": "Shop by category",
-    "forYourCrop": "Popular for Paddy",
+    "forYourCrop": "Popular for {{crop}}",
     "offersToday": "Offers today",
     "needAdvice": "Not sure what to buy?",
     "talkExpert": "Talk to an expert",
@@ -853,9 +853,12 @@
     "productCount": "{{n}} products",
     "noMatch": "Nothing matches these filters.",
     "status": {
-      "placed": "Order placed · arriving Sat, 7 Dec",
-      "shipped": "On the way · arriving Mon, 9 Dec",
-      "delivered": "Delivered on 21 Nov"
+      "placed": "Order placed, being packed",
+      "shipped": "On the way to you",
+      "delivered": "Delivered",
+      "pending_payment": "Waiting for payment",
+      "cancelled": "Cancelled",
+      "packed": "Packed, ready to send"
     },
     "reorder": "Reorder",
     "invoice": "Invoice",
@@ -893,7 +896,9 @@
       "net": "Net banking",
       "netHint": "All major banks",
       "cod": "Cash on delivery",
-      "codHint": "To be decided: may be offered only for some orders"
+      "codHint": "Pay when the order arrives. May be offered only for smaller orders.",
+      "online": "Pay online",
+      "onlineHint": "UPI, card or net banking, secure through Razorpay"
     },
     "step": {
       "placed": "Placed",
@@ -910,6 +915,32 @@
       "irrigation": "Irrigation",
       "feed": "Animal feed",
       "all": "See all"
-    }
+    },
+    "notEnoughStockShort": "There is not enough stock for that many.",
+    "onlyLeftReduce": "Only {{n}} left. Please reduce the number.",
+    "notAvailable": "Not available now. Please remove it.",
+    "fixCartFirst": "Fix the items marked above before you order.",
+    "codUnavailable": "Cash on delivery is not available for this order. Please pay online.",
+    "cartChanged": "Some items changed or are not delivered to your district. Please check your cart.",
+    "payLater": "Online payment will be available in the store release of this app. Your order is held for 30 minutes.",
+    "payOnDelivery": "You pay when the order arrives.",
+    "paymentDone": "Payment received.",
+    "addrName": "Name",
+    "addrPhone": "Mobile number",
+    "addrLine": "House, village, mandal",
+    "addrPincode": "Pincode",
+    "deliveringToYou": "Products available in your district",
+    "nothingYet": "No products are on sale in your district yet. Please check again soon.",
+    "tryAgain": "Try again",
+    "searchFor": "Results for \"{{q}}\"",
+    "reorderGone": "These products are not on sale right now.",
+    "cancelOrder": "Cancel order",
+    "noOrders": "No orders here yet.",
+    "notEnoughStock": "Only {{n}} left in stock.",
+    "packLabel": "Pack label",
+    "photo": "Photo",
+    "suitsCrops": "For {{crops}}",
+    "deliveryToYou": "Delivery to your address",
+    "about": "About this product"
   }
 }

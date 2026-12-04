@@ -542,3 +542,106 @@ export interface ListingOut {
   created_at: string;
   offers: OfferOut[];
 }
+
+
+// ---- AgriMart (backend/app/modules/mart): vendors' products, cart and orders ----
+
+export interface MartVariantOut {
+  /** The pack size's public id: what the cart refers to. */
+  id: string;
+  label: string;
+  unit: string;
+  price: number;
+  mrp: number;
+  discount_percent: number;
+  stock: number;
+  in_stock: boolean;
+}
+
+export interface MartProductOut {
+  id: string;
+  name: string;
+  brand: string | null;
+  /** seeds | fertilizers | pesticides | tools | irrigation | equipment_sale | animal_feed | veterinary | dairy */
+  category: string;
+  category_name: string;
+  organic: boolean;
+  crop_codes: string[];
+  description: string | null;
+  /** Photos first, then the pack label. Relative to the server origin. */
+  images: string[];
+  label_image: string | null;
+  details: { label: string; value: string }[];
+  variants: MartVariantOut[];
+  from_price: number;
+  licence_number: string | null;
+  marketing_approval_state: 'AP' | 'TG' | null;
+  has_quality_report: boolean;
+  seller: string;
+  enquiry_only: boolean;
+}
+
+export interface MartCartLineOut {
+  variant_id: string;
+  listing_id: string;
+  name: string;
+  brand: string | null;
+  pack: string;
+  category: string;
+  image: string | null;
+  unit_price: number;
+  mrp: number;
+  quantity: number;
+  line_total: number;
+  available: boolean;
+  stock: number;
+}
+
+export interface MartCartOut {
+  items: MartCartLineOut[];
+  item_count: number;
+  total: number;
+  mrp_total: number;
+  savings: number;
+}
+
+export interface MartAddress {
+  name: string;
+  phone: string;
+  line1: string;
+  village?: string | null;
+  mandal?: string | null;
+  district: string;
+  state: 'AP' | 'TG';
+  pincode: string;
+}
+
+export type MartFulfilment = 'pending' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
+
+export interface MartOrderLine {
+  product_id: number | null;
+  variant_id: number | null;
+  category: string | null;
+  image: string | null;
+  fulfilment: MartFulfilment;
+  name: string;
+  pack_size: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+}
+
+export interface MartOrderOut {
+  id: number;
+  status: string;
+  payment_method: 'online' | 'cod';
+  items: MartOrderLine[];
+  total: number;
+  mrp_total: number;
+  savings: number;
+  delivery_address: MartAddress;
+  payment: { provider: 'razorpay' | 'fake'; key_id: string; provider_order_id: string; amount_paise: number } | null;
+  pay_by: string | null;
+  paid_at: string | null;
+  created_at: string;
+}

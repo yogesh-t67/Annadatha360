@@ -1,31 +1,30 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, FlaskConical, MapPin, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 
+import { getMartProduct } from '../../api/endpoints';
+import { errorMessageKey } from '../../api/errorMessage';
+import type { MartProductOut } from '../../api/types';
 import { theme } from '../../theme';
 import type { MartStackParamList } from '../../navigation/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { Button, Card, Text } from '../../components/primitives';
 import { SectionTitle } from '../../components/SectionTitle';
-import { cropName, firstInStockIndex, packLabel, productById, rupees, saving, text } from './martData';
+import { cropName, firstInStockIndex, packLabel, rupees, saving } from './martData';
+import { QueryState, useMartQuery } from './martHooks';
 import { useMartStore } from './martStore';
 import { ApprovedTag, OrganicTag, ProductImage, QtyStepper, SaveChip, useLang, useMartNav } from './martComponents';
 
-function Proof({ label, action }: { label: string; action?: string }) {
+function Proof({ label }: { label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, backgroundColor: theme.color.surface.brandSoft, borderRadius: theme.radius.md, padding: theme.spacing.sm, minHeight: 48 }}>
       <ShieldCheck size={22} color={theme.color.surface.brandDeep} />
       <Text variant="body" style={{ flex: 1 }}>
         {label}
       </Text>
-      {action ? (
-        <Text variant="label" weight="bold" color={theme.color.text.link}>
-          {action}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -43,26 +42,53 @@ function Section({ title, open, onToggle, children }: { title: string; open: boo
   );
 }
 
-/** One product in full, in the order a farmer decides: picture, price, how much to use, size, proof, details. */
-export function MartProductScreen() {
+/** The vendor's detail that says how much to use, shown as its own card when there is one. */
+const DOSE = /dose|usage|how to use|మోతాదు|వాడ/i;
+
+function ProductBody({ product }: { product: MartProductOut }) {
   const { t } = useTranslation();
   const lang = useLang();
   const nav = useMartNav();
   const { open: openFeature } = useAppNavigation();
-  const { id } = useRoute<RouteProp<MartStackParamList, 'MartProduct'>>().params;
-  const product = productById(id);
-  const copy = text(product, lang);
   const add = useMartStore((s) => s.add);
   const [size, setSize] = useState(firstInStockIndex(product));
   const [qty, setQty] = useState(1);
+  const [photo, setPhoto] = useState(0);
   const [openSection, setOpenSection] = useState<string>('details');
   const [added, setAdded] = useState(false);
-  const pack = product.sizes[size];
-  const state = product.approvalState === 'TG' ? t('mart.telangana', { defaultValue: 'Telangana' }) : t('mart.andhra', { defaultValue: 'Andhra Pradesh' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const pack = product.variants[size];
+  const state = product.marketing_approval_state === 'TG' ? t('mart.telangana', { defaultValue: 'Telangana' }) : t('mart.andhra', { defaultValue: 'Andhra Pradesh' });
+  const dose = product.details.find((d) => DOSE.test(d.label));
   const toggle = (k: string) => setOpenSection(openSection === k ? '' : k);
+
+  async function addToCart(thenCheckout: boolean) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await add(pack.id, qty);
+      if (thenCheckout) nav.navigate('MartCheckout');
+      else setAdded(true);
+    } catch (e) {
+      setAdded(false);
+      setProblem(
+        (e as { code?: string }).code === 'insufficient_stock'
+          ? t('mart.notEnoughStock', { defaultValue: 'Only {{n}} left in stock.', n: pack.stock })
+          : t(errorMessageKey(e)),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const footer = (
     <View style={{ gap: theme.spacing.xs }}>
+      {problem ? (
+        <Text variant="body" color={theme.color.status.dangerText}>
+          {problem}
+        </Text>
+      ) : null}
       {added ? (
         <Pressable accessibilityRole="button" onPress={() => nav.navigate('MartCart')} style={{ backgroundColor: theme.color.status.successBg, borderRadius: theme.radius.md, padding: theme.spacing.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text variant="label" weight="bold" color={theme.color.status.successText}>
@@ -76,25 +102,10 @@ export function MartProductScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
         <QtyStepper qty={qty} onChange={setQty} />
         <View style={{ flex: 1 }}>
-          <Button
-            variant="secondary"
-            label={t('mart.addToCart', { defaultValue: 'Add to cart' })}
-            disabled={pack.stock === 0}
-            onPress={() => {
-              add(product.id, size, qty);
-              setAdded(true);
-            }}
-          />
+          <Button variant="secondary" label={t('mart.addToCart', { defaultValue: 'Add to cart' })} disabled={!pack.in_stock || product.enquiry_only} loading={busy} onPress={() => addToCart(false)} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button
-            label={t('mart.buyNow', { defaultValue: 'Buy now' })}
-            disabled={pack.stock === 0}
-            onPress={() => {
-              add(product.id, size, qty);
-              nav.navigate('MartCheckout');
-            }}
-          />
+          <Button label={t('mart.buyNow', { defaultValue: 'Buy now' })} disabled={!pack.in_stock || product.enquiry_only} loading={busy} onPress={() => addToCart(true)} />
         </View>
       </View>
     </View>
@@ -102,13 +113,37 @@ export function MartProductScreen() {
 
   return (
     <ScreenContainer showBack footer={footer}>
-      <ProductImage product={product} radius={theme.radius.xl} />
+      <ProductImage product={product} index={photo} radius={theme.radius.xl} />
+      {product.images.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs }}>
+          {product.images.map((img, i) => (
+            <Pressable
+              key={img}
+              accessibilityRole="button"
+              accessibilityLabel={img === product.label_image ? t('mart.packLabel', { defaultValue: 'Pack label' }) : t('mart.photo', { defaultValue: 'Photo' })}
+              accessibilityState={{ selected: photo === i }}
+              onPress={() => setPhoto(i)}
+              style={{ borderRadius: theme.radius.sm, borderWidth: 2, borderColor: photo === i ? theme.color.surface.brand : theme.color.border.default, overflow: 'hidden' }}
+            >
+              <ProductImage product={product} index={i} size={62} radius={0} />
+              {img === product.label_image ? (
+                <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 1 }}>
+                  <Text variant="micro" color={theme.color.text.inverse} align="center">
+                    {t('mart.packLabel', { defaultValue: 'Pack label' })}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
 
       <View style={{ gap: 6 }}>
         <Text variant="caption" color={theme.color.text.muted}>
-          {product.brand} · {cropName(product.crop, lang)}
+          {product.brand ? `${product.brand} · ` : ''}
+          {product.category_name}
         </Text>
-        <Text variant="h1">{copy.name}</Text>
+        <Text variant="h1">{product.name}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.xs }}>
           <Text variant="h1" color={theme.color.surface.brandDeep}>
             {rupees(pack.price)}
@@ -127,9 +162,14 @@ export function MartProductScreen() {
           <ApprovedTag product={product} />
           {product.organic ? <OrganicTag /> : null}
         </View>
+        {product.crop_codes.length > 0 ? (
+          <Text variant="caption" color={theme.color.text.muted}>
+            {t('mart.suitsCrops', { defaultValue: 'For {{crops}}', crops: product.crop_codes.map((c) => cropName(c, lang)).join(', ') })}
+          </Text>
+        ) : null}
       </View>
 
-      {copy.dose ? (
+      {dose ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, backgroundColor: theme.color.status.warningBg, borderRadius: theme.radius.lg, padding: theme.spacing.sm }}>
           <FlaskConical size={28} color={theme.color.status.warningText} />
           <View style={{ flex: 1 }}>
@@ -137,7 +177,7 @@ export function MartProductScreen() {
               {t('mart.howMuch', { defaultValue: 'How much to use' })}
             </Text>
             <Text variant="title" color={theme.color.status.warningText}>
-              {copy.dose}
+              {dose.value}
             </Text>
           </View>
         </View>
@@ -145,24 +185,27 @@ export function MartProductScreen() {
 
       <Text variant="title">{t('mart.packSize', { defaultValue: 'Pack size' })}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs }}>
-        {product.sizes.map((s, i) => {
-          const out = s.stock === 0;
+        {product.variants.map((v, i) => {
           const on = i === size;
           return (
             <Pressable
-              key={s.label}
+              key={v.id}
               accessibilityRole="button"
-              accessibilityState={{ selected: on, disabled: out }}
-              disabled={out}
-              onPress={() => setSize(i)}
-              style={{ minWidth: 108, minHeight: 56, borderRadius: theme.radius.md, borderWidth: 2, borderColor: on ? theme.color.surface.brand : theme.color.border.default, backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base, padding: theme.spacing.xs, justifyContent: 'center', opacity: out ? 0.5 : 1 }}
+              accessibilityState={{ selected: on, disabled: !v.in_stock }}
+              disabled={!v.in_stock}
+              onPress={() => {
+                setSize(i);
+                setAdded(false);
+                setProblem(null);
+              }}
+              style={{ minWidth: 108, minHeight: 56, borderRadius: theme.radius.md, borderWidth: 2, borderColor: on ? theme.color.surface.brand : theme.color.border.default, backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base, padding: theme.spacing.xs, justifyContent: 'center', opacity: v.in_stock ? 1 : 0.5 }}
             >
               <Text variant="label" weight="bold">
-                {packLabel(s.label, lang)}
+                {packLabel(v.label, lang)}
               </Text>
               <Text variant="caption" color={theme.color.text.muted}>
-                {rupees(s.price)}
-                {out ? ' · ' + t('mart.outOfStock', { defaultValue: 'Out of stock' }) : s.stock <= 5 ? ' · ' + t('mart.onlyLeft', { defaultValue: 'Only {{n}} left', n: s.stock }) : ''}
+                {rupees(v.price)}
+                {!v.in_stock ? ' · ' + t('mart.outOfStock', { defaultValue: 'Out of stock' }) : v.stock <= 5 ? ' · ' + t('mart.onlyLeft', { defaultValue: 'Only {{n}} left', n: v.stock }) : ''}
               </Text>
             </Pressable>
           );
@@ -173,7 +216,7 @@ export function MartProductScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
           <MapPin size={22} color={theme.color.surface.brandDeep} />
           <View style={{ flex: 1 }}>
-            <Text variant="label">{t('mart.deliverTo', { defaultValue: 'Delivery to Guntur 522001' })}</Text>
+            <Text variant="label">{t('mart.deliveryToYou', { defaultValue: 'Delivery to your address' })}</Text>
             <Text variant="caption" color={theme.color.text.muted}>
               {t('mart.deliveryDays', { defaultValue: 'Arrives in 2 to 3 days' })}
             </Text>
@@ -181,13 +224,13 @@ export function MartProductScreen() {
         </View>
       </Card>
 
-      {product.licenceNumber ? (
+      {product.licence_number ? (
         <>
           <SectionTitle>{t('mart.checkedApproved', { defaultValue: 'Checked and approved' })}</SectionTitle>
           <View style={{ gap: theme.spacing.xs }}>
-            <Proof label={t('mart.licenceNo', { defaultValue: 'Licence no. {{n}}', n: product.licenceNumber })} />
-            <Proof label={t('mart.marketingApproval', { defaultValue: '{{state}} marketing approval', state })} action={t('mart.view', { defaultValue: 'View' })} />
-            <Proof label={t('mart.qualityReport', { defaultValue: 'Quality report' })} action={t('mart.view', { defaultValue: 'View' })} />
+            <Proof label={t('mart.licenceNo', { defaultValue: 'Licence no. {{n}}', n: product.licence_number })} />
+            {product.marketing_approval_state ? <Proof label={t('mart.marketingApproval', { defaultValue: '{{state}} marketing approval', state })} /> : null}
+            {product.has_quality_report ? <Proof label={t('mart.qualityReport', { defaultValue: 'Quality report' })} /> : null}
           </View>
         </>
       ) : product.organic ? (
@@ -199,23 +242,27 @@ export function MartProductScreen() {
       ) : null}
 
       <View>
-        <Section title={t('mart.details', { defaultValue: 'Details' })} open={openSection === 'details'} onToggle={() => toggle('details')}>
-          {copy.details.map(([k, v]) => (
-            <View key={k} style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-              <Text variant="body" color={theme.color.text.muted} style={{ width: 120 }}>
-                {k}
-              </Text>
-              <Text variant="body" style={{ flex: 1 }}>
-                {v}
-              </Text>
-            </View>
-          ))}
-        </Section>
-        <Section title={t('mart.howToUse', { defaultValue: 'How to use' })} open={openSection === 'use'} onToggle={() => toggle('use')}>
-          <Text variant="body" color={theme.color.text.secondary}>
-            {copy.howToUse ?? t('mart.howToUseDefault', { defaultValue: 'Dose, method and safety notes from the label appear here.' })}
-          </Text>
-        </Section>
+        {product.details.length > 0 ? (
+          <Section title={t('mart.details', { defaultValue: 'Details' })} open={openSection === 'details'} onToggle={() => toggle('details')}>
+            {product.details.map((d) => (
+              <View key={d.label} style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+                <Text variant="body" color={theme.color.text.muted} style={{ width: 120 }}>
+                  {d.label}
+                </Text>
+                <Text variant="body" style={{ flex: 1 }}>
+                  {d.value}
+                </Text>
+              </View>
+            ))}
+          </Section>
+        ) : null}
+        {product.description ? (
+          <Section title={t('mart.about', { defaultValue: 'About this product' })} open={openSection === 'about'} onToggle={() => toggle('about')}>
+            <Text variant="body" color={theme.color.text.secondary}>
+              {product.description}
+            </Text>
+          </Section>
+        ) : null}
         <Section title={t('mart.returnsHelp', { defaultValue: 'Returns and help' })} open={openSection === 'returns'} onToggle={() => toggle('returns')}>
           <Text variant="body" color={theme.color.text.secondary}>
             {t('mart.returnsText', { defaultValue: 'Return window, help for a damaged pack, and the Annadata helpline.' })}
@@ -233,6 +280,19 @@ export function MartProductScreen() {
           {t('mart.askExpert', { defaultValue: 'Not sure? Ask an expert' })}
         </Text>
       </Pressable>
+    </ScreenContainer>
+  );
+}
+
+/** One product in full, in the order a farmer decides: picture, price, how much to use, size, proof, details. */
+export function MartProductScreen() {
+  const { id } = useRoute<RouteProp<MartStackParamList, 'MartProduct'>>().params;
+  const q = useMartQuery(() => getMartProduct(id), [id]);
+  return q.data && !q.error ? (
+    <ProductBody product={q.data} />
+  ) : (
+    <ScreenContainer showBack>
+      <QueryState q={q}>{() => null}</QueryState>
     </ScreenContainer>
   );
 }

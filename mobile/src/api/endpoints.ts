@@ -20,6 +20,10 @@ import type {
   ListingOut,
   LoginOut,
   MarketPricesOut,
+  MartAddress,
+  MartCartOut,
+  MartOrderOut,
+  MartProductOut,
   OtpRequestOut,
   PassportOut,
   PlaceOut,
@@ -361,3 +365,24 @@ export function askAssistant(message: string, threadId?: number, fieldId?: numbe
     timeoutMs: AI_TIMEOUT_MS,
   });
 }
+
+// ---- AgriMart (backend/app/modules/mart; orders, payment and cancelling use the shop's /orders routes) ----
+
+export function getMartProducts(params: { category?: string; crop?: string; q?: string; district?: string; limit?: number } = {}) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
+  return api<MartProductOut[]>(`/mart/products?${qs}`);
+}
+export const getMartProduct = (id: string) => api<MartProductOut>(`/mart/products/${encodeURIComponent(id)}`);
+export const getMartCart = () => api<MartCartOut>('/mart/cart');
+export const setMartCartItem = (variantId: string, quantity: number) =>
+  api<MartCartOut>(`/mart/cart/items/${encodeURIComponent(variantId)}`, { method: 'PUT', body: { quantity } });
+export const removeMartCartItem = (variantId: string) =>
+  api<MartCartOut>(`/mart/cart/items/${encodeURIComponent(variantId)}`, { method: 'DELETE' });
+export const placeMartOrder = (address: MartAddress, paymentMethod: 'online' | 'cod') =>
+  api<MartOrderOut>('/mart/orders', { method: 'POST', body: { address, payment_method: paymentMethod } });
+export const getMartOrders = () => api<MartOrderOut[]>('/orders');
+export const cancelMartOrder = (id: number) => api<MartOrderOut>(`/orders/${id}/cancel`, { method: 'POST' });
+/** Only exists while the server runs PAYMENT_PROVIDER=fake (development): marks the order paid. */
+export const devCompleteMartPayment = (id: number) =>
+  api<MartOrderOut>(`/orders/${id}/payment/dev-complete`, { method: 'POST' });

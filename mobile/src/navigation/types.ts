@@ -70,8 +70,10 @@ export type MartStackParamList = {
     category?: 'seeds' | 'fertilizers' | 'pesticides' | 'organic' | 'tools' | 'irrigation' | 'feed' | 'all';
     problem?: 'pests' | 'weak' | 'sowing' | 'water';
     crop?: string;
+    /** A search the farmer typed. */
+    q?: string;
   };
-  MartProduct: { id: number };
+  MartProduct: { id: string };
   MartCart: undefined;
   MartCheckout: undefined;
   MartOrders: undefined;
