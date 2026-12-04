@@ -5,27 +5,27 @@ import { useTranslation } from 'react-i18next';
 import { theme } from '../../theme';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { Button, Text } from '../../components/primitives';
-import { rupees, SAMPLE_ORDERS, type SampleOrder } from './martData';
-import { Chip } from './martComponents';
+import { packLabel, productById, rupees, SAMPLE_ORDERS, type SampleOrder, text } from './martData';
+import { Chip, useLang } from './martComponents';
 
-const STEPS = ['Placed', 'Packed', 'Shipped', 'Delivered'];
+const STEPS = ['placed', 'packed', 'shipped', 'delivered'] as const;
 
 function Timeline({ step }: { step: number }) {
   const { t } = useTranslation();
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {STEPS.map((_, i) => (
           <React.Fragment key={i}>
-            <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: i <= step ? theme.color.surface.brand : theme.color.border.default }} />
-            {i < STEPS.length - 1 ? <View style={{ flex: 1, height: 3, backgroundColor: i < step ? theme.color.surface.brand : theme.color.border.default }} /> : null}
+            <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: i <= step ? theme.color.surface.brand : theme.color.border.default }} />
+            {i < STEPS.length - 1 ? <View style={{ flex: 1, height: 4, backgroundColor: i < step ? theme.color.surface.brand : theme.color.border.default }} /> : null}
           </React.Fragment>
         ))}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {STEPS.map((s) => (
           <Text key={s} variant="micro" color={theme.color.text.muted}>
-            {t(`mart.step.${s}`, { defaultValue: s })}
+            {t(`mart.step.${s}`, { defaultValue: s[0].toUpperCase() + s.slice(1) })}
           </Text>
         ))}
       </View>
@@ -35,21 +35,32 @@ function Timeline({ step }: { step: number }) {
 
 function OrderCard({ order }: { order: SampleOrder }) {
   const { t } = useTranslation();
+  const lang = useLang();
+  const statusText = {
+    placed: t('mart.status.placed', { defaultValue: 'Order placed · arriving Sat, 7 Dec' }),
+    shipped: t('mart.status.shipped', { defaultValue: 'On the way · arriving Mon, 9 Dec' }),
+    delivered: t('mart.status.delivered', { defaultValue: 'Delivered on 21 Nov' }),
+  }[order.status];
   return (
-    <View style={{ backgroundColor: theme.color.surface.raised, borderWidth: 1, borderColor: theme.color.border.default, borderRadius: theme.radius.md, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: theme.color.surface.canvas, padding: theme.spacing.xs }}>
+    <View style={{ backgroundColor: theme.color.surface.raised, borderWidth: 1, borderColor: theme.color.border.default, borderRadius: theme.radius.lg, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: theme.color.surface.canvas, padding: theme.spacing.sm }}>
         <Text variant="caption" weight="bold">
           {order.id} · {order.placed}
         </Text>
-        <Text variant="caption" weight="bold" color={theme.color.surface.brandDeep}>
+        <Text variant="label" weight="bold" color={theme.color.surface.brandDeep}>
           {rupees(order.total)}
         </Text>
       </View>
-      <View style={{ padding: theme.spacing.sm, gap: theme.spacing.xs }}>
-        <Text variant="label">{order.status}</Text>
+      <View style={{ padding: theme.spacing.sm, gap: theme.spacing.sm }}>
+        <Text variant="title">{statusText}</Text>
         <Timeline step={order.step} />
-        <Text variant="caption" color={theme.color.text.muted}>
-          {order.lines.join('\n')}
+        <Text variant="body" color={theme.color.text.secondary}>
+          {order.lines
+            .map((l) => {
+              const p = productById(l.productId);
+              return `${text(p, lang).name} · ${packLabel(p.sizes[l.size].label, lang)} × ${l.qty}`;
+            })
+            .join('\n')}
         </Text>
         <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
           <View style={{ flex: 1 }}>
@@ -59,7 +70,7 @@ function OrderCard({ order }: { order: SampleOrder }) {
             <Button
               compact
               variant="secondary"
-              label={order.active ? t('mart.invoice', { defaultValue: 'Invoice' }) : t('mart.logHistory', { defaultValue: 'Log in crop history' })}
+              label={order.active ? t('mart.invoice', { defaultValue: 'Invoice' }) : t('mart.logHistory', { defaultValue: 'Add to crop history' })}
             />
           </View>
         </View>

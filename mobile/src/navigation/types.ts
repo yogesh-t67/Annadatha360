@@ -65,7 +65,12 @@ export type ServicesStackParamList = { Services: undefined } & FeatureStackParam
 /** AgriMart: its own stack inside the AgriMart tab. */
 export type MartStackParamList = {
   MartHome: undefined;
-  MartList: { category: 'seeds' | 'fertilizers' | 'pesticides' | 'organic' | 'tools' | 'irrigation' | 'feed' | 'all' };
+  /** A category, a problem the farmer sees in the field, or a crop. */
+  MartList: {
+    category?: 'seeds' | 'fertilizers' | 'pesticides' | 'organic' | 'tools' | 'irrigation' | 'feed' | 'all';
+    problem?: 'pests' | 'weak' | 'sowing' | 'water';
+    crop?: string;
+  };
   MartProduct: { id: number };
   MartCart: undefined;
   MartCheckout: undefined;

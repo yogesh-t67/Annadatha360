@@ -34,8 +34,8 @@ export function MartCheckoutScreen() {
     return (
       <ScreenContainer>
         <View style={{ alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.xl }}>
-          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: theme.color.surface.brand, alignItems: 'center', justifyContent: 'center' }}>
-            <Check size={38} color={theme.color.text.inverse} strokeWidth={3} />
+          <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: theme.color.surface.brand, alignItems: 'center', justifyContent: 'center' }}>
+            <Check size={44} color={theme.color.text.inverse} strokeWidth={3} />
           </View>
           <Text variant="h1">{t('mart.orderPlaced', { defaultValue: 'Order placed' })}</Text>
           <Text variant="body" color={theme.color.text.muted} align="center">
@@ -79,18 +79,17 @@ export function MartCheckoutScreen() {
       <Text variant="h1">{t('mart.checkout', { defaultValue: 'Checkout' })}</Text>
       <SectionTitle>{t('mart.deliverToTitle', { defaultValue: 'Deliver to' })}</SectionTitle>
       <Card>
-        <Text variant="bodyStrong">Ramesh Babu · 98765 43210</Text>
-        <Text variant="caption" color={theme.color.text.secondary}>
+        <Text variant="title">Ramesh Babu · 98765 43210</Text>
+        <Text variant="body" color={theme.color.text.secondary}>
           12-3 Main Road, Tenali{'\n'}Guntur, Andhra Pradesh 522001
         </Text>
-        <Text variant="caption" weight="bold" color={theme.color.text.link}>
+        <Text variant="label" weight="bold" color={theme.color.text.link}>
           {t('mart.change', { defaultValue: 'Change' })}
         </Text>
       </Card>
 
-      <SectionTitle>{t('mart.deliveryTitle', { defaultValue: 'Delivery' })}</SectionTitle>
       <Card tone="soft">
-        <Text variant="caption">{t('mart.twoDeliveries', { defaultValue: '2 deliveries: Annadata (Sat, 7 Dec) and the seller (Mon, 9 Dec)' })}</Text>
+        <Text variant="body">{t('mart.deliveryDays', { defaultValue: 'Arrives in 2 to 3 days' })}</Text>
       </Card>
 
       <SectionTitle>{t('mart.payWith', { defaultValue: 'Pay with' })}</SectionTitle>
@@ -103,10 +102,10 @@ export function MartCheckoutScreen() {
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               onPress={() => setPay(o.id)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1.5, borderColor: on ? theme.color.surface.brand : theme.color.border.default, backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base, borderRadius: theme.radius.md, padding: theme.spacing.sm }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 64, borderWidth: 2, borderColor: on ? theme.color.surface.brand : theme.color.border.default, backgroundColor: on ? theme.color.surface.brandSoft : theme.color.surface.base, borderRadius: theme.radius.lg, padding: theme.spacing.sm }}
             >
-              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? theme.color.surface.brand : theme.color.border.strong, alignItems: 'center', justifyContent: 'center' }}>
-                {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: theme.color.surface.brand }} /> : null}
+              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? theme.color.surface.brand : theme.color.border.strong, alignItems: 'center', justifyContent: 'center' }}>
+                {on ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: theme.color.surface.brand }} /> : null}
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="label">{t(`mart.pay.${o.id}`, { defaultValue: o.title })}</Text>
