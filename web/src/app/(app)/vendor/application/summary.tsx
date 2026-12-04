@@ -95,7 +95,7 @@ export function ApplicationSummary({
         {/* Business */}
         <Panel icon={Building2} title="Business details" className="xl:col-span-2">
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Item label="Shop name (shown to farmers)" value={vendor.trade_name} />
+            <Item label="Business name (shown to farmers)" value={vendor.trade_name} />
             <Item label={vendor.kind === "business" ? "Legal name" : "Name on PAN"} value={vendor.legal_name} />
             <Item
               label="Type"

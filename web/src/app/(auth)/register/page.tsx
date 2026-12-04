@@ -1,7 +1,6 @@
 "use client";
 
 import clsx from "clsx";
-import { Building2, Tractor } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useState, useSyncExternalStore } from "react";
@@ -13,12 +12,6 @@ import { Alert, Button, Card, Field } from "@/components/ui";
 import { WelcomeBurst } from "@/components/welcome-burst";
 import { ApiError, auth } from "@/lib/api";
 
-const KINDS = [
-  { value: "business", title: "Business", text: "Shop, dealer or company", id: "GSTIN", icon: Building2 },
-  { value: "individual", title: "Individual", text: "Tractor or labour team", id: "PAN", icon: Tractor },
-] as const;
-
-type Kind = (typeof KINDS)[number]["value"];
 type Stage = "done" | "mfa" | "mfa_setup" | "register";
 /** A Google sign-in for someone new, kept while they add their business details (also handed over from Login). */
 type GooglePending = { credential: string; email: string; full_name: string };
@@ -45,44 +38,9 @@ function useHandedOverGoogle(): GooglePending | null {
   }
 }
 
-function KindPicker({ value, onChange }: { value: Kind; onChange: (k: Kind) => void }) {
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm font-medium text-ink">You are a</legend>
-      <div className="grid grid-cols-2 gap-2.5">
-        {KINDS.map((k) => {
-          const on = value === k.value;
-          return (
-            <label
-              key={k.value}
-              className={clsx(
-                "relative flex cursor-pointer items-center gap-2.5 rounded-sm border px-3 py-2.5 transition",
-                on ? "border-brand-600 bg-brand-50 shadow-sm" : "border-line hover:border-brand-600/60",
-                "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600",
-              )}
-            >
-              <input type="radio" name="kind" value={k.value} checked={on} onChange={() => onChange(k.value)} className="sr-only" />
-              <span className={clsx("hidden size-8 shrink-0 items-center justify-center rounded-sm sm:flex", on ? "bg-brand-600 text-white" : "bg-canvas text-muted")}>
-                <k.icon className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="flex items-baseline gap-1.5 text-sm font-semibold">
-                  {k.title}
-                  <span className="text-micro font-semibold tracking-wide text-muted">{k.id}</span>
-                </span>
-                <span className="block truncate text-micro text-muted">{k.text}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ email: "", full_name: "", phone: "", trade_name: "", kind: "business" as Kind, password: "" });
+  const [form, setForm] = useState({ email: "", full_name: "", phone: "", trade_name: "", kind: "business" as const, password: "" });
   const [confirm, setConfirm] = useState("");
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [resetCaptcha, setResetCaptcha] = useState(0);
@@ -193,11 +151,10 @@ export default function RegisterPage() {
           </p>
           <form onSubmit={submitGoogle} className="mt-6 space-y-4" noValidate>
             {error && <Alert kind="error">{error}</Alert>}
-            <KindPicker value={form.kind} onChange={(kind) => setForm({ ...form, kind })} />
             <Field
-              label={form.kind === "business" ? "Shop or business name" : "Name farmers will see"}
+              label="Business name"
               required
-              placeholder={form.kind === "business" ? "e.g. Sri Lakshmi Agro Agencies" : "e.g. Ravi Tractor Services"}
+              placeholder="e.g. Sri Lakshmi Agro Agencies"
               value={form.trade_name}
               onChange={set("trade_name")}
               error={errors.trade_name}
@@ -243,11 +200,10 @@ export default function RegisterPage() {
 
         <form onSubmit={submit} className={clsx("space-y-3.5", googleOn ? "mt-4" : "mt-5")} noValidate>
           {error && <Alert kind="error">{error}</Alert>}
-          <KindPicker value={form.kind} onChange={(kind) => setForm({ ...form, kind })} />
           <Field
-            label={form.kind === "business" ? "Shop or business name" : "Name farmers will see"}
+            label="Business name"
             required
-            placeholder={form.kind === "business" ? "e.g. Sri Lakshmi Agro Agencies" : "e.g. Ravi Tractor Services"}
+            placeholder="e.g. Sri Lakshmi Agro Agencies"
             value={form.trade_name}
             onChange={set("trade_name")}
             error={errors.trade_name}
