@@ -154,7 +154,7 @@ def vendor_options():
             for c in rules.CAPABILITIES.values()
             if not c.retired
         ],
-        "licence_types": rules.LICENCE_TYPES,
+        "licence_types": {k: v for k, v in rules.LICENCE_TYPES.items() if k not in rules.RETIRED_LICENCE_TYPES},
         "contract_labour_threshold": rules.CONTRACT_LABOUR_THRESHOLD,
         "business_types": list(rules.BUSINESS_TYPES),
         "districts": [{"code": code, "name": n, "state": s} for code, (n, s) in rules.DISTRICT_CODES.items()],

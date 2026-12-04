@@ -55,6 +55,8 @@ LICENCE_TYPES: dict[str, str] = {
 }
 
 OTHER_LICENCE = "other"
+# For offerings that are gone (labour teams, equipment rental): not offered on the form, still readable on old records.
+RETIRED_LICENCE_TYPES = ("contract_labour_licence", "vehicle_rc")
 
 # A labour contractor with this many workers or more needs a contract labour licence.
 CONTRACT_LABOUR_THRESHOLD = 20
