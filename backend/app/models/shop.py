@@ -61,6 +61,8 @@ class Order(TimestampMixin, Base):
     provider_order_id: Mapped[str | None] = mapped_column(String(60), unique=True)
     provider_payment_id: Mapped[str | None] = mapped_column(String(60))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where it is delivered (a rules.DISTRICT_CODES code), for sales by district. Set on AgriMart orders.
+    district_code: Mapped[str | None] = mapped_column(String(60), index=True)
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.id"
@@ -79,5 +81,15 @@ class OrderItem(Base):
     unit_price_paise: Mapped[int] = mapped_column(Integer)
     unit_mrp_paise: Mapped[int] = mapped_column(Integer)
     quantity: Mapped[int] = mapped_column(Integer)
+    # AgriMart: the vendor's pack size that was bought, who sells it, and how far along its delivery is.
+    variant_id: Mapped[int | None] = mapped_column(ForeignKey("catalog_variants.id", ondelete="SET NULL"), index=True)
+    listing_id: Mapped[int | None] = mapped_column(ForeignKey("catalog_listings.id", ondelete="SET NULL"), index=True)
+    vendor_id: Mapped[int | None] = mapped_column(ForeignKey("vendors.id", ondelete="SET NULL"), index=True)
+    category: Mapped[str | None] = mapped_column(String(30))  # snapshot, e.g. "seeds"
+    image_key: Mapped[str | None] = mapped_column(String(80))
+    fulfilment: Mapped[str] = mapped_column(String(12), default="pending", server_default="pending")
+    shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fulfil_note: Mapped[str | None] = mapped_column(String(200))
 
     order: Mapped[Order] = relationship(back_populates="items")

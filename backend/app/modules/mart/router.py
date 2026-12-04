@@ -1,0 +1,294 @@
+"""AgriMart API. Farmers: browse, cart, order (payment, cancelling and order history use the shop's /orders routes).
+Vendors: orders for their own products, packing and delivery, their dashboard. Admin and Super Admin: every order,
+every vendor's products and stock, and the AgriMart dashboard."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import func, select
+
+from app.api.deps import CurrentFarmer, DbSession
+from app.api.v1.shop import Gateway
+from app.api.v1.shop import order_out as farmer_order_out
+from app.core.errors import AppError, not_found
+from app.models import Farmer, Order, OrderItem
+from app.modules.audit.service import record
+from app.modules.catalog.models import CatalogListing, CatalogVariant
+from app.modules.iam.deps import Principal, require
+from app.modules.iam.permissions import P
+from app.modules.mart import service, stats
+from app.modules.mart.schemas import (
+    DashboardOut,
+    FulfilItemIn,
+    MartCartOut,
+    MartCartQuantityIn,
+    MartOrderItemOut,
+    MartOrderOut,
+    MartOrderPage,
+    MartProductOut,
+)
+from app.modules.vendors.models import Vendor
+from app.modules.vendors.rules import DISTRICT_CODES
+from app.schemas.shop import OrderOut, PlaceOrderIn
+
+router = APIRouter(tags=["agri-mart"])
+
+VendorSeller = Annotated[Principal, Depends(require(P.VENDOR_CATALOG_EDIT))]
+MartAdmin = Annotated[Principal, Depends(require(P.CATALOG_REVIEW))]
+
+
+def _mask(phone: str) -> str:
+    return phone[:3] + "•" * max(0, len(phone) - 6) + phone[-3:]
+
+
+# ---------- Farmers ----------
+
+
+@router.get("/mart/products", response_model=list[MartProductOut])
+def products(
+    farmer: CurrentFarmer,
+    db: DbSession,
+    category: Annotated[str | None, Query(max_length=30)] = None,
+    crop: Annotated[str | None, Query(max_length=30)] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    district: Annotated[str | None, Query(max_length=60)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+):
+    """Products on sale where the farmer is (their district, unless another is asked for)."""
+    where = district or service.district_of(farmer)
+    rows = service.browse(db, category=category, crop=crop, q=q, district=where, offset=offset, limit=limit)
+    return [service.product_out(listing, vendor, farmer.preferred_language) for listing, vendor in rows]
+
+
+@router.get("/mart/products/{listing_id}", response_model=MartProductOut)
+def product(listing_id: str, farmer: CurrentFarmer, db: DbSession):
+    listing, vendor = service.get_product(db, listing_id)
+    return service.product_out(listing, vendor, farmer.preferred_language)
+
+
+@router.get("/mart/cart", response_model=MartCartOut)
+def get_cart(farmer: CurrentFarmer, db: DbSession):
+    return service.cart_out(db, farmer)
+
+
+@router.put("/mart/cart/items/{variant_id}", response_model=MartCartOut)
+def set_cart_item(variant_id: str, body: MartCartQuantityIn, farmer: CurrentFarmer, db: DbSession):
+    service.set_cart_quantity(db, farmer, variant_id, body.quantity)
+    return service.cart_out(db, farmer)
+
+
+@router.delete("/mart/cart/items/{variant_id}", response_model=MartCartOut)
+def remove_cart_item(variant_id: str, farmer: CurrentFarmer, db: DbSession):
+    service.set_cart_quantity(db, farmer, variant_id, 0)
+    return service.cart_out(db, farmer)
+
+
+@router.post("/mart/orders", response_model=OrderOut, status_code=201)
+def place_order(body: PlaceOrderIn, farmer: CurrentFarmer, db: DbSession, gateway: Gateway):
+    order = service.place_order(db, farmer, body.address.model_dump(), gateway, body.payment_method)
+    return farmer_order_out(order, farmer.preferred_language)
+
+
+# ---------- Orders as vendors and Annadata see them ----------
+
+
+def _order_view(db, order: Order, *, vendor_id: int | None, full_phone: bool) -> MartOrderOut:
+    farmer = db.get(Farmer, order.farmer_id)
+    vendors = {
+        v.id: v
+        for v in db.scalars(select(Vendor).where(Vendor.id.in_({i.vendor_id for i in order.items if i.vendor_id})))
+    }
+    listings = {
+        listing.id: listing.public_id
+        for listing in db.scalars(
+            select(CatalogListing).where(CatalogListing.id.in_({i.listing_id for i in order.items if i.listing_id}))
+        )
+    }
+    variants = {
+        v.id: v.public_id
+        for v in db.scalars(
+            select(CatalogVariant).where(CatalogVariant.id.in_({i.variant_id for i in order.items if i.variant_id}))
+        )
+    }
+    shown = [i for i in order.items if i.vendor_id is not None and (vendor_id is None or i.vendor_id == vendor_id)]
+    items = [
+        MartOrderItemOut(
+            id=i.id,
+            listing_id=listings.get(i.listing_id),
+            variant_id=variants.get(i.variant_id),
+            name=(i.name or {}).get("en") or next(iter((i.name or {"": ""}).values())),
+            pack=i.pack_size,
+            category=i.category,
+            quantity=i.quantity,
+            unit_price=i.unit_price_paise / 100,
+            line_total=i.unit_price_paise * i.quantity / 100,
+            vendor_id=vendors[i.vendor_id].public_id if i.vendor_id in vendors else None,
+            vendor_name=vendors[i.vendor_id].trade_name if i.vendor_id in vendors else None,
+            fulfilment=i.fulfilment,
+            shipped_at=i.shipped_at,
+            delivered_at=i.delivered_at,
+            note=i.fulfil_note,
+        )
+        for i in shown
+    ]
+    phone = farmer.phone if farmer else ""
+    return MartOrderOut(
+        id=order.id,
+        status=order.status,
+        payment_method="cod" if order.payment_provider == "cod" else "online",
+        paid_at=order.paid_at,
+        created_at=order.created_at,
+        total=order.total_paise / 100,
+        vendor_total=sum(i.line_total for i in items) if vendor_id is not None else None,
+        farmer_name=(order.delivery_address or {}).get("name") or (farmer.name if farmer else None),
+        farmer_phone=phone if full_phone else _mask(phone),
+        district_code=order.district_code,
+        district_name=DISTRICT_CODES[order.district_code][0] if order.district_code in DISTRICT_CODES else None,
+        address=order.delivery_address or {},
+        items=items,
+    )
+
+
+def _page(db, query, *, vendor_id: int | None, full_phone: bool, offset: int, limit: int) -> MartOrderPage:
+    total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
+    orders = db.scalars(query.order_by(Order.id.desc()).offset(offset).limit(limit)).unique().all()
+    return MartOrderPage(
+        total=total, orders=[_order_view(db, o, vendor_id=vendor_id, full_phone=full_phone) for o in orders]
+    )
+
+
+def _item(db, item_id: int, vendor_id: int | None) -> tuple[Order, OrderItem]:
+    item = db.get(OrderItem, item_id)
+    if item is None or item.vendor_id is None or (vendor_id is not None and item.vendor_id != vendor_id):
+        raise not_found("order item")
+    return db.get(Order, item.order_id), item
+
+
+# Vendors
+
+
+@router.get("/erp/vendor/mart/orders", response_model=MartOrderPage)
+def vendor_orders(
+    principal: VendorSeller,
+    db: DbSession,
+    status: Annotated[str | None, Query(pattern="^(pending|packed|shipped|delivered|cancelled)$")] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+):
+    """Orders with this vendor's products in them. Unpaid and cancelled orders aren't shown: nothing to send."""
+    vendor_id = _my_vendor(principal)
+    mine = select(OrderItem.order_id).where(OrderItem.vendor_id == vendor_id)
+    if status:
+        mine = mine.where(OrderItem.fulfilment == status)
+    query = select(Order).where(Order.id.in_(mine), Order.status.in_(service.SOLD))
+    return _page(db, query, vendor_id=vendor_id, full_phone=True, offset=offset, limit=limit)
+
+
+@router.post("/erp/vendor/mart/items/{item_id}/status", response_model=MartOrderOut)
+def vendor_item_status(item_id: int, body: FulfilItemIn, principal: VendorSeller, db: DbSession, request: Request):
+    vendor_id = _my_vendor(principal)
+    order, item = _item(db, item_id, vendor_id)
+    service.set_fulfilment(db, order, item, body.status, body.note)
+    record(
+        db,
+        "erp.mart.item_status",
+        "order_item",
+        item.id,
+        actor_id=principal.user.id,
+        request=request,
+        status=body.status,
+    )
+    db.commit()
+    return _order_view(db, order, vendor_id=vendor_id, full_phone=True)
+
+
+@router.get("/erp/vendor/mart/dashboard", response_model=DashboardOut)
+def vendor_dashboard(
+    principal: VendorSeller,
+    db: DbSession,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    district: Annotated[str | None, Query(max_length=60)] = None,
+    category: Annotated[str | None, Query(max_length=30)] = None,
+):
+    return stats.dashboard(db, vendor_id=_my_vendor(principal), days=days, district=district, category=category)
+
+
+def _my_vendor(principal: Principal) -> int:
+    if principal.vendor_id is None:
+        raise AppError(403, "not_a_vendor", "This account doesn't belong to a vendor")
+    return principal.vendor_id
+
+
+# Annadata
+
+
+@router.get("/erp/admin/mart/orders", response_model=MartOrderPage)
+def admin_orders(
+    principal: MartAdmin,
+    db: DbSession,
+    status: Annotated[str | None, Query(max_length=20)] = None,
+    vendor: Annotated[str | None, Query(max_length=36)] = None,
+    district: Annotated[str | None, Query(max_length=60)] = None,
+    q: Annotated[str | None, Query(max_length=60)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+):
+    """Every AgriMart order (those with vendors' products in them), newest first."""
+    mart = select(OrderItem.order_id).where(OrderItem.vendor_id.is_not(None))
+    if vendor:
+        vendor_row = db.scalar(select(Vendor).where(Vendor.public_id == vendor))
+        mart = mart.where(OrderItem.vendor_id == (vendor_row.id if vendor_row else -1))
+    query = select(Order).where(Order.id.in_(mart))
+    if status:
+        query = query.where(Order.status == status)
+    if district:
+        query = query.where(Order.district_code == district)
+    if q:
+        term = q.strip()
+        farmer_ids = select(Farmer.id).where(Farmer.phone.contains(term) | Farmer.name.ilike(f"%{term}%"))
+        query = query.where(Order.id == int(term) if term.isdigit() else Order.farmer_id.in_(farmer_ids))
+    return _page(db, query, vendor_id=None, full_phone=principal.has(P.FARMERS_CONTACT), offset=offset, limit=limit)
+
+
+@router.get("/erp/admin/mart/orders/{order_id}", response_model=MartOrderOut)
+def admin_order(order_id: int, principal: MartAdmin, db: DbSession):
+    order = db.get(Order, order_id)
+    if order is None or not any(i.vendor_id for i in order.items):
+        raise not_found("order")
+    return _order_view(db, order, vendor_id=None, full_phone=principal.has(P.FARMERS_CONTACT))
+
+
+@router.post("/erp/admin/mart/items/{item_id}/status", response_model=MartOrderOut)
+def admin_item_status(item_id: int, body: FulfilItemIn, principal: MartAdmin, db: DbSession, request: Request):
+    order, item = _item(db, item_id, None)
+    service.set_fulfilment(db, order, item, body.status, body.note)
+    record(
+        db,
+        "erp.mart.item_status",
+        "order_item",
+        item.id,
+        actor_id=principal.user.id,
+        request=request,
+        status=body.status,
+    )
+    db.commit()
+    return _order_view(db, order, vendor_id=None, full_phone=principal.has(P.FARMERS_CONTACT))
+
+
+@router.get("/erp/admin/mart/dashboard", response_model=DashboardOut)
+def admin_dashboard(
+    principal: MartAdmin,
+    db: DbSession,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    vendor: Annotated[str | None, Query(max_length=36)] = None,
+    district: Annotated[str | None, Query(max_length=60)] = None,
+    category: Annotated[str | None, Query(max_length=30)] = None,
+):
+    vendor_id = None
+    if vendor:
+        row = db.scalar(select(Vendor).where(Vendor.public_id == vendor))
+        if row is None:
+            raise not_found("vendor")
+        vendor_id = row.id
+    return stats.dashboard(db, vendor_id=vendor_id, days=days, district=district, category=category)

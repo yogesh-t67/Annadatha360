@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import utcnow
 from app.models import CartItem, Farmer, Order, OrderItem, Product
+from app.modules.catalog.models import CatalogVariant
 from app.services.payments import PaymentGateway
 
 log = logging.getLogger("annadata.shop")
@@ -29,8 +30,29 @@ def reserve_stock(db: Session, product_id: int, qty: int) -> bool:
 
 def release_stock(db: Session, order: Order) -> None:
     for item in order.items:
+        if item.fulfilment == "cancelled":
+            continue  # already put back when the item was cancelled
         if item.product_id is not None:
             db.execute(update(Product).where(Product.id == item.product_id).values(stock=Product.stock + item.quantity))
+        elif item.variant_id is not None:  # an AgriMart item: the vendor's pack size
+            db.execute(
+                update(CatalogVariant)
+                .where(CatalogVariant.id == item.variant_id)
+                .values(stock_qty=CatalogVariant.stock_qty + item.quantity)
+            )
+
+
+def _reserve_item(db: Session, item: OrderItem) -> bool:
+    if item.product_id is not None:
+        return reserve_stock(db, item.product_id, item.quantity)
+    if item.variant_id is not None:
+        res = db.execute(
+            update(CatalogVariant)
+            .where(CatalogVariant.id == item.variant_id, CatalogVariant.stock_qty >= item.quantity)
+            .values(stock_qty=CatalogVariant.stock_qty - item.quantity)
+        )
+        return res.rowcount == 1
+    return True
 
 
 def cart_items(db: Session, farmer_id: int) -> list[CartItem]:
@@ -125,7 +147,7 @@ def mark_paid(db: Session, order: Order, payment_id: str) -> Order:
         order.status = "paid"
     elif order.status == "cancelled":
         # Paid after the payment window expired and stock was released. Take it again if we can.
-        ok = all(reserve_stock(db, i.product_id, i.quantity) for i in order.items if i.product_id is not None)
+        ok = all(_reserve_item(db, i) for i in order.items)
         order.status = "paid" if ok else "refund_pending"
         log.warning("Order %s paid after cancellation → %s", order.id, order.status)
     else:

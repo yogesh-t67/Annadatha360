@@ -71,6 +71,10 @@ def order_out(o: Order, lang: str) -> OrderOut:
         items=[
             OrderLineOut(
                 product_id=i.product_id,
+                variant_id=i.variant_id,
+                category=i.category,
+                image=f"/api/v1/media/catalog/{i.image_key}" if i.image_key else None,
+                fulfilment=i.fulfilment,
                 name=resolve(i.name, lang),
                 pack_size=i.pack_size,
                 unit_price=_rupees(i.unit_price_paise),

@@ -65,6 +65,10 @@ class PlaceOrderIn(BaseModel):
 
 class OrderLineOut(BaseModel):
     product_id: int | None
+    variant_id: int | None = None  # AgriMart: the vendor's pack size
+    category: str | None = None
+    image: str | None = None  # relative to the API host
+    fulfilment: str = "pending"  # pending | packed | shipped | delivered | cancelled
     name: str
     pack_size: str
     unit_price: float
