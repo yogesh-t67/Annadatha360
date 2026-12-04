@@ -19,16 +19,14 @@ export function requestsOf(vendor: Vendor) {
 }
 
 /** Licence types these offerings need that the vendor doesn't hold today and hasn't already sent. */
-function neededLicences(vendor: Vendor, options: VendorOptions, codes: string[], teamSize: number) {
+function neededLicences(vendor: Vendor, options: VendorOptions, codes: string[]) {
   const held = new Set(
     vendor.licences.filter((l) => (l.status === "valid" && l.days_left > 0) || l.status === "pending_review").map((l) => l.licence_type),
   );
   const out = new Map<string, string>(); // licence type → offering that needs it
   for (const code of codes) {
     const cap = options.capabilities.find((c) => c.code === code);
-    const types = [...(cap?.licences ?? [])];
-    if (code === "labour" && teamSize >= options.contract_labour_threshold) types.push("contract_labour_licence");
-    for (const t of types) if (!held.has(t) && !out.has(t)) out.set(t, cap?.name ?? code);
+    for (const t of cap?.licences ?? []) if (!held.has(t) && !out.has(t)) out.set(t, cap?.name ?? code);
   }
   return out;
 }
@@ -53,19 +51,17 @@ export function SellMoreDialog({
     available.reduce<Record<string, typeof available>>((acc, c) => ((acc[c.group] ??= []).push(c), acc), {}),
   );
   const [codes, setCodes] = useState<string[]>([]);
-  const [team, setTeam] = useState(vendor.labour_team_size?.toString() ?? "");
   const [forms, setForms] = useState<Record<string, LicenceForm>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
 
-  const needed = neededLicences(vendor, options, codes, Number(team) || 0);
+  const needed = neededLicences(vendor, options, codes);
   const form = (t: string) => forms[t] ?? EMPTY;
   const setForm = (t: string, patch: Partial<LicenceForm>) => setForms({ ...forms, [t]: { ...form(t), ...patch } });
   const toggle = (code: string) => setCodes(codes.includes(code) ? codes.filter((c) => c !== code) : [...codes, code]);
   const complete =
     codes.length > 0 &&
-    (!codes.includes("labour") || Number(team) > 0) &&
     [...needed.keys()].every((t) => form(t).number.trim() && form(t).valid_until && form(t).doc);
 
   async function submit(e: FormEvent) {
@@ -78,7 +74,6 @@ export function SellMoreDialog({
         await api<Vendor>("/vendor/offerings/requests", {
           body: {
             codes,
-            labour_team_size: codes.includes("labour") && team ? Number(team) : null,
             licences: [...needed.keys()].map((t) => ({
               licence_type: t,
               number: form(t).number,
@@ -155,18 +150,6 @@ export function SellMoreDialog({
             ))}
             {fields.codes && <p className="text-sm text-danger">{fields.codes}</p>}
           </fieldset>
-        )}
-
-        {codes.includes("labour") && (
-          <Field
-            label="How many workers are in your labour team?"
-            required
-            inputMode="numeric"
-            value={team}
-            onChange={(e) => setTeam(e.target.value.replace(/\D/g, ""))}
-            error={fields.labour_team_size}
-            hint={`Teams of ${options.contract_labour_threshold} or more need a contract labour licence.`}
-          />
         )}
 
         {[...needed.entries()].map(([t, offering]) => (

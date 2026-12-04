@@ -12,7 +12,7 @@ import { AreasStep, BankStep, BusinessStep, LicencesStep, OfferingsStep, SubmitS
 
 const STEPS = [
   { key: "business", label: "Business details", hint: "Name, GSTIN, PAN, address" },
-  { key: "offerings", label: "What you offer", hint: "Products, rentals, services" },
+  { key: "offerings", label: "What you offer", hint: "Products you sell" },
   { key: "areas", label: "Districts", hint: "Where farmers find you" },
   { key: "bank", label: "Bank account", hint: "Where you get paid" },
   { key: "licences", label: "Licences", hint: "Needed for some products" },

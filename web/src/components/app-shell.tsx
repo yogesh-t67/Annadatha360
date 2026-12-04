@@ -57,7 +57,6 @@ function vendorNav(approved: boolean, counts: { listings: number; licences: numb
       { href: "/vendor", label: "Overview", short: "Home", icon: LayoutDashboard },
       { href: "/vendor/listings", label: "Products", icon: Package, permission: "vendor.catalog.edit", count: counts.listings },
       { href: "/vendor/promote", label: "Promote", icon: Megaphone, permission: "vendor.promote", count: counts.promote },
-      { href: "/vendor/buy", label: "Buy crops", icon: Wheat, permission: "vendor.buy_crops" },
       { href: "/vendor/licences", label: "Licences", icon: BadgeCheck, permission: "vendor.profile.edit", count: counts.licences },
     ],
     [

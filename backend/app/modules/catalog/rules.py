@@ -73,6 +73,23 @@ ATTRIBUTES: dict[str, tuple[Attribute, ...]] = {
         Attribute("grade", "Grade / composition (e.g. NPK 20:20:0:13)", required=True),
         Attribute("fertilizer_type", "Type (straight, complex, organic, bio, micronutrient)"),
     ),
+    # Organic / bio products need no licence, so the listing itself says everything: all details are required.
+    "pesticides_organic": (
+        Attribute("product_type", "Product type (neem-based, bio-pesticide, botanical…)", required=True),
+        Attribute("ingredients", "Ingredients / composition", required=True),
+        Attribute("formulation", "Formulation (liquid, powder…)", required=True),
+        Attribute("target_pests", "Target pests / diseases", required=True),
+        Attribute("usage", "How to use (dose and method)", required=True),
+        Attribute("manufacturer", "Manufacturer / maker", required=True),
+        Attribute("shelf_life", "Shelf life", required=True),
+    ),
+    "fertilizers_organic": (
+        Attribute("product_type", "Product type (compost, vermicompost, bio-fertilizer, seaweed…)", required=True),
+        Attribute("composition", "Composition (nutrient content / strains)", required=True),
+        Attribute("usage", "How to use (dose and method)", required=True),
+        Attribute("manufacturer", "Manufacturer / maker", required=True),
+        Attribute("shelf_life", "Shelf life", required=True),
+    ),
     "seeds": (
         Attribute("variety", "Variety / hybrid name", required=True),
         Attribute("crop", "Crop", required=True),

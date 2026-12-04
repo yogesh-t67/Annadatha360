@@ -11,6 +11,8 @@ DOCUMENT_KINDS: dict[str, str] = {
     "drone_uin": "DGCA drone registration (UIN)",
     "contract_labour_licence": "Contract labour licence",
     "vehicle_rc": "Vehicle registration (RC)",
+    "other_licence": "Other licence (copy)",
+    "test_report": "Testing report",
     "cancelled_cheque": "Cancelled cheque / bank proof",
     "shop_photo": "Shop or business photo",
     "other": "Other document",

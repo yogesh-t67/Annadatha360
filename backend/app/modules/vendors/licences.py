@@ -24,11 +24,8 @@ REMINDER_DAYS = (30, 15, 7, 1)
 
 
 def required_licences(vendor: Vendor, category: str) -> tuple[str, ...]:
-    """Licence types an offering needs. Labour needs one only for teams of 20 or more."""
-    needed = rules.CAPABILITIES[category].licences if category in rules.CAPABILITIES else ()
-    if category == "labour" and (vendor.labour_team_size or 0) >= rules.CONTRACT_LABOUR_THRESHOLD:
-        needed = (*needed, "contract_labour_licence")
-    return needed
+    """Licence types an offering needs."""
+    return rules.CAPABILITIES[category].licences if category in rules.CAPABILITIES else ()
 
 
 def current_licence(vendor: Vendor, licence_type: str, on: date | None = None) -> VendorLicence | None:

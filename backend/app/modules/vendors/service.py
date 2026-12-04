@@ -218,6 +218,15 @@ def update_profile(db: Session, principal: Principal, vendor: Vendor, body: Prof
             errors["pincode"] = "Enter a 6-digit Andhra Pradesh or Telangana pincode"
         elif body.pincode != vendor.pincode or vendor.postal_district is None:  # look up only when it changes
             postal_district = _check_pincode(lookups, body.pincode, state, errors)
+    factory_state = None
+    if body.is_manufacturer:
+        if body.factory_district_code is not None:
+            if body.factory_district_code not in rules.DISTRICT_CODES:
+                errors["factory_district_code"] = "Unknown district"
+            else:
+                factory_state = rules.DISTRICT_CODES[body.factory_district_code][1]
+        if body.factory_pincode is not None and not rules.valid_pincode(body.factory_pincode):
+            errors["factory_pincode"] = "Enter a 6-digit Andhra Pradesh or Telangana pincode"
     if errors:
         raise AppError(422, "invalid_vendor_details", "Some details need fixing", errors)
     if body.gstin is not None:
@@ -240,6 +249,11 @@ def update_profile(db: Session, principal: Principal, vendor: Vendor, body: Prof
     vendor.state = state
     vendor.pincode = body.pincode
     vendor.postal_district = postal_district
+    vendor.is_manufacturer = body.is_manufacturer
+    vendor.factory_address_line = (body.factory_address_line or "").strip() or None if body.is_manufacturer else None
+    vendor.factory_district_code = body.factory_district_code if body.is_manufacturer else None
+    vendor.factory_state = factory_state
+    vendor.factory_pincode = body.factory_pincode if body.is_manufacturer else None
     vendor.contact_phone = body.contact_phone
     vendor.contact_email = body.contact_email
     # A document left out keeps the one already attached: documents can be replaced, never dropped by accident.
@@ -258,11 +272,14 @@ def update_capabilities(db: Session, principal: Principal, vendor: Vendor, body:
     unknown = [c for c in body.codes if c not in rules.CAPABILITIES]
     if unknown:
         raise AppError(422, "unknown_capability", f"Unknown offering: {', '.join(unknown)}")
+    retired = [c for c in body.codes if rules.CAPABILITIES[c].retired]
+    if retired:
+        raise AppError(422, "retired_capability", f"Annadata no longer offers: {', '.join(retired)}")
     wanted = set(body.codes)
     vendor.capabilities = [c for c in vendor.capabilities if c.code in wanted]
     have = {c.code for c in vendor.capabilities}
     vendor.capabilities.extend(VendorCapability(code=c) for c in sorted(wanted - have))
-    vendor.labour_team_size = body.labour_team_size if "labour" in wanted else None
+    vendor.labour_team_size = None
     vendor.updated_by_id = principal.user.id
 
 
@@ -319,16 +336,31 @@ def save_licence(
         raise AppError(422, "licence_expired", "This licence has already expired. Renew it first.")
     if body.valid_from is not None and body.valid_from > body.valid_until:
         raise AppError(422, "invalid_dates", "'Valid from' is after 'valid until'")
+    other = body.licence_type == rules.OTHER_LICENCE
+    other_name = (body.other_name or "").strip()
+    if other and len(other_name) < 2:
+        raise AppError(422, "other_name_required", "Tell us what this licence is called", {"other_name": "Required"})
     licence = licence or VendorLicence(vendor_id=vendor.id)
+    licence.other_name = other_name if other else None
     licence.licence_type = body.licence_type
     licence.number = body.number.strip().upper()
     licence.issuing_authority = (body.issuing_authority or "").strip() or None
     licence.valid_from = body.valid_from
     licence.valid_until = body.valid_until
     # Licence types and their document kinds share names (documents.kinds).
-    document_id = attach_document(db, principal, vendor, body.document_id, body.licence_type)
+    document_id = attach_document(
+        db, principal, vendor, body.document_id, "other_licence" if other else body.licence_type
+    )
     if document_id is not None:  # left out: keep the copy already attached
         licence.document_id = document_id
+    if other:
+        report_id = attach_document(db, principal, vendor, body.test_report_document_id, "test_report")
+        if report_id is not None:
+            licence.test_report_doc_id = report_id
+        if licence.test_report_doc_id is None:
+            raise AppError(
+                422, "test_report_required", "Upload the testing report", {"test_report_document_id": "Required"}
+            )
     if licence not in vendor.licences:
         vendor.licences.append(licence)
     vendor.updated_by_id = principal.user.id
@@ -360,13 +392,22 @@ def missing_items(vendor: Vendor) -> list[MissingItem]:
         need(vendor.gst_certificate_doc_id, "gst_certificate", "GST registration certificate (upload)")
     need(vendor.pan, "pan", "PAN")
     need(vendor.pan_card_doc_id, "pan_card", "PAN card (upload)")
-    need(vendor.address_line and vendor.district_code and vendor.pincode, "address", "Full address with pincode")
+    need(
+        vendor.address_line and vendor.district_code and vendor.pincode,
+        "address",
+        "Corporate address with district and pincode",
+    )
+    if vendor.is_manufacturer:
+        need(
+            vendor.factory_address_line and vendor.factory_district_code and vendor.factory_pincode,
+            "factory_address",
+            "Factory address with district and pincode",
+        )
     need(vendor.contact_phone, "contact_phone", "Contact phone")
     need(vendor.capabilities, "capabilities", "What you offer (at least one)")
     need(vendor.service_areas, "service_areas", "Districts you serve (at least one)")
     bank = vendor.bank_account
     need(bank, "bank_account", "Bank account for payments")
-    need(bank and bank.cheque_doc_id, "cancelled_cheque", "Cancelled cheque or bank proof (upload)")
 
     today = rules.today()
     valid = {lic.licence_type: lic for lic in vendor.licences if lic.status == "valid" and lic.valid_until > today}
@@ -374,17 +415,19 @@ def missing_items(vendor: Vendor) -> list[MissingItem]:
     for cap in vendor.capabilities:
         for licence_type in rules.CAPABILITIES[cap.code].licences:
             required[licence_type] = rules.CAPABILITIES[cap.code].name
-    codes = {c.code for c in vendor.capabilities}
-    if "labour" in codes:
-        need(vendor.labour_team_size, "labour_team_size", "How many workers are in your labour team")
-        if (vendor.labour_team_size or 0) >= rules.CONTRACT_LABOUR_THRESHOLD:
-            required["contract_labour_licence"] = f"Labour teams of {rules.CONTRACT_LABOUR_THRESHOLD}+ workers"
     for licence_type, reason in required.items():
         lic = valid.get(licence_type)
         name = rules.LICENCE_TYPES[licence_type]
         need(lic, f"licence:{licence_type}", f"{name} (needed for {reason})")
         if lic is not None:
             need(lic.document_id, f"licence_document:{licence_type}", f"{name}: upload a copy")
+    for lic in vendor.licences:  # other licences: the testing report is what counts, the copy is optional
+        if lic.licence_type == rules.OTHER_LICENCE and lic.status in ("valid", "pending_review"):
+            need(
+                lic.test_report_doc_id,
+                f"test_report:{lic.public_id}",
+                f"{lic.other_name or 'Other licence'}: upload the testing report",
+            )
     return out
 
 
@@ -444,8 +487,9 @@ def run_kyc_checks(db: Session, vendor: Vendor, verifier: KycVerifier) -> None:
 def documents_by_id(db: Session, vendor: Vendor) -> dict[int, ErpDocument]:
     ids = [vendor.gst_certificate_doc_id, vendor.pan_card_doc_id]
     ids += [lic.document_id for lic in vendor.licences]
+    ids += [lic.test_report_doc_id for lic in vendor.licences]
     if vendor.bank_account is not None:
-        ids.append(vendor.bank_account.cheque_doc_id)
+        ids.append(vendor.bank_account.cheque_doc_id)  # old applications may still have one
     ids = [i for i in ids if i is not None]
     if not ids:
         return {}

@@ -102,22 +102,82 @@ def test_incomplete_application_lists_what_is_missing(client, register):
 
 def test_each_offering_asks_for_its_own_licence(client, register):
     _, s = register()
-    client.put(
-        f"{API}/vendor/capabilities",
-        headers=headers(s),
-        json={"codes": ["pesticides", "labour"], "labour_team_size": 25},
-    )
+    client.put(f"{API}/vendor/capabilities", headers=headers(s), json={"codes": ["pesticides", "pesticides_organic"]})
     missing = {m["code"] for m in client.get(f"{API}/vendor", headers=headers(s)).json()["missing"]}
-    assert {"licence:pesticide_licence", "licence:contract_labour_licence"} <= missing
+    assert "licence:pesticide_licence" in missing
     assert "licence:seed_licence" not in missing
     # Licence without a copy is still missing its document
     licence(client, s, "pesticide_licence", with_document=False)
     missing = {m["code"] for m in client.get(f"{API}/vendor", headers=headers(s)).json()["missing"]}
     assert "licence:pesticide_licence" not in missing and "licence_document:pesticide_licence" in missing
-    # Small labour team: no contract labour licence needed
-    client.put(f"{API}/vendor/capabilities", headers=headers(s), json={"codes": ["labour"], "labour_team_size": 8})
+    # Organic / bio pesticides need no licence at all
+    client.put(f"{API}/vendor/capabilities", headers=headers(s), json={"codes": ["pesticides_organic"]})
     missing = {m["code"] for m in client.get(f"{API}/vendor", headers=headers(s)).json()["missing"]}
-    assert "licence:contract_labour_licence" not in missing
+    assert not any(code.startswith("licence") for code in missing)
+
+
+def test_retired_offerings_cannot_be_chosen(client, register):
+    _, s = register()
+    for code in ("labour", "crop_buying", "equipment_rental", "farm_services"):
+        res = client.put(f"{API}/vendor/capabilities", headers=headers(s), json={"codes": [code]})
+        assert res.status_code == 422 and res.json()["error"]["code"] == "retired_capability"
+
+
+def test_bank_proof_is_not_needed(client, register):
+    _, s = register()
+    complete_application(client, s)
+    bank = {"holder_name": "Sri Lakshmi Agro", "ifsc": "sbin0001234", "account_number": "123456789012"}
+    assert client.put(f"{API}/vendor/bank-account", headers=headers(s), json=bank).status_code == 200
+    missing = {m["code"] for m in client.get(f"{API}/vendor", headers=headers(s)).json()["missing"]}
+    assert "cancelled_cheque" not in missing
+
+
+def test_factory_address_only_for_manufacturers(client, register):
+    _, s = register()
+    complete_application(client, s)
+
+    def codes():
+        return {m["code"] for m in client.get(f"{API}/vendor", headers=headers(s)).json()["missing"]}
+
+    assert "factory_address" not in codes()
+    assert profile(client, s, is_manufacturer=True).status_code == 200
+    assert "factory_address" in codes()
+    res = profile(
+        client,
+        s,
+        is_manufacturer=True,
+        factory_address_line="Plot 4, IDA",
+        factory_district_code="tg-hyderabad",
+        factory_pincode="500001",
+    )
+    assert res.status_code == 200 and res.json()["factory_state"] == "TG"
+    assert "factory_address" not in codes()
+    out = profile(client, s, is_manufacturer=False, factory_address_line="Plot 4").json()  # not a manufacturer: cleared
+    assert out["factory_address_line"] is None and out["is_manufacturer"] is False
+
+
+def test_other_licence_needs_name_and_testing_report_but_not_a_copy(client, register):
+    _, s = register()
+    body = {"licence_type": "other", "number": "x-1", "valid_until": NEXT_YEAR}
+    res = client.post(f"{API}/vendor/licences", headers=headers(s), json=body)
+    assert res.status_code == 422 and res.json()["error"]["code"] == "other_name_required"
+    res = client.post(
+        f"{API}/vendor/licences", headers=headers(s), json=body | {"other_name": "Bio-input registration"}
+    )
+    assert res.json()["error"]["code"] == "test_report_required"
+    report = upload(client, s, "test_report")
+    res = client.post(
+        f"{API}/vendor/licences",
+        headers=headers(s),
+        json=body | {"other_name": "Bio-input registration", "test_report_document_id": report},
+    )
+    assert res.status_code == 201
+    lic = res.json()["licences"][0]
+    assert (
+        lic["licence_name"] == "Bio-input registration"
+        and lic["document"] is None
+        and lic["test_report"]["kind"] == "test_report"
+    )
 
 
 @pytest.mark.parametrize(
@@ -201,7 +261,15 @@ def test_documents_are_private_to_their_vendor(client, register, super_admin):
 def test_options_for_the_form(client):
     options = client.get(f"{API}/vendor-options").json()
     codes = {c["code"] for c in options["capabilities"]}
-    assert {"seeds", "labour", "drone_spraying", "animal_feed", "veterinary"} <= codes
+    assert {
+        "seeds",
+        "pesticides_organic",
+        "fertilizers_organic",
+        "drone_spraying",
+        "animal_feed",
+        "veterinary",
+    } <= codes
+    assert not codes & {"labour", "crop_buying", "equipment_rental", "farm_services"}
     assert len(options["districts"]) == len(rules.DISTRICT_CODES) >= 60
     assert {"code": "tg-hyderabad", "name": "Hyderabad", "state": "TG"} in options["districts"]
 

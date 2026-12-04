@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, JSONType, TimestampMixin
@@ -37,6 +37,12 @@ class Vendor(TimestampMixin, Base):
     district_code: Mapped[str | None] = mapped_column(String(60))  # rules.DISTRICT_CODES
     pincode: Mapped[str | None] = mapped_column(String(6))
     postal_district: Mapped[str | None] = mapped_column(String(200))  # from India Post, for the reviewer to compare
+    # The address above is the corporate address. Manufacturers also give where they make the products.
+    is_manufacturer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    factory_address_line: Mapped[str | None] = mapped_column(String(300))
+    factory_state: Mapped[str | None] = mapped_column(String(2))
+    factory_district_code: Mapped[str | None] = mapped_column(String(60))
+    factory_pincode: Mapped[str | None] = mapped_column(String(6))
     contact_phone: Mapped[str | None] = mapped_column(String(16))
     contact_email: Mapped[str | None] = mapped_column(String(254))
     labour_team_size: Mapped[int | None] = mapped_column(Integer)  # labour contractors only
@@ -106,6 +112,8 @@ class VendorLicence(TimestampMixin, Base):
     valid_from: Mapped[date | None] = mapped_column(Date)
     valid_until: Mapped[date] = mapped_column(Date, index=True)  # expiry reminders and auto-suspension use this
     document_id: Mapped[int | None] = mapped_column(ForeignKey("erp_documents.id", ondelete="SET NULL"))
+    other_name: Mapped[str | None] = mapped_column(String(160))  # what an "other" licence is called
+    test_report_doc_id: Mapped[int | None] = mapped_column(ForeignKey("erp_documents.id", ondelete="SET NULL"))
 
     # valid: counts (licences in an application are checked when the application is reviewed)
     # pending_review: a renewal uploaded after approval, waiting for Super Admin · rejected: renewal refused

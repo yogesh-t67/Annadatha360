@@ -50,6 +50,10 @@ class ProfileIn(BaseModel):
     address_line: str | None = Field(default=None, max_length=300)
     district_code: str | None = Field(default=None, max_length=60)  # state follows from the district
     pincode: str | None = Field(default=None, max_length=6)
+    is_manufacturer: bool = False
+    factory_address_line: str | None = Field(default=None, max_length=300)
+    factory_district_code: str | None = Field(default=None, max_length=60)
+    factory_pincode: str | None = Field(default=None, max_length=6)
     contact_phone: PhoneNumber | None = None
     contact_email: Email | None = None
 
@@ -77,6 +81,8 @@ class LicenceIn(BaseModel):
     valid_from: date | None = None
     valid_until: date
     document_id: DocumentId | None = None
+    other_name: str | None = Field(default=None, max_length=160)  # required for licence_type "other"
+    test_report_document_id: DocumentId | None = None  # required for licence_type "other"
 
 
 # ---------- Out ----------
@@ -122,6 +128,8 @@ class LicenceOut(BaseModel):
     valid_until: date
     expired: bool
     document: DocumentRef | None
+    other_name: str | None = None
+    test_report: DocumentRef | None = None
     status: str  # valid | pending_review (renewal being checked) | rejected | superseded
     days_left: int  # negative once expired
     review_reason: str | None  # why a renewal was refused
@@ -152,6 +160,11 @@ class VendorOut(BaseModel):
     district_code: str | None
     pincode: str | None
     postal_district: str | None  # India Post's district for the pincode
+    is_manufacturer: bool = False
+    factory_address_line: str | None = None
+    factory_state: str | None = None
+    factory_district_code: str | None = None
+    factory_pincode: str | None = None
     contact_phone: str | None
     contact_email: str | None
     labour_team_size: int | None

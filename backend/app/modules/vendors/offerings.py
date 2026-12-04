@@ -69,18 +69,12 @@ def ask(
     if not wanted:
         errors["codes"] = "Choose at least one thing to sell"
     for code in wanted:
-        if code not in rules.CAPABILITIES:
+        if code not in rules.CAPABILITIES or rules.CAPABILITIES[code].retired:
             errors["codes"] = f"Unknown offering: {code}"
         elif code in have and have[code].status == "approved":
             errors["codes"] = f"You already sell {rules.CAPABILITIES[code].name}"
         elif code in have and have[code].status == "pending":
             errors["codes"] = f"Annadata is already checking {rules.CAPABILITIES[code].name}"
-    if "labour" in wanted:
-        team = labour_team_size or vendor.labour_team_size
-        if not team:
-            errors["labour_team_size"] = "How many workers are in your labour team?"
-        else:
-            vendor.labour_team_size = team
     if errors:
         raise AppError(422, "invalid_request", "Some details need fixing", errors)
 

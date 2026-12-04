@@ -13,26 +13,30 @@ class Capability:
     name: str
     group: str  # "products" (cart + orders) | "rental" | "services" | "labour" (bookings) | "buying" (crops)
     licences: tuple[str, ...] = ()  # licence types that must be on file, valid, before approval
+    retired: bool = False  # no longer offered to vendors; kept so existing records still read
+    approval_each: bool = False  # every product listed under it waits for Annadata's approval
 
 
 CAPABILITIES: dict[str, Capability] = {
     c.code: c
     for c in (
         Capability("seeds", "Seeds", "products", ("seed_licence",)),
-        Capability("fertilizers", "Fertilizers", "products", ("fertilizer_licence",)),
-        Capability("pesticides", "Pesticides", "products", ("pesticide_licence",)),
+        Capability("fertilizers", "Fertilizers (licensed)", "products", ("fertilizer_licence",)),
+        Capability("fertilizers_organic", "Fertilizers: organic / bio (no licence)", "products", approval_each=True),
+        Capability("pesticides", "Pesticides (licensed)", "products", ("pesticide_licence",)),
+        Capability("pesticides_organic", "Pesticides: organic / bio (no licence)", "products", approval_each=True),
         Capability("tools", "Farm tools and sprayers", "products"),
         Capability("irrigation", "Irrigation (pumps, drip, pipes)", "products"),
         Capability("equipment_sale", "Farm equipment for sale", "products"),
         Capability("animal_feed", "Animal feed", "products"),
         Capability("veterinary", "Veterinary medicines", "products", ("veterinary_drug_licence",)),
         Capability("dairy", "Dairy equipment and supplies", "products"),
-        Capability("equipment_rental", "Equipment rental (tractor, harvester…)", "rental"),
-        Capability("farm_services", "Farm services (ploughing, soil testing, transport)", "services"),
+        Capability("equipment_rental", "Equipment rental (tractor, harvester…)", "rental", retired=True),
+        Capability("farm_services", "Farm services (ploughing, soil testing, transport)", "services", retired=True),
         Capability("drone_spraying", "Drone spraying", "services", ("drone_pilot_certificate", "drone_uin")),
-        Capability("labour", "Labour teams", "labour"),
+        Capability("labour", "Labour teams", "labour", retired=True),
         # Not something sold to farmers: the vendor buys farmers' crops (Buy crops in the ERP, app/modules/produce).
-        Capability("crop_buying", "Buying crops from farmers", "buying"),
+        Capability("crop_buying", "Buying crops from farmers", "buying", retired=True),
     )
 }
 
@@ -46,7 +50,11 @@ LICENCE_TYPES: dict[str, str] = {
     "drone_uin": "DGCA drone registration (UIN)",
     "contract_labour_licence": "Contract labour licence",
     "vehicle_rc": "Vehicle registration (RC)",
+    # A licence that isn't on this list: the vendor names it and must upload a testing report (its copy is optional).
+    "other": "Other licence",
 }
+
+OTHER_LICENCE = "other"
 
 # A labour contractor with this many workers or more needs a contract labour licence.
 CONTRACT_LABOUR_THRESHOLD = 20

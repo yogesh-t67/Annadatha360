@@ -121,7 +121,9 @@ def save(
     listing.attributes = {k: v.strip() for k, v in body.attributes.items() if v.strip()}
     listing.crop_codes = sorted(set(body.crop_codes))
     listing.enquiry_only = kind == "product" and max(v.price_paise for v in body.variants) > rules.ENQUIRY_ABOVE_PAISE
-    listing.approval_status = "pending" if get_settings().catalog_requires_approval else "live"
+    # Organic / bio products carry no licence, so Annadata's team approves each one before farmers see it.
+    each = CAPABILITIES[body.category].approval_each
+    listing.approval_status = "pending" if each or get_settings().catalog_requires_approval else "live"
     listing.updated_by_id = principal.user.id
 
     existing = {v.public_id: v for v in listing.variants}

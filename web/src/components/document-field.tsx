@@ -19,9 +19,11 @@ export function DocumentField({
   disabled,
   error,
   required,
+  optional,
 }: {
   label: string;
   required?: boolean;
+  optional?: boolean;
   kind: string;
   value: DocumentRef | null;
   onChange: (doc: DocumentRef) => void;
@@ -53,7 +55,7 @@ export function DocumentField({
 
   return (
     <div className="space-y-1.5">
-      <FieldLabel id={id} required={required}>
+      <FieldLabel id={id} required={required} optional={optional}>
         {label}
       </FieldLabel>
       <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-line p-3">

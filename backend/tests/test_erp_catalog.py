@@ -274,3 +274,39 @@ def test_owner_cannot_disable_themselves_through_team(client, shop):
     vendor, _ = shop
     owner_id = vendor["user"]["id"]
     assert client.post(f"{API}/vendor/team/{owner_id}/disable", headers=headers(vendor)).status_code == 404
+
+
+def test_organic_products_always_wait_for_admin_approval(client, shop, db_session):
+    from sqlalchemy import select
+
+    from app.modules.vendors.models import Vendor, VendorCapability
+
+    vendor, admin = shop
+    vendor_id = client.get(f"{API}/vendor", headers=headers(vendor)).json()["id"]
+    with db_session() as db:
+        row = db.scalar(select(Vendor).where(Vendor.public_id == vendor_id))
+        row.capabilities.append(VendorCapability(code="pesticides_organic", status="approved"))
+        db.commit()
+    body = {
+        "category": "pesticides_organic",
+        "name": {"en": "Neem oil 1500 ppm"},
+        "attributes": {"product_type": "Neem-based"},
+        "variants": [{"label": "1 L", "unit": "pack", "mrp_paise": 60000, "price_paise": 50000, "stock_qty": 20}],
+    }
+    res = client.post(CAT, headers=headers(vendor), json=body)
+    assert res.status_code == 422  # every detail is required, there is no licence to vouch for it
+    body["attributes"] = {
+        "product_type": "Neem-based",
+        "ingredients": "Azadirachtin 1500 ppm",
+        "formulation": "Liquid",
+        "target_pests": "Aphids, whitefly",
+        "usage": "3 ml per litre, spray",
+        "manufacturer": "Green Agro",
+        "shelf_life": "2 years",
+    }
+    listing = client.post(CAT, headers=headers(vendor), json=body).json()
+    assert (
+        listing["approval_status"] == "pending" and not listing["visible_to_farmers"]
+    )  # even with approval switched off
+    res = client.post(f"{API}/admin/catalog/listings/{listing['id']}/approve", headers=headers(admin))
+    assert res.json()["visible_to_farmers"]

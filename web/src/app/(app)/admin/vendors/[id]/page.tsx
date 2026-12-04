@@ -13,7 +13,17 @@ import { Alert, Badge, Button, Card, Spinner, TextAreaField } from "@/components
 import { api, ApiError, fetcher, type Schemas } from "@/lib/api";
 import { BUSINESS_TYPE_LABELS, STATE_NAMES, STATUS_LABELS, type VendorOptions } from "@/lib/vendor";
 
-type AdminVendor = Schemas["AdminVendorOut"];
+type AdminLicence = Schemas["AdminVendorOut"]["licences"][number] & { test_report?: Doc0 | null };
+type Doc0 = { id: string; kind: string; filename: string };
+/** The API types predate the factory address and "other" licences, so they are added here. */
+type AdminVendor = Omit<Schemas["AdminVendorOut"], "licences"> & {
+  licences: AdminLicence[];
+  is_manufacturer?: boolean;
+  factory_address_line?: string | null;
+  factory_state?: string | null;
+  factory_district_code?: string | null;
+  factory_pincode?: string | null;
+};
 type Doc = { id: string; label: string; filename: string };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -261,8 +271,9 @@ export default function VendorDetailPage() {
   const docs: Doc[] = [
     v.gst_certificate_document && { id: v.gst_certificate_document.id, label: "GST certificate", filename: v.gst_certificate_document.filename },
     v.pan_card_document && { id: v.pan_card_document.id, label: "PAN card", filename: v.pan_card_document.filename },
-    v.bank_account?.cheque_document && { id: v.bank_account.cheque_document.id, label: "Cheque", filename: v.bank_account.cheque_document.filename },
+    v.bank_account?.cheque_document && { id: v.bank_account.cheque_document.id, label: "Cheque (old application)", filename: v.bank_account.cheque_document.filename },
     ...v.licences.filter((l) => l.document).map((l) => ({ id: l.document!.id, label: l.licence_name.split(" (")[0], filename: l.document!.filename })),
+    ...v.licences.filter((l) => l.test_report).map((l) => ({ id: l.test_report!.id, label: `Testing report: ${l.licence_name.split(" (")[0]}`, filename: l.test_report!.filename })),
   ].filter(Boolean) as Doc[];
 
   async function startReview() {
@@ -362,10 +373,15 @@ export default function VendorDetailPage() {
                 </Row>
               )}
               <Row label="PAN">{v.pan && <span className="font-mono">{v.pan}</span>}</Row>
-              <Row label="Address">
+              <Row label="Corporate address">
                 {v.address_line &&
                   `${v.address_line}, ${options?.districts.find((d) => d.code === v.district_code)?.name ?? ""} ${v.state ? STATE_NAMES[v.state as "AP" | "TG"] : ""} ${v.pincode ?? ""}`}
               </Row>
+              {v.is_manufacturer && (
+                <Row label="Factory address">
+                  {[v.factory_address_line, options?.districts.find((d) => d.code === v.factory_district_code)?.name, v.factory_state && STATE_NAMES[v.factory_state as "AP" | "TG"], v.factory_pincode].filter(Boolean).join(", ")}
+                </Row>
+              )}
               <Row label="Post office says">{v.postal_district && `${v.postal_district} district`}</Row>
               <Row label="Contact">{[v.contact_phone, v.contact_email].filter(Boolean).join(" · ") || null}</Row>
             </dl>
@@ -381,7 +397,6 @@ export default function VendorDetailPage() {
               ))}
               {v.capabilities.length === 0 && <span className="text-sm text-muted">None</span>}
             </div>
-            {v.labour_team_size && <p className="mt-2 text-sm text-muted">Labour team: {v.labour_team_size} workers</p>}
             <p className="mt-4 text-sm">
               <span className="text-muted">Serves {v.service_areas.length} districts: </span>
               {v.service_areas.map((a) => a.name).join(", ") || "none"}
@@ -420,7 +435,8 @@ export default function VendorDetailPage() {
                   <div className="flex gap-1.5">
                     {l.status !== "valid" && <Badge tone="neutral">{l.status.replace("_", " ")}</Badge>}
                     {l.expired ? <Badge tone="danger">Expired</Badge> : l.days_left <= 30 ? <Badge tone="warning">{l.days_left} days left</Badge> : <Badge tone="success">Valid</Badge>}
-                    {!l.document && <Badge tone="warning">No copy</Badge>}
+                    {l.licence_type !== "other" && !l.document && <Badge tone="warning">No copy</Badge>}
+                    {l.licence_type === "other" && <Badge tone={l.test_report ? "success" : "warning"}>{l.test_report ? "Testing report attached" : "No testing report"}</Badge>}
                   </div>
                 </li>
               ))}

@@ -149,6 +149,10 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
     address_line: vendor.address_line ?? "",
     district_code: vendor.district_code ?? "",
     pincode: vendor.pincode ?? "",
+    is_manufacturer: vendor.is_manufacturer ?? false,
+    factory_address_line: vendor.factory_address_line ?? "",
+    factory_district_code: vendor.factory_district_code ?? "",
+    factory_pincode: vendor.factory_pincode ?? "",
     contact_phone: vendor.contact_phone ?? "",
     contact_email: vendor.contact_email ?? "",
   });
@@ -156,7 +160,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
   const [panDoc, setPanDoc] = useState<DocumentRef | null>(vendor.pan_card_document ?? null);
   const { busy, error, fields, saved, run } = useSave(onSaved, onNext);
   const business = true;
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: Exclude<keyof typeof f, "is_manufacturer">) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const blank = (v: string) => (v.trim() ? v.trim() : null);
 
   function submit(e: FormEvent) {
@@ -174,6 +178,10 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
           address_line: blank(f.address_line),
           district_code: blank(f.district_code),
           pincode: blank(f.pincode),
+          is_manufacturer: f.is_manufacturer,
+          factory_address_line: f.is_manufacturer ? blank(f.factory_address_line) : null,
+          factory_district_code: f.is_manufacturer ? blank(f.factory_district_code) : null,
+          factory_pincode: f.is_manufacturer ? blank(f.factory_pincode) : null,
           contact_phone: blank(f.contact_phone),
           contact_email: blank(f.contact_email),
           // Only send documents that changed; the backend keeps the attached one otherwise.
@@ -215,7 +223,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
             </div>
           </Group>
 
-          <Group title="Address" hint="Where your business is">
+          <Group title="Corporate address" hint="Your registered office, where your business is run from">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Street address" required placeholder="Door no., street, area" className="sm:col-span-2" value={f.address_line} onChange={set("address_line")} error={fields.address_line} />
               <SelectField label="District" required value={f.district_code} onChange={set("district_code")} placeholder="Choose…" options={districtOptions} error={fields.district_code} />
@@ -230,6 +238,36 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
                 hint={vendor.postal_district && f.pincode === vendor.pincode ? `Post office district: ${vendor.postal_district}` : undefined}
               />
             </div>
+          </Group>
+
+          <Group title="Factory" hint="Only if you make the products you sell">
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-brand-600"
+                checked={f.is_manufacturer}
+                onChange={(e) => setF({ ...f, is_manufacturer: e.target.checked })}
+              />
+              <span>
+                <span className="block font-medium">I manufacture products</span>
+                <span className="text-micro text-muted">Add the address of your factory if it is different from your corporate address.</span>
+              </span>
+            </label>
+            {f.is_manufacturer && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Factory street address" required placeholder="Plot no., industrial area" className="sm:col-span-2" value={f.factory_address_line} onChange={set("factory_address_line")} error={fields.factory_address_line} />
+                <SelectField label="Factory district" required value={f.factory_district_code} onChange={set("factory_district_code")} placeholder="Choose…" options={districtOptions} error={fields.factory_district_code} />
+                <Field
+                  label="Factory pincode" required
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="500001"
+                  value={f.factory_pincode}
+                  onChange={(e) => setF({ ...f, factory_pincode: e.target.value.replace(/\D/g, "") })}
+                  error={fields.factory_pincode}
+                />
+              </div>
+            )}
           </Group>
 
           <Group title="Contact" hint="How Annadata and farmers reach you">
@@ -256,8 +294,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
 
 export function OfferingsStep({ vendor, options, onSaved, locked, onNext, onBack, nextLabel }: StepProps) {
   const [codes, setCodes] = useState<string[]>(vendor.capabilities.map((c) => c.code));
-  const [team, setTeam] = useState(vendor.labour_team_size?.toString() ?? "");
-  const { busy, error, fields, saved, run } = useSave(onSaved, onNext);
+  const { busy, error, saved, run } = useSave(onSaved, onNext);
   const groups = useMemo(() => {
     const out: Record<string, VendorOptions["capabilities"]> = {};
     for (const c of options.capabilities) (out[c.group] ??= []).push(c);
@@ -270,13 +307,13 @@ export function OfferingsStep({ vendor, options, onSaved, locked, onNext, onBack
     run(() =>
       api<Vendor>("/vendor/capabilities", {
         method: "PUT",
-        body: { codes, labour_team_size: codes.includes("labour") && team ? Number(team) : null },
+        body: { codes },
       }),
     );
   }
 
   return (
-    <Section title="What you offer" intro="Tick everything you sell or provide. Some need a licence; we'll ask for it in the Licences step.">
+    <Section title="What you offer" intro="Tick everything you sell to farmers. Licensed products need a licence, which we ask for in the Licences step. Organic and bio products need no licence; Annadata approves each product before farmers see it.">
       <form onSubmit={submit} className="space-y-6" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
         <fieldset disabled={locked} className="space-y-6">
@@ -304,17 +341,6 @@ export function OfferingsStep({ vendor, options, onSaved, locked, onNext, onBack
               </div>
             </div>
           ))}
-          {codes.includes("labour") && (
-            <Field
-              label="How many workers are in your labour team?" required
-              inputMode="numeric"
-              className="max-w-xs"
-              value={team}
-              onChange={(e) => setTeam(e.target.value.replace(/\D/g, ""))}
-              error={fields.labour_team_size}
-              hint={`${options.contract_labour_threshold} or more workers needs a contract labour licence.`}
-            />
-          )}
         </fieldset>
         <StepActions busy={busy} saved={saved} locked={locked} onBack={onBack} label={saveLabel({ onNext, nextLabel })} disabled={codes.length === 0} />
       </form>
@@ -374,7 +400,6 @@ export function AreasStep({ vendor, options, onSaved, locked, onNext, onBack, ne
 export function BankStep({ vendor, onSaved, locked, onNext, onBack }: StepProps) {
   const bank = vendor.bank_account;
   const [f, setF] = useState({ holder_name: bank?.holder_name ?? "", ifsc: bank?.ifsc ?? "", account_number: "", confirm: "" });
-  const [cheque, setCheque] = useState<DocumentRef | null>(bank?.cheque_document ?? null);
   const { busy, error, fields, saved, run } = useSave(onSaved);
   const [editing, setEditing] = useState(!bank);
   const mismatch = f.confirm.length > 0 && f.confirm !== f.account_number;
@@ -388,7 +413,6 @@ export function BankStep({ vendor, onSaved, locked, onNext, onBack }: StepProps)
           holder_name: f.holder_name,
           ifsc: f.ifsc,
           account_number: f.account_number,
-          cheque_document_id: cheque && cheque.id !== bank?.cheque_document?.id ? cheque.id : null,
         },
       });
       setEditing(false);
@@ -420,7 +444,6 @@ export function BankStep({ vendor, onSaved, locked, onNext, onBack }: StepProps)
               <dd>{bank.bank_name ? `${bank.bank_name}, ${bank.branch}` : "Couldn't look up (checked later)"}</dd>
             </div>
           </dl>
-          <DocumentField label="Cancelled cheque or bank passbook" kind="cancelled_cheque" value={bank.cheque_document ?? null} onChange={() => undefined} disabled />
           {!locked && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Change bank account
@@ -446,7 +469,6 @@ export function BankStep({ vendor, onSaved, locked, onNext, onBack }: StepProps)
               error={mismatch ? "The two numbers don't match" : undefined}
             />
           </div>
-          <DocumentField required label="Cancelled cheque or bank passbook" kind="cancelled_cheque" value={cheque} onChange={setCheque} />
           <StepActions
             busy={busy}
             onBack={bank ? () => setEditing(false) : onBack}
@@ -486,7 +508,10 @@ function LicenceForm({
     valid_until: initial?.valid_until ?? "",
   });
   const [doc, setDoc] = useState<DocumentRef | null>(initial?.document ?? null);
+  const [otherName, setOtherName] = useState(initial?.other_name ?? "");
+  const [report, setReport] = useState<DocumentRef | null>(initial?.test_report ?? null);
   const { busy, error, fields, run } = useSave(onDone);
+  const other = f.licence_type === "other";
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -495,6 +520,8 @@ function LicenceForm({
       issuing_authority: f.issuing_authority || null,
       valid_from: f.valid_from || null,
       document_id: doc && doc.id !== initial?.document?.id ? doc.id : null,
+      other_name: other ? otherName.trim() : null,
+      test_report_document_id: other && report && report.id !== initial?.test_report?.id ? report.id : null,
     };
     run(() =>
       initial
@@ -514,9 +541,20 @@ function LicenceForm({
           onChange={(e) => {
             setF({ ...f, licence_type: e.target.value });
             setDoc(null); // a copy belongs to one licence type
+            setReport(null);
           }}
           options={allowedTypes.map((t) => ({ value: t, label: options.licence_types[t] }))}
         />
+        {other && (
+          <Field
+            label="Name of the licence" required
+            placeholder="e.g. Bio-fertilizer production licence"
+            hint="A licence that isn't in the list"
+            value={otherName}
+            onChange={(e) => setOtherName(e.target.value)}
+            error={fields.other_name}
+          />
+        )}
         <Field label="Licence number" required value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} error={fields.number} />
         <Field label="Issued by" optional placeholder="e.g. Joint Director of Agriculture, Guntur" value={f.issuing_authority} onChange={(e) => setF({ ...f, issuing_authority: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
@@ -524,9 +562,11 @@ function LicenceForm({
           <Field label="Valid until" required type="date" value={f.valid_until} onChange={(e) => setF({ ...f, valid_until: e.target.value })} error={fields.valid_until} />
         </div>
       </div>
-      <DocumentField required label="Copy of the licence" kind={f.licence_type} value={doc} onChange={setDoc} />
+      <DocumentField required={!other} optional={other} label="Copy of the licence" kind={other ? "other_licence" : f.licence_type} value={doc} onChange={setDoc} />
+      {other && <DocumentField required label="Testing report" kind="test_report" value={report} onChange={setReport} />}
+      {other && fields.test_report_document_id && <p className="text-sm text-danger">Upload the testing report.</p>}
       <div className="flex gap-2">
-        <Button type="submit" loading={busy} disabled={!f.licence_type || !f.number || !f.valid_until}>
+        <Button type="submit" loading={busy} disabled={!f.licence_type || !f.number || !f.valid_until || (other && (otherName.trim().length < 2 || !report))}>
           {initial ? "Save licence" : "Add licence"}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
@@ -541,7 +581,7 @@ export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack 
   const [adding, setAdding] = useState<string | false>(false); // false, or the licence type being added ("" = any)
   const [editing, setEditing] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
-  const needed = vendor.missing.filter((m) => m.code.startsWith("licence"));
+  const needed = vendor.missing.filter((m) => m.code.startsWith("licence") || m.code.startsWith("test_report"));
   const allTypes = Object.keys(options.licence_types);
 
   async function remove(id: string) {
@@ -554,7 +594,7 @@ export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack 
   }
 
   return (
-    <Section title="Licences" intro="Licences needed for what you offer, with expiry dates. We remind you before they expire.">
+    <Section title="Licences" intro="Licences needed for what you offer, with expiry dates. We remind you before they expire. If your licence isn't in the list, choose Other licence and upload its testing report.">
       {needed.length > 0 && (
         <Alert kind="warning">
           <p className="font-medium">Still needed:</p>
@@ -562,7 +602,9 @@ export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack 
             {needed.map((m) => {
               const type = m.code.split(":")[1];
               const missingLicence = m.code.startsWith("licence:");
-              const existing = vendor.licences.find((l) => l.licence_type === type);
+              const existing = m.code.startsWith("test_report:")
+                ? vendor.licences.find((l) => l.id === type)
+                : vendor.licences.find((l) => l.licence_type === type);
               return (
                 <li key={m.code} className="flex flex-wrap items-center justify-between gap-2">
                   <span>{m.message}</span>
@@ -572,7 +614,7 @@ export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack 
                       className="h-8 text-micro"
                       onClick={() => (missingLicence || !existing ? setAdding(type) : setEditing(existing.id))}
                     >
-                      {missingLicence || !existing ? <><Plus className="size-3.5" /> Add this licence</> : <><Pencil className="size-3.5" /> Add the copy</>}
+                      {missingLicence || !existing ? <><Plus className="size-3.5" /> Add this licence</> : <><Pencil className="size-3.5" /> {m.code.startsWith("test_report:") ? "Add the testing report" : "Add the copy"}</>}
                     </Button>
                   )}
                 </li>
@@ -607,7 +649,8 @@ export function LicencesStep({ vendor, options, onSaved, locked, onNext, onBack 
                 </p>
                 <div className="mt-1.5 flex gap-2">
                   {l.expired ? <Badge tone="danger">Expired</Badge> : l.days_left <= 30 ? <Badge tone="warning">{l.days_left} days left</Badge> : <Badge tone="success">Valid</Badge>}
-                  {!l.document && <Badge tone="warning">Copy missing</Badge>}
+                  {l.licence_type !== "other" && !l.document && <Badge tone="warning">Copy missing</Badge>}
+                  {l.licence_type === "other" && !l.test_report && <Badge tone="warning">Testing report missing</Badge>}
                 </div>
               </div>
               {!locked && (

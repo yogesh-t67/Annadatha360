@@ -121,9 +121,9 @@ def test_request_rules(client, shop, register):
     res = client.post(ASK, headers=headers(vendor), json={"codes": ["tools"], "licences": [extra]})
     assert "licences.seed_licence" in res.json()["error"]["details"]  # not needed for tools
     res = client.post(ASK, headers=headers(vendor), json={"codes": ["labour"]})
-    assert "labour_team_size" in res.json()["error"]["details"]
-    res = client.post(ASK, headers=headers(vendor), json={"codes": ["labour"], "labour_team_size": 8})
-    assert res.status_code == 201 and res.json()["labour_team_size"] == 8
+    assert "codes" in res.json()["error"]["details"]  # labour teams are no longer offered
+    res = client.post(ASK, headers=headers(vendor), json={"codes": ["fertilizers_organic"]})
+    assert res.status_code == 201  # organic / bio: no licence to send
 
     _, draft = register("draft@vendor.test")
     res = client.post(ASK, headers=headers(draft), json={"codes": ["tools"]})

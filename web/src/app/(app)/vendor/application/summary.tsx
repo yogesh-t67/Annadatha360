@@ -125,10 +125,23 @@ export function ApplicationSummary({
             <Item label="Phone" value={vendor.contact_phone} />
             <Item label="Email" value={vendor.contact_email} />
             <Item
-              label="Address"
+              label="Corporate address"
               className="sm:col-span-2"
               value={[vendor.address_line, district?.name, vendor.pincode].filter(Boolean).join(", ")}
             />
+            {vendor.is_manufacturer && (
+              <Item
+                label="Factory address"
+                className="sm:col-span-2"
+                value={[
+                  vendor.factory_address_line,
+                  options.districts.find((d) => d.code === vendor.factory_district_code)?.name,
+                  vendor.factory_pincode,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              />
+            )}
           </dl>
           <Docs
             docs={[
@@ -158,9 +171,6 @@ export function ApplicationSummary({
                   <Chips items={names} />
                 </div>
               ))}
-              {vendor.labour_team_size ? (
-                <p className="text-sm text-muted">Labour team: {vendor.labour_team_size} workers</p>
-              ) : null}
             </div>
           ) : (
             <Empty>Nothing chosen.</Empty>
@@ -214,7 +224,6 @@ export function ApplicationSummary({
                 <Item label="IFSC" mono value={bank.ifsc} />
                 <Item label="Bank and branch" value={bank.bank_name ? `${bank.bank_name}, ${bank.branch}` : "Not looked up yet"} />
               </dl>
-              <Docs docs={[["Cancelled cheque", bank.cheque_document]]} />
             </>
           ) : (
             <Empty>No bank account added.</Empty>

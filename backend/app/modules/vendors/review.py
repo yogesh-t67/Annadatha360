@@ -87,13 +87,9 @@ def approve(
 
 def _relevant(missing_code: str, approved: set[str]) -> bool:
     """A missing licence only blocks approval if an approved offering needs it."""
-    if missing_code == "labour_team_size":
-        return "labour" in approved
     if not missing_code.startswith(("licence:", "licence_document:")):
         return missing_code != "capabilities"
     licence_type = missing_code.split(":", 1)[1]
-    if licence_type == "contract_labour_licence":
-        return "labour" in approved
     return any(licence_type in rules.CAPABILITIES[c].licences for c in approved)
 
 

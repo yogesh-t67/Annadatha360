@@ -70,6 +70,11 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
         district_code=vendor.district_code,
         pincode=vendor.pincode,
         postal_district=vendor.postal_district,
+        is_manufacturer=vendor.is_manufacturer,
+        factory_address_line=vendor.factory_address_line,
+        factory_state=vendor.factory_state,
+        factory_district_code=vendor.factory_district_code,
+        factory_pincode=vendor.factory_pincode,
         contact_phone=vendor.contact_phone,
         contact_email=vendor.contact_email,
         labour_team_size=vendor.labour_team_size,
@@ -82,6 +87,7 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
                 review_reason=c.review_reason,
             )
             for c in vendor.capabilities
+            if not rules.CAPABILITIES[c.code].retired
         ],
         service_areas=[
             AreaOut(
@@ -107,13 +113,15 @@ def vendor_out(db: Session, vendor: Vendor) -> VendorOut:
             LicenceOut(
                 id=lic.public_id,
                 licence_type=lic.licence_type,
-                licence_name=rules.LICENCE_TYPES.get(lic.licence_type, lic.licence_type),
+                licence_name=lic.other_name or rules.LICENCE_TYPES.get(lic.licence_type, lic.licence_type),
                 number=lic.number,
                 issuing_authority=lic.issuing_authority,
                 valid_from=lic.valid_from,
                 valid_until=lic.valid_until,
                 expired=lic.valid_until <= today,
                 document=ref(lic.document_id),
+                other_name=lic.other_name,
+                test_report=ref(lic.test_report_doc_id),
                 status=lic.status,
                 days_left=(lic.valid_until - today).days,
                 review_reason=lic.review_reason,
@@ -144,6 +152,7 @@ def vendor_options():
         "capabilities": [
             {"code": c.code, "name": c.name, "group": c.group, "licences": list(c.licences)}
             for c in rules.CAPABILITIES.values()
+            if not c.retired
         ],
         "licence_types": rules.LICENCE_TYPES,
         "contract_labour_threshold": rules.CONTRACT_LABOUR_THRESHOLD,
