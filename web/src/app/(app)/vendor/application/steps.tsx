@@ -140,7 +140,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 
 export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack, nextLabel }: StepProps) {
   const [f, setF] = useState({
-    kind: vendor.kind,
+    kind: "business" as const,
     trade_name: vendor.trade_name,
     legal_name: vendor.legal_name ?? "",
     business_type: vendor.business_type && vendor.business_type !== "individual" ? vendor.business_type : "",
@@ -155,7 +155,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
   const [gstDoc, setGstDoc] = useState<DocumentRef | null>(vendor.gst_certificate_document ?? null);
   const [panDoc, setPanDoc] = useState<DocumentRef | null>(vendor.pan_card_document ?? null);
   const { busy, error, fields, saved, run } = useSave(onSaved, onNext);
-  const business = f.kind === "business";
+  const business = true;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const blank = (v: string) => (v.trim() ? v.trim() : null);
 
@@ -195,32 +195,9 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
         {error && <Alert kind="error">{error}</Alert>}
         <fieldset disabled={locked} className="space-y-6">
           <Group title="Who you are">
-            <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-canvas p-1 sm:max-w-md">
-              {(
-                [
-                  ["business", "Business", "Shop or company with a GSTIN"],
-                  ["individual", "Individual", "PAN only, no GSTIN"],
-                ] as const
-              ).map(([value, title, note]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={f.kind === value}
-                  onClick={() => setF({ ...f, kind: value })}
-                  className={clsx(
-                    "rounded-md px-3 py-2 text-center transition",
-                    f.kind === value ? "bg-surface shadow-sm ring-1 ring-brand-600" : "text-muted hover:text-ink",
-                  )}
-                >
-                  <span className="block text-sm font-semibold">{title}</span>
-                  <span className="block text-micro text-muted">{note}</span>
-                </button>
-              ))}
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Shop name" required hint="Farmers see this name" value={f.trade_name} onChange={set("trade_name")} error={fields.trade_name} />
-              <Field required label={business ? "Legal name" : "Name as on PAN card"} hint={business ? "As on your GST certificate" : undefined} value={f.legal_name} onChange={set("legal_name")} error={fields.legal_name} />
+              <Field label="Business name" required hint="Farmers see this name" value={f.trade_name} onChange={set("trade_name")} error={fields.trade_name} />
+              <Field required label="Legal name" hint={business ? "As on your GST certificate" : undefined} value={f.legal_name} onChange={set("legal_name")} error={fields.legal_name} />
               {business && (
                 <SelectField
                   label="Business type" required
@@ -238,7 +215,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
             </div>
           </Group>
 
-          <Group title="Address" hint="Where your shop or business is">
+          <Group title="Address" hint="Where your business is">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Street address" required placeholder="Door no., street, area" className="sm:col-span-2" value={f.address_line} onChange={set("address_line")} error={fields.address_line} />
               <SelectField label="District" required value={f.district_code} onChange={set("district_code")} placeholder="Choose…" options={districtOptions} error={fields.district_code} />
@@ -258,7 +235,7 @@ export function BusinessStep({ vendor, options, onSaved, locked, onNext, onBack,
           <Group title="Contact" hint="How Annadata and farmers reach you">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Phone" required type="tel" placeholder="98765 43210" value={f.contact_phone} onChange={set("contact_phone")} error={fields.contact_phone} />
-              <Field label="Email" optional type="email" placeholder="shop@example.com" value={f.contact_email} onChange={set("contact_email")} error={fields.contact_email} />
+              <Field label="Email" optional type="email" placeholder="business@example.com" value={f.contact_email} onChange={set("contact_email")} error={fields.contact_email} />
             </div>
           </Group>
 
