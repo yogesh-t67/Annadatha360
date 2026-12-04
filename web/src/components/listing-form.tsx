@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 
-import { Alert, Button, Card, Field, SelectField, TextAreaField, RequiredNote } from "@/components/ui";
+import { Alert, Button, Card, Field, FieldLabel, SelectField, TextAreaField, RequiredNote } from "@/components/ui";
 import { api, ApiError, fetcher, type Schemas } from "@/lib/api";
 import { type CatalogOptions, type Listing, UNIT_LABELS } from "@/lib/catalog";
-import { mediaUrl, type VendorOptions } from "@/lib/vendor";
+import { DocumentField } from "@/components/document-field";
+import { type DocumentRef, mediaUrl, type VendorOptions } from "@/lib/vendor";
 
 type VariantRow = { id?: string; label: string; unit: string; sku: string; mrp: string; price: string; stock: string; capacity: string };
 
@@ -28,7 +29,13 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
   const [category, setCategory] = useState(listing?.category ?? options.categories[0]?.code ?? "");
   const cat = options.categories.find((c) => c.code === category);
   const [itemType, setItemType] = useState(listing?.item_type ?? "");
-  const [name, setName] = useState({ en: listing?.name.en ?? "", te: listing?.name.te ?? "", hi: listing?.name.hi ?? "" });
+  const [name, setName] = useState({ en: listing?.name.en ?? "", te: listing?.name.te ?? "", hi: listing?.name.hi ?? "" }); // te/hi are kept as they are, no longer asked
+  const [label, setLabel] = useState<{ key: string; url: string } | null>(listing?.label_image ?? null);
+  const [labelBusy, setLabelBusy] = useState(false);
+  const [licenceNo, setLicenceNo] = useState(listing?.product_licence_number ?? "");
+  const asDoc = (d: { id: string; filename: string } | null | undefined, kind: string): DocumentRef | null => (d ? { id: d.id, kind, filename: d.filename } : null);
+  const [approvalDoc, setApprovalDoc] = useState<DocumentRef | null>(asDoc(listing?.marketing_approval_document, "marketing_approval"));
+  const [qualityDoc, setQualityDoc] = useState<DocumentRef | null>(asDoc(listing?.quality_report_document, "quality_report"));
   const [description, setDescription] = useState(listing?.description.en ?? "");
   const [brand, setBrand] = useState(listing?.brand ?? "");
   const [attrs, setAttrs] = useState<Record<string, string>>(listing?.attributes ?? {});
@@ -53,6 +60,26 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
   const [fields, setFields] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const product = cat?.kind === "product";
+  const compliance = !!cat?.needs_compliance;
+
+  async function pickLabel(file: File | undefined) {
+    if (!file) return;
+    setError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setError("The label image is larger than 5 MB.");
+      return;
+    }
+    setLabelBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      setLabel(await api<{ key: string; url: string }>("/catalog/label-image", { form }));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Upload failed.");
+    } finally {
+      setLabelBusy(false);
+    }
+  }
 
   function changeCategory(code: string) {
     const next = options.categories.find((c) => c.code === code);
@@ -76,6 +103,10 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
       name: { en: name.en, te: name.te || null, hi: name.hi || null },
       description: { en: description || null },
       brand: brand || null,
+      label_image_key: product ? (label?.key ?? null) : null,
+      product_licence_number: compliance ? licenceNo || null : null,
+      marketing_approval_document_id: compliance && approvalDoc && approvalDoc.id !== listing?.marketing_approval_document?.id ? approvalDoc.id : null,
+      quality_report_document_id: compliance && qualityDoc && qualityDoc.id !== listing?.quality_report_document?.id ? qualityDoc.id : null,
       attributes: Object.fromEntries(Object.entries(attrs).filter(([, v]) => v.trim())),
       crop_codes: cropCodes,
       district_codes: everywhere ? null : districts,
@@ -121,7 +152,7 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
       {saved && <Alert kind="success">Saved.</Alert>}
 
       <Card className="space-y-4">
-        <h2 className="font-semibold">What it is</h2>
+        <h2 className="font-semibold">Product details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
             label="Category" required
@@ -142,14 +173,33 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
             />
           )}
           <Field label="Name (English)" required placeholder={product ? "e.g. BPT 5204 Paddy Seed" : "e.g. Tractor ploughing"} value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} error={fields["name.en"]} />
-          {product && <Field label="Brand" optional value={brand} onChange={(e) => setBrand(e.target.value)} />}
-          <Field label="Name in Telugu" optional lang="te" value={name.te} onChange={(e) => setName({ ...name, te: e.target.value })} />
-          <Field label="Name in Hindi" optional lang="hi" value={name.hi} onChange={(e) => setName({ ...name, hi: e.target.value })} />
+          {product && <Field label="Brand name" required value={brand} onChange={(e) => setBrand(e.target.value)} error={fields.brand} />}
+          {compliance && (
+            <Field label="Licence number of the product" required value={licenceNo} onChange={(e) => setLicenceNo(e.target.value)} error={fields.product_licence_number} />
+          )}
         </div>
+        {product && (
+          <div className="space-y-1.5">
+            <FieldLabel required>Product label image</FieldLabel>
+            <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-line p-3">
+              {label && (
+                // eslint-disable-next-line @next/next/no-img-element -- vendor photo served by our API
+                <img src={mediaUrl(label.url)} alt="Product label" className="size-20 rounded border border-line object-cover" />
+              )}
+              <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-canvas">
+                <ImagePlus className="size-4" aria-hidden />
+                {labelBusy ? "Uploading…" : label ? "Replace label image" : "Upload label image"}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => pickLabel(e.target.files?.[0])} />
+              </label>
+              <p className="text-micro text-muted">A clear photo of the label on the pack. Farmers see it. JPG, PNG or WebP, up to 5 MB.</p>
+            </div>
+            {fields.label_image_key && <p className="text-sm text-danger">{fields.label_image_key}</p>}
+          </div>
+        )}
         <TextAreaField label="Description" optional rows={3} value={description} onChange={(e) => setDescription(e.target.value)} hint="How to use, what's included, delivery area…" />
       </Card>
 
-      {cat && cat.attributes.length > 0 && (
+      {cat && (cat.attributes.length > 0 || compliance) && (
         <Card className="space-y-4">
           <h2 className="font-semibold">Details</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -165,6 +215,18 @@ export function ListingForm({ options, listing }: { options: CatalogOptions; lis
               />
             ))}
           </div>
+          {compliance && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <DocumentField required label={options.marketing_approval_name ?? "Marketing approval"} kind="marketing_approval" value={approvalDoc} onChange={setApprovalDoc} />
+                {fields.marketing_approval_document_id && <p className="mt-1 text-sm text-danger">{fields.marketing_approval_document_id}</p>}
+              </div>
+              <div>
+                <DocumentField required label="Quality report" kind="quality_report" value={qualityDoc} onChange={setQualityDoc} />
+                {fields.quality_report_document_id && <p className="mt-1 text-sm text-danger">{fields.quality_report_document_id}</p>}
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

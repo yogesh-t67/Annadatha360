@@ -310,3 +310,48 @@ def test_organic_products_always_wait_for_admin_approval(client, shop, db_sessio
     )  # even with approval switched off
     res = client.post(f"{API}/admin/catalog/listings/{listing['id']}/approve", headers=headers(admin))
     assert res.json()["visible_to_farmers"]
+
+
+def test_product_needs_brand_and_label_image(client, shop):
+    vendor, _ = shop
+    no_label = client.post(CAT, headers=headers(vendor), json=SEED | {"label_image_key": None})
+    assert no_label.status_code == 422 and "label_image_key" in no_label.json()["error"]["details"]
+    no_brand = client.post(CAT, headers=headers(vendor), json=SEED | {"brand": None})
+    assert "brand" in no_brand.json()["error"]["details"]
+    # drone spraying is a service: no brand, no label
+    assert client.post(CAT, headers=headers(vendor), json=DRONE).status_code == 201
+
+
+def test_licensed_seeds_need_licence_number_and_both_documents(client, shop):
+    vendor, _ = shop
+    label = client.post(
+        f"{API}/catalog/label-image", headers=headers(vendor), files={"file": ("l.png", PNG, "image/png")}
+    ).json()["key"]
+    bare = SEED | {"label_image_key": label}
+    details = client.post(CAT, headers=headers(vendor), json=bare).json()["error"]["details"]
+    assert {"product_licence_number", "marketing_approval_document_id", "quality_report_document_id"} <= set(details)
+
+
+def test_saved_product_shows_label_licence_and_documents(client, shop):
+    vendor, _ = shop
+    listing = client.post(CAT, headers=headers(vendor), json=SEED).json()
+    assert listing["label_image"]["url"].startswith("/api/v1/media/catalog/")
+    assert listing["product_licence_number"] == "LIC-1"
+    assert listing["marketing_approval_document"]["filename"] and listing["quality_report_document"]["filename"]
+    # Editing without sending the documents again keeps the ones on file
+    edit = client.put(
+        f"{CAT}/{listing['id']}",
+        headers=headers(vendor),
+        json=SEED | {"label_image_key": listing["label_image"]["key"], "product_licence_number": "LIC-2"},
+    ).json()
+    assert (
+        edit["product_licence_number"] == "LIC-2"
+        and edit["quality_report_document"]["id"] == listing["quality_report_document"]["id"]
+    )
+
+
+def test_options_name_the_marketing_approval_after_the_state(client, shop):
+    vendor, _ = shop
+    options = client.get(f"{API}/catalog/options", headers=headers(vendor)).json()
+    assert options["marketing_approval_name"] == "Andhra Pradesh marketing approval"  # the test vendor is in Guntur
+    assert {c["code"]: c["needs_compliance"] for c in options["categories"]}["seeds"] is True

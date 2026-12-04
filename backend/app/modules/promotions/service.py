@@ -555,7 +555,11 @@ def ad_page(db: Session, public_id: str, lang: str) -> AdPageOut:
     district = vendor_rules.DISTRICT_CODES.get(vendor.district_code, (None, None))[0] if vendor.district_code else None
     return AdPageOut(
         **_ad_fields(p, listing, vendor, lang),
-        images=[media_url(key) for key in listing.image_keys or []],
+        # The pack label photo comes last, so farmers can read what is on the label.
+        images=[
+            media_url(key)
+            for key in [*(listing.image_keys or []), *([listing.label_image_key] if listing.label_image_key else [])]
+        ],
         details=details,
         crop_codes=listing.crop_codes or [],
         packs=packs,

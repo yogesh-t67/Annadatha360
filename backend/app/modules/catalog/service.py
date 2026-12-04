@@ -9,8 +9,10 @@ from app.core.errors import AppError, not_found
 from app.core.security import utcnow
 from app.models import Crop
 from app.modules.catalog import rules
+from app.modules.catalog.media import LocalMedia
 from app.modules.catalog.models import CatalogListing, CatalogListingArea, CatalogVariant
 from app.modules.catalog.schemas import ListingIn
+from app.modules.documents.service import attach_to_vendor
 from app.modules.iam.deps import Principal
 from app.modules.vendors.licences import expired_licences_for
 from app.modules.vendors.models import Vendor
@@ -45,7 +47,9 @@ def get_own_listing(db: Session, vendor: Vendor, public_id: str) -> CatalogListi
     return listing
 
 
-def _check(db: Session, vendor: Vendor, body: ListingIn) -> tuple[str, list[str]]:
+def _check(
+    db: Session, vendor: Vendor, body: ListingIn, media: LocalMedia, listing: CatalogListing | None = None
+) -> tuple[str, list[str]]:
     """Validates the form; returns (kind, district codes)."""
     errors: dict[str, str] = {}
     if body.category not in approved_categories(vendor):
@@ -58,6 +62,21 @@ def _check(db: Session, vendor: Vendor, body: ListingIn) -> tuple[str, list[str]
             errors["item_type"] = "Products don't have an item type"
     elif body.item_type not in rules.ITEM_TYPES.get(body.category, {}):
         errors["item_type"] = "Choose what you are offering"
+
+    if kind == "product":
+        if len((body.brand or "").strip()) < 2:
+            errors["brand"] = "Brand name is required"
+        if not body.label_image_key and not (listing and listing.label_image_key):
+            errors["label_image_key"] = "Upload the product label image"
+        elif body.label_image_key and not _label_exists(media, body.label_image_key):
+            errors["label_image_key"] = "Upload the label image again"
+    if body.category in rules.COMPLIANCE_CATEGORIES:
+        if not (body.product_licence_number or "").strip():
+            errors["product_licence_number"] = "Licence number of the product is required"
+        if not body.marketing_approval_document_id and not (listing and listing.marketing_approval_doc_id):
+            errors["marketing_approval_document_id"] = "Upload the marketing approval document"
+        if not body.quality_report_document_id and not (listing and listing.quality_report_doc_id):
+            errors["quality_report_document_id"] = "Upload the quality report"
 
     allowed = {a.key: a for a in rules.ATTRIBUTES.get(body.category, ())}
     for key in body.attributes:
@@ -101,14 +120,26 @@ def _check(db: Session, vendor: Vendor, body: ListingIn) -> tuple[str, list[str]
     return kind, districts
 
 
+def _label_exists(media: LocalMedia, key: str) -> bool:
+    try:
+        return media.path(key).is_file()
+    except ValueError:
+        return False
+
+
 def _text(value) -> dict[str, str]:
     return {k: v.strip() for k, v in value.model_dump().items() if v and v.strip()}
 
 
 def save(
-    db: Session, principal: Principal, vendor: Vendor, body: ListingIn, listing: CatalogListing | None = None
+    db: Session,
+    principal: Principal,
+    vendor: Vendor,
+    body: ListingIn,
+    media: LocalMedia,
+    listing: CatalogListing | None = None,
 ) -> CatalogListing:
-    kind, districts = _check(db, vendor, body)
+    kind, districts = _check(db, vendor, body, media, listing)
     if listing is None:
         listing = CatalogListing(vendor_id=vendor.id, created_by_id=principal.user.id, image_keys=[])
         db.add(listing)
@@ -118,6 +149,18 @@ def save(
     listing.name = _text(body.name)
     listing.description = _text(body.description)
     listing.brand = (body.brand or "").strip() or None
+    if body.label_image_key:
+        listing.label_image_key = body.label_image_key
+    if body.category in rules.COMPLIANCE_CATEGORIES:
+        listing.product_licence_number = (body.product_licence_number or "").strip().upper()
+        if body.marketing_approval_document_id:
+            listing.marketing_approval_doc_id = attach_to_vendor(
+                db, principal, body.marketing_approval_document_id, "marketing_approval", vendor.id
+            ).id
+        if body.quality_report_document_id:
+            listing.quality_report_doc_id = attach_to_vendor(
+                db, principal, body.quality_report_document_id, "quality_report", vendor.id
+            ).id
     listing.attributes = {k: v.strip() for k, v in body.attributes.items() if v.strip()}
     listing.crop_codes = sorted(set(body.crop_codes))
     listing.enquiry_only = kind == "product" and max(v.price_paise for v in body.variants) > rules.ENQUIRY_ABOVE_PAISE

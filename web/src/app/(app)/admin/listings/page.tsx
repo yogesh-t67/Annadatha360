@@ -10,7 +10,7 @@ import { Dialog } from "@/components/dialog";
 import { Alert, Badge, Button, Card, PageTitle, SelectField, Spinner, TextAreaField } from "@/components/ui";
 import { api, ApiError, fetcher } from "@/lib/api";
 import { type AdminListing, type AdminVendorProducts, KIND_LABELS, priceRange, UNIT_LABELS } from "@/lib/catalog";
-import { mediaUrl, type VendorOptions } from "@/lib/vendor";
+import { mediaUrl, type VendorOptions, viewDocument } from "@/lib/vendor";
 
 type Show = "all" | "removed" | "pending";
 
@@ -252,6 +252,26 @@ function VendorProducts({ vendorId, initialShow }: { vendorId: string; initialSh
                     <p className="mt-0.5 text-micro text-muted">
                       {Object.entries(l.attributes).map(([k, v]) => `${k.replaceAll("_", " ")}: ${v}`).join(" · ")}
                     </p>
+                  )}
+                  {(l.product_licence_number || l.marketing_approval_document || l.quality_report_document || l.label_image) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro">
+                      {l.product_licence_number && <span className="text-muted">Licence no. <span className="font-mono text-ink">{l.product_licence_number}</span></span>}
+                      {l.label_image && (
+                        <a href={mediaUrl(l.label_image.url)} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                          Label image
+                        </a>
+                      )}
+                      {l.marketing_approval_document && (
+                        <button type="button" className="text-brand-700 hover:underline" onClick={() => viewDocument(l.marketing_approval_document!.id)}>
+                          Marketing approval
+                        </button>
+                      )}
+                      {l.quality_report_document && (
+                        <button type="button" className="text-brand-700 hover:underline" onClick={() => viewDocument(l.quality_report_document!.id)}>
+                          Quality report
+                        </button>
+                      )}
+                    </div>
                   )}
                   {l.hidden_reason && !l.visible_to_farmers && <p className="mt-1 text-micro text-muted">{l.hidden_reason}</p>}
                 </div>

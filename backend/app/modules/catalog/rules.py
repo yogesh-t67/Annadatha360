@@ -8,6 +8,10 @@ from app.modules.vendors.rules import CAPABILITIES
 KIND_BY_GROUP = {"products": "product", "rental": "rental", "services": "service", "labour": "labour"}
 
 
+# Licensed seeds, fertilizers and pesticides must show the product's licence number, the state marketing approval
+# and a quality report. Organic / bio products carry no licence, so they don't (Annadata approves each one instead).
+COMPLIANCE_CATEGORIES = frozenset({"seeds", "fertilizers", "pesticides"})
+
 LISTABLE = {code for code, c in CAPABILITIES.items() if c.group in KIND_BY_GROUP}
 
 

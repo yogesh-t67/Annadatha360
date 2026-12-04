@@ -15,6 +15,7 @@ from app.modules.catalog.models import CatalogListing, CatalogListingArea
 from app.modules.catalog.schemas import (
     AdminListingOut,
     AdminVendorProductsOut,
+    DocRefOut,
     ImageOut,
     ListingIn,
     ListingOut,
@@ -36,6 +37,10 @@ CatalogAdmin = Annotated[Principal, Depends(require(P.CATALOG_REVIEW))]
 Media = Annotated[LocalMedia, Depends(get_media)]
 
 
+def _doc(doc) -> DocRefOut | None:
+    return DocRefOut(id=doc.public_id, filename=doc.original_filename) if doc else None
+
+
 def listing_out(vendor: Vendor, listing: CatalogListing) -> ListingOut:
     item_types = rules.ITEM_TYPES.get(listing.category, {})
     return ListingOut(
@@ -52,6 +57,12 @@ def listing_out(vendor: Vendor, listing: CatalogListing) -> ListingOut:
         crop_codes=listing.crop_codes or [],
         district_codes=[a.district_code for a in listing.areas],
         images=[ImageOut(key=k, url=media_url(k)) for k in listing.image_keys or []],
+        label_image=ImageOut(key=listing.label_image_key, url=media_url(listing.label_image_key))
+        if listing.label_image_key
+        else None,
+        product_licence_number=listing.product_licence_number,
+        marketing_approval_document=_doc(listing.marketing_approval_doc),
+        quality_report_document=_doc(listing.quality_report_doc),
         variants=[
             VariantOut(
                 id=v.public_id,
@@ -103,10 +114,13 @@ def options(principal: Seller, db: DbSession):
                 "units": list(rules.UNITS[rules.kind_for(code)]),
                 "item_types": rules.ITEM_TYPES.get(code, {}),
                 "attributes": [a.__dict__ for a in rules.ATTRIBUTES.get(code, ())],
+                "needs_compliance": code in rules.COMPLIANCE_CATEGORIES,
             }
             for code in service.approved_categories(vendor)
         ],
         "district_codes": [a.district_code for a in vendor.service_areas],
+        # The approval document is the state's own, so it is named after the state the vendor does business in.
+        "marketing_approval_name": f"{'Telangana' if vendor.state == 'TG' else 'Andhra Pradesh'} marketing approval",
         "enquiry_above_paise": rules.ENQUIRY_ABOVE_PAISE,
         "requires_approval": get_settings().catalog_requires_approval,
     }
@@ -131,11 +145,24 @@ def my_listings(
 
 
 @router.post("/erp/catalog/listings", response_model=ListingOut, status_code=status.HTTP_201_CREATED)
-def create_listing(body: ListingIn, principal: Seller, db: DbSession, request: Request):
+def create_listing(body: ListingIn, principal: Seller, db: DbSession, media: Media, request: Request):
     vendor = service.selling_vendor(db, principal)
-    listing = service.save(db, principal, vendor, body)
+    listing = service.save(db, principal, vendor, body, media)
     db.flush()
     return _saved(db, principal, vendor, listing, request, "erp.catalog.create")
+
+
+@router.post("/erp/catalog/label-image", status_code=status.HTTP_201_CREATED)
+def upload_label_image(
+    principal: Seller,
+    db: DbSession,
+    media: Media,
+    file: Annotated[UploadFile, File(description="JPG, PNG or WebP photo of the product label")],
+):
+    """The label photo comes before the product exists; the form sends the returned key with the product."""
+    service.selling_vendor(db, principal)
+    key = media.save_image(file.file.read(get_settings().media_max_mb * 1024 * 1024 + 1))
+    return ImageOut(key=key, url=media_url(key))
 
 
 @router.get("/erp/catalog/listings/{listing_id}", response_model=ListingOut)
@@ -145,9 +172,9 @@ def get_listing(listing_id: str, principal: Seller, db: DbSession):
 
 
 @router.put("/erp/catalog/listings/{listing_id}", response_model=ListingOut)
-def update_listing(listing_id: str, body: ListingIn, principal: Seller, db: DbSession, request: Request):
+def update_listing(listing_id: str, body: ListingIn, principal: Seller, db: DbSession, media: Media, request: Request):
     vendor = service.selling_vendor(db, principal)
-    listing = service.save(db, principal, vendor, body, service.get_own_listing(db, vendor, listing_id))
+    listing = service.save(db, principal, vendor, body, media, service.get_own_listing(db, vendor, listing_id))
     return _saved(db, principal, vendor, listing, request, "erp.catalog.update")
 
 
@@ -199,6 +226,8 @@ def delete_listing(listing_id: str, principal: Seller, db: DbSession, media: Med
     db.commit()
     for key in keys:
         media.delete(key)
+    if listing.label_image_key:
+        media.delete(listing.label_image_key)
 
 
 @router.post(

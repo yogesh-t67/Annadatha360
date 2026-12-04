@@ -2,8 +2,16 @@
 
 import type { Schemas } from "./api";
 
-export type Listing = Schemas["ListingOut"];
-export type AdminListing = Schemas["AdminListingOut"];
+type Doc = { id: string; filename: string };
+/** The label photo, licence number and two documents are newer than the generated API types. */
+type Compliance = {
+  label_image?: { key: string; url: string } | null;
+  product_licence_number?: string | null;
+  marketing_approval_document?: Doc | null;
+  quality_report_document?: Doc | null;
+};
+export type Listing = Schemas["ListingOut"] & Compliance;
+export type AdminListing = Schemas["AdminListingOut"] & Compliance;
 
 /** One vendor on the admin Products page (GET /erp/admin/catalog/vendors). */
 export type AdminVendorProducts = {
@@ -25,7 +33,10 @@ export type CatalogOptions = {
     units: string[];
     item_types: Record<string, string>;
     attributes: { key: string; label: string; required: boolean }[];
+    needs_compliance?: boolean;
   }[];
+  /** Named after the vendor's state, e.g. "Telangana marketing approval". */
+  marketing_approval_name?: string;
   district_codes: string[];
   enquiry_above_paise: number;
   requires_approval: boolean;

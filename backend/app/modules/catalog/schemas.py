@@ -41,6 +41,10 @@ class ListingIn(BaseModel):
     attributes: dict[str, str] = Field(default_factory=dict, max_length=20)
     crop_codes: list[str] = Field(default_factory=list, max_length=30)
     district_codes: list[str] | None = Field(default=None, max_length=100)  # None: every district the vendor serves
+    label_image_key: str | None = Field(default=None, max_length=80)  # from POST /erp/catalog/label-image
+    product_licence_number: str | None = Field(default=None, max_length=60)
+    marketing_approval_document_id: str | None = Field(default=None, max_length=36)
+    quality_report_document_id: str | None = Field(default=None, max_length=36)
     variants: list[VariantIn] = Field(min_length=1, max_length=10)
 
 
@@ -61,6 +65,11 @@ class ImageOut(BaseModel):
     url: str
 
 
+class DocRefOut(BaseModel):
+    id: str
+    filename: str
+
+
 class ListingOut(BaseModel):
     id: str
     kind: str
@@ -75,6 +84,10 @@ class ListingOut(BaseModel):
     crop_codes: list[str]
     district_codes: list[str]
     images: list[ImageOut]
+    label_image: ImageOut | None = None
+    product_licence_number: str | None = None
+    marketing_approval_document: DocRefOut | None = None
+    quality_report_document: DocRefOut | None = None
     variants: list[VariantOut]
     enquiry_only: bool
     active: bool

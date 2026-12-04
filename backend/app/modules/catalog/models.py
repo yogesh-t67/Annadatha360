@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.i18n import LocalizedText
 from app.db.base import Base, JSONType, TimestampMixin
+from app.modules.documents.models import ErpDocument
 from app.modules.iam.models import new_public_id
 
 
@@ -30,6 +31,16 @@ class CatalogListing(TimestampMixin, Base):
     crop_codes: Mapped[list[str]] = mapped_column(JSONType, default=list)  # crops it's meant for; [] = any
     image_keys: Mapped[list[str]] = mapped_column(JSONType, default=list)  # public media, in display order
     enquiry_only: Mapped[bool] = mapped_column(Boolean, default=False)  # expensive: "Send enquiry", not "Buy"
+    # Products: the photo of the pack label (public, shown to farmers). Seeds, fertilizers and pesticides (licensed)
+    # also carry the product's licence number and two private documents Annadata checks when approving it.
+    label_image_key: Mapped[str | None] = mapped_column(String(80))
+    product_licence_number: Mapped[str | None] = mapped_column(String(60))
+    marketing_approval_doc_id: Mapped[int | None] = mapped_column(ForeignKey("erp_documents.id", ondelete="SET NULL"))
+    quality_report_doc_id: Mapped[int | None] = mapped_column(ForeignKey("erp_documents.id", ondelete="SET NULL"))
+    marketing_approval_doc: Mapped[ErpDocument | None] = relationship(
+        foreign_keys=[marketing_approval_doc_id], lazy="selectin"
+    )
+    quality_report_doc: Mapped[ErpDocument | None] = relationship(foreign_keys=[quality_report_doc_id], lazy="selectin")
 
     # Visibility. A listing reaches farmers only when all of these allow it (and the vendor is approved).
     active: Mapped[bool] = mapped_column(Boolean, default=True)  # vendor's own on/off switch

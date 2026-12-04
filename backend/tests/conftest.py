@@ -24,8 +24,10 @@ from app.jobs.create_erp_admin import create as create_super_admin
 from app.main import app
 from app.models import Crop, ProductCategory
 from app.modules.catalog.media import LocalMedia, get_media
+from app.modules.catalog.rules import COMPLIANCE_CATEGORIES, LISTABLE
 from app.modules.documents.storage import LocalEncryptedStorage, get_document_storage
 from app.modules.iam import service as iam_service
+from app.modules.vendors.rules import CAPABILITIES
 from app.modules.vendors.verification import get_lookups
 from app.services.email import get_email_sender
 from app.services.sms import get_sms_sender
@@ -72,6 +74,53 @@ def lookups():
     return FakeLookups()
 
 
+class _CompleteListings(TestClient):
+    """Products now need a label image and, for licensed seeds / fertilizers / pesticides, a licence number and two
+    documents. Tests that only care about something else post bare bodies; this fills the rest in. A test of the rules
+    themselves says what it means by sending "label_image_key" itself (None to leave it out)."""
+
+    _URL = re.compile(r"/catalog/listings(/[\w-]+)?$")
+
+    def request(self, method, url, **kw):
+        body = kw.get("json")
+        if (
+            method in ("POST", "PUT")
+            and isinstance(body, dict)
+            and body.get("category") in LISTABLE
+            and CAPABILITIES[body["category"]].group == "products"
+            and "label_image_key" not in body
+            and self._URL.search(str(url))
+        ):
+            headers = kw.get("headers")
+            png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+            label = super().request(
+                "POST", f"{API}/catalog/label-image", headers=headers, files={"file": ("l.png", png, "image/png")}
+            )
+            body = body | {
+                "label_image_key": label.json().get("key"),
+                "brand": body["brand"] if "brand" in body else "Test brand",
+            }
+            if body["category"] in COMPLIANCE_CATEGORIES:
+
+                def doc(kind):
+                    res = super(_CompleteListings, self).request(
+                        "POST",
+                        f"{API}/documents",
+                        headers=headers,
+                        data={"kind": kind},
+                        files={"file": ("f.pdf", b"%PDF-1.4 test", "application/pdf")},
+                    )
+                    return res.json().get("id")
+
+                body = body | {
+                    "product_licence_number": "LIC-1",
+                    "marketing_approval_document_id": doc("marketing_approval"),
+                    "quality_report_document_id": doc("quality_report"),
+                }
+            kw["json"] = body
+        return super().request(method, url, **kw)
+
+
 @pytest.fixture
 def client(db_session, sms, lookups):
     def _get_db():
@@ -84,7 +133,7 @@ def client(db_session, sms, lookups):
     app.dependency_overrides[get_db] = _get_db
     app.dependency_overrides[get_sms_sender] = lambda: sms
     app.dependency_overrides[get_lookups] = lambda: lookups
-    with TestClient(app, raise_server_exceptions=False) as c:
+    with _CompleteListings(app, raise_server_exceptions=False) as c:
         yield c
     app.dependency_overrides.clear()
 
