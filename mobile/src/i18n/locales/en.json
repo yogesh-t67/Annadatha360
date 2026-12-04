@@ -22,7 +22,8 @@
     "home": "Home",
     "ask": "Ask",
     "farm": "My Farm",
-    "services": "Services"
+    "services": "Services",
+    "mart": "AgriMart"
   },
   "welcome": {
     "brand": "Annadata 360",
@@ -793,5 +794,17 @@
     "closeTitle": "Stop selling this crop?",
     "closeBody": "Buyers will not see it any more. Waiting offers end.",
     "offerNotOpen": "This offer can't be answered any more."
+  },
+  "mart": {
+    "categories": {
+      "seeds": "Seeds",
+      "fertilizers": "Fertilizers",
+      "pesticides": "Pesticides",
+      "organic": "Organic",
+      "tools": "Tools",
+      "irrigation": "Irrigation",
+      "feed": "Animal feed",
+      "all": "See all"
+    }
   }
 }

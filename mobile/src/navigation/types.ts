@@ -62,8 +62,19 @@ export type AskStackParamList = { Voice: { question?: string; listen?: number } 
 export type FarmStackParamList = { MyFarm: undefined; FarmEdit: { farmId?: string } | undefined } & FeatureStackParamList;
 export type ServicesStackParamList = { Services: undefined } & FeatureStackParamList;
 
+/** AgriMart: its own stack inside the AgriMart tab. */
+export type MartStackParamList = {
+  MartHome: undefined;
+  MartList: { category: 'seeds' | 'fertilizers' | 'pesticides' | 'organic' | 'tools' | 'irrigation' | 'feed' | 'all' };
+  MartProduct: { id: number };
+  MartCart: undefined;
+  MartCheckout: undefined;
+  MartOrders: undefined;
+} & FeatureStackParamList;
+
 export type MainTabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
+  MartTab: NavigatorScreenParams<MartStackParamList> | undefined;
   AskTab: NavigatorScreenParams<AskStackParamList> | undefined;
   FarmTab: NavigatorScreenParams<FarmStackParamList> | undefined;
   ServicesTab: NavigatorScreenParams<ServicesStackParamList> | undefined;
@@ -75,4 +86,5 @@ export type AppRouteParamList = RootStackParamList &
   HomeStackParamList &
   AskStackParamList &
   FarmStackParamList &
-  ServicesStackParamList;
+  ServicesStackParamList &
+  MartStackParamList;

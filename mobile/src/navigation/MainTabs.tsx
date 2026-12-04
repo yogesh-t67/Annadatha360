@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Home, Mic, Sprout, Wrench } from 'lucide-react-native';
+import { Home, Mic, ShoppingBag, Sprout, Wrench } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { resolveFontFamily, theme } from '../theme';
@@ -13,6 +13,12 @@ import { VoiceAssistantScreen } from '../screens/main/VoiceAssistantScreen';
 import { MyFarmScreen } from '../screens/main/MyFarmScreen';
 import { FarmEditScreen } from '../screens/main/FarmEditScreen';
 import { ServicesScreen } from '../screens/main/ServicesScreen';
+import { MartHomeScreen } from '../screens/mart/MartHomeScreen';
+import { MartListScreen } from '../screens/mart/MartListScreen';
+import { MartProductScreen } from '../screens/mart/MartProductScreen';
+import { MartCartScreen } from '../screens/mart/MartCartScreen';
+import { MartCheckoutScreen } from '../screens/mart/MartCheckoutScreen';
+import { MartOrdersScreen } from '../screens/mart/MartOrdersScreen';
 import { CropDiagnosisScreen } from '../screens/features/CropDiagnosisScreen';
 import { WeatherScreen } from '../screens/features/WeatherScreen';
 import { IrrigationScreen } from '../screens/features/IrrigationScreen';
@@ -38,6 +44,7 @@ import {
   FeatureStackParamList,
   HomeStackParamList,
   MainTabParamList,
+  MartStackParamList,
   ServicesStackParamList,
 } from './types';
 
@@ -46,6 +53,7 @@ const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const AskStack = createNativeStackNavigator<AskStackParamList>();
 const FarmStack = createNativeStackNavigator<FarmStackParamList>();
 const ServicesStack = createNativeStackNavigator<ServicesStackParamList>();
+const MartStack = createNativeStackNavigator<MartStackParamList>();
 
 const featureScreens: { name: keyof FeatureStackParamList; component: React.ComponentType }[] = [
   { name: 'Diagnosis', component: CropDiagnosisScreen },
@@ -113,6 +121,20 @@ function ServicesStackNavigator() {
   );
 }
 
+function MartStackNavigator() {
+  return (
+    <MartStack.Navigator screenOptions={stackOptions}>
+      <MartStack.Screen name="MartHome" component={MartHomeScreen} />
+      <MartStack.Screen name="MartList" component={MartListScreen as React.ComponentType} />
+      <MartStack.Screen name="MartProduct" component={MartProductScreen as React.ComponentType} />
+      <MartStack.Screen name="MartCart" component={MartCartScreen} />
+      <MartStack.Screen name="MartCheckout" component={MartCheckoutScreen} />
+      <MartStack.Screen name="MartOrders" component={MartOrdersScreen} />
+      {featureRoutes(MartStack as unknown as AnyStack)}
+    </MartStack.Navigator>
+  );
+}
+
 function TabIcon({ icon: Icon, focused }: { icon: LucideIcon; focused: boolean }) {
   return (
     <View
@@ -132,6 +154,7 @@ function TabIcon({ icon: Icon, focused }: { icon: LucideIcon; focused: boolean }
 
 const tabs: { name: keyof MainTabParamList; component: React.ComponentType; icon: LucideIcon; label: string }[] = [
   { name: 'HomeTab', component: HomeStackNavigator, icon: Home, label: 'nav.home' },
+  { name: 'MartTab', component: MartStackNavigator, icon: ShoppingBag, label: 'nav.mart' },
   { name: 'AskTab', component: AskStackNavigator, icon: Mic, label: 'nav.ask' },
   { name: 'FarmTab', component: FarmStackNavigator, icon: Sprout, label: 'nav.farm' },
   { name: 'ServicesTab', component: ServicesStackNavigator, icon: Wrench, label: 'nav.services' },
