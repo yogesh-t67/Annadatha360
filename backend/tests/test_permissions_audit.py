@@ -1,4 +1,4 @@
-from app.modules.iam.permissions import P, ROLES, SUPER_ADMIN_ONLY
+from app.modules.iam.permissions import ROLES, SUPER_ADMIN_ONLY, P
 
 
 def test_super_admin_holds_every_staff_permission():
