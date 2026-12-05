@@ -5,7 +5,6 @@ import {
   BadgeCheck,
   BookOpenCheck,
   ClipboardList,
-  IdCard,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -47,7 +46,6 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/produce", label: "Mandi", icon: Wheat, permission: "produce.view" },
   { href: "/admin/rules", label: "Rule book", icon: BookOpenCheck, permission: "rules.manage" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
-  { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
   { href: "/admin/users", label: "Users", icon: Users, permission: "users.manage" },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, permission: "audit.view" },
 ];

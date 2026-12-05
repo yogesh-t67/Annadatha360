@@ -76,7 +76,7 @@ def browse(
     q: str | None = None,
     district: str | None = None,
     offset: int = 0,
-    limit: int = 50,
+    limit: int | None = 50,
 ) -> list[tuple[CatalogListing, Vendor]]:
     """Products a farmer can see and buy: live, approved vendor, licences valid, offered in their district."""
     query = (
@@ -103,7 +103,7 @@ def browse(
             for lst, v in rows
             if any(needle in n.lower() for n in lst.name.values()) or needle in (lst.brand or "").lower()
         ]
-    return rows[offset : offset + limit]
+    return rows[offset:] if limit is None else rows[offset : offset + limit]
 
 
 def get_product(db: Session, listing_public_id: str) -> tuple[CatalogListing, Vendor]:
@@ -117,7 +117,7 @@ def get_product(db: Session, listing_public_id: str) -> tuple[CatalogListing, Ve
     return row
 
 
-def product_out(listing: CatalogListing, vendor: Vendor, lang: str) -> MartProductOut:
+def product_out(listing: CatalogListing, vendor: Vendor, lang: str, badges: list[str] | None = None) -> MartProductOut:
     variants = [
         MartVariantOut(
             id=v.public_id,
@@ -159,6 +159,7 @@ def product_out(listing: CatalogListing, vendor: Vendor, lang: str) -> MartProdu
         has_quality_report=listing.quality_report_doc_id is not None,
         seller=vendor.trade_name,
         enquiry_only=listing.enquiry_only,
+        badges=badges or [],
     )
 
 

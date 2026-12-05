@@ -185,3 +185,48 @@ def test_stock_runs_low_and_out(client, listing, farmer):
     d = client.get(f"{API}/admin/mart/dashboard", headers=headers(admin)).json()
     assert d["stock"]["out"] == 1 and d["stock"]["low"] == 1 and d["stock"]["low_items"][0]["stock"] == 3
     assert client.get(f"{MART}/products/{made['id']}", headers=farmer).json()["variants"][0]["in_stock"] is False
+
+
+def test_ranking_follows_merchandising_and_badges(client, listing, farmer):
+    vendor, admin, made = listing
+    second = client.post(CAT, headers=headers(vendor), json=SEED | {"name": {"en": "Plain paddy seed"}}).json()
+    sort = lambda: [p["id"] for p in client.get(f"{MART}/products", headers=farmer).json()]
+    assert set(sort()) == {made["id"], second["id"]}
+    page = client.get(f"{API}/admin/mart/merchandising", headers=headers(admin)).json()
+    assert {r["listing_id"] for r in page["rows"]} == {made["id"], second["id"]} and page["rules"][0]["key"] == "sales"
+    assert all(len(r["parts"]) == 8 for r in page["rows"])
+    # feature the second product and give it a highlight: it comes first and carries the badge
+    res = client.put(
+        f"{API}/admin/mart/listings/{second['id']}/promotion",
+        headers=headers(admin),
+        json={"featured": True, "priority": 20, "highlight": "annadata_choice"},
+    )
+    assert res.status_code == 200 and res.json()["featured"] and "annadata_choice" in res.json()["badges"]
+    assert sort()[0] == second["id"]
+    home = client.get(f"{MART}/home", headers=farmer).json()
+    assert [p["id"] for p in home["featured"]] == [second["id"]]
+    assert "new" in home["new"][0]["badges"]
+    # demoting puts it last again; bad values are refused
+    client.put(
+        f"{API}/admin/mart/listings/{second['id']}/promotion",
+        headers=headers(admin),
+        json={"featured": False, "priority": -50},
+    )
+    assert sort()[-1] == second["id"]
+    bad = client.put(
+        f"{API}/admin/mart/listings/{second['id']}/promotion", headers=headers(admin), json={"priority": 99}
+    )
+    assert bad.status_code == 422
+    # price sort
+    cheap = client.get(f"{MART}/products", headers=farmer, params={"sort": "price_low"}).json()
+    assert cheap[0]["from_price"] <= cheap[-1]["from_price"]
+    # a vendor can't use the admin page
+    assert client.get(f"{API}/admin/mart/merchandising", headers=headers(vendor)).status_code == 403
+
+
+def test_best_seller_badge_needs_real_sales(client, listing, farmer):
+    vendor, admin, made = listing
+    paid = _order(client, farmer, made, qty=6)
+    _pay(client, farmer, paid["id"])
+    p = client.get(f"{MART}/products/{made['id']}", headers=farmer).json()
+    assert "best_seller" in p["badges"]

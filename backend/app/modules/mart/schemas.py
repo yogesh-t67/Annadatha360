@@ -40,6 +40,8 @@ class MartProductOut(BaseModel):
     has_quality_report: bool
     seller: str
     enquiry_only: bool  # too expensive to buy in the app: farmer sends an enquiry instead
+    # annadata_choice | festival_offer | best_seller | new | offer | organic (the app words each one)
+    badges: list[str] = []
 
 
 class MartCartQuantityIn(BaseModel):
@@ -210,3 +212,51 @@ class DashboardOut(BaseModel):
     stock: StockSummary
     stock_table: list[StockRow]  # every pack size: left, sold, revenue
     listings: ListingSummary
+
+
+# ---------- Home sections and merchandising ----------
+
+
+class MartHomeOut(BaseModel):
+    featured: list[MartProductOut]  # pinned by Annadata
+    best_sellers: list[MartProductOut]
+    new: list[MartProductOut]
+    offers: list[MartProductOut]
+    for_crop: list[MartProductOut]  # suits the farmer's main crop
+    crop: str | None
+
+
+class RankPart(BaseModel):
+    key: str
+    label: str
+    value: float
+    max: float
+
+
+class MerchRow(BaseModel):
+    listing_id: str
+    name: str
+    vendor_name: str
+    category: str
+    visible: bool  # farmers can see it now
+    hidden_reason: str | None
+    featured: bool
+    priority: int
+    highlight: str | None
+    score: float
+    parts: list[RankPart]
+    units_30d: int
+    stock: int
+    discount_percent: int
+    badges: list[str]
+
+
+class MerchOut(BaseModel):
+    rules: list[dict]  # how the ranking works, in words, for the admin page
+    rows: list[MerchRow]
+
+
+class PromotionIn(BaseModel):
+    featured: bool = False
+    priority: int = Field(default=0, ge=-50, le=50)
+    highlight: str | None = Field(default=None, pattern="^(annadata_choice|festival_offer)$")

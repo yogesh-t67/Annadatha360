@@ -42,6 +42,11 @@ class CatalogListing(TimestampMixin, Base):
     )
     quality_report_doc: Mapped[ErpDocument | None] = relationship(foreign_keys=[quality_report_doc_id], lazy="selectin")
 
+    # AgriMart merchandising (set by Annadata): pinned to the top, a manual push or demotion, and a highlight badge.
+    featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    priority: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # -50..+50
+    highlight: Mapped[str | None] = mapped_column(String(20))  # annadata_choice | festival_offer
+
     # Visibility. A listing reaches farmers only when all of these allow it (and the vendor is approved).
     active: Mapped[bool] = mapped_column(Boolean, default=True)  # vendor's own on/off switch
     approval_status: Mapped[str] = mapped_column(String(10), default="live")  # live | pending (if approval is on)

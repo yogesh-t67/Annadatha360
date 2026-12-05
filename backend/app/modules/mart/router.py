@@ -16,16 +16,21 @@ from app.modules.audit.service import record
 from app.modules.catalog.models import CatalogListing, CatalogVariant
 from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
-from app.modules.mart import service, stats
+from app.modules.mart import rank, service, stats
 from app.modules.mart.schemas import (
     DashboardOut,
     FulfilItemIn,
     MartCartOut,
     MartCartQuantityIn,
+    MartHomeOut,
     MartOrderItemOut,
     MartOrderOut,
     MartOrderPage,
     MartProductOut,
+    MerchOut,
+    MerchRow,
+    PromotionIn,
+    RankPart,
 )
 from app.modules.vendors.models import Vendor
 from app.modules.vendors.rules import DISTRICT_CODES
@@ -44,6 +49,9 @@ def _mask(phone: str) -> str:
 # ---------- Farmers ----------
 
 
+SORTS = "^(relevance|price_low|price_high|new|best_selling)$"
+
+
 @router.get("/mart/products", response_model=list[MartProductOut])
 def products(
     farmer: CurrentFarmer,
@@ -52,19 +60,56 @@ def products(
     crop: Annotated[str | None, Query(max_length=30)] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     district: Annotated[str | None, Query(max_length=60)] = None,
+    sort: Annotated[str, Query(pattern=SORTS)] = "relevance",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
-    """Products on sale where the farmer is (their district, unless another is asked for)."""
+    """Products on sale where the farmer is (their district, unless another is asked for), best first."""
     where = district or service.district_of(farmer)
-    rows = service.browse(db, category=category, crop=crop, q=q, district=where, offset=offset, limit=limit)
-    return [service.product_out(listing, vendor, farmer.preferred_language) for listing, vendor in rows]
+    rows = service.browse(db, category=category, crop=crop, q=q, district=where, limit=None)
+    ranks = rank.rank_all(db, [lst for lst, _ in rows], crop=crop)
+    key = {
+        "relevance": lambda r: -ranks[r[0].id].score,
+        "price_low": lambda r: min((v.price_paise for v in r[0].variants), default=0),
+        "price_high": lambda r: -max((v.price_paise for v in r[0].variants), default=0),
+        "new": lambda r: -(r[0].created_at.timestamp() if r[0].created_at else 0),
+        "best_selling": lambda r: -ranks[r[0].id].units_30d,
+    }[sort]
+    rows.sort(key=key)
+    return [
+        service.product_out(lst, v, farmer.preferred_language, ranks[lst.id].badges)
+        for lst, v in rows[offset : offset + limit]
+    ]
+
+
+@router.get("/mart/home", response_model=MartHomeOut)
+def mart_home(farmer: CurrentFarmer, db: DbSession, limit: Annotated[int, Query(ge=1, le=30)] = 10):
+    """AgriMart front page: what Annadata pinned, what sells, what is new, offers, and what suits the farmer."""
+    rows = service.browse(db, district=service.district_of(farmer), limit=None)
+    crop = farmer.primary_crop_code
+    ranks = rank.rank_all(db, [lst for lst, _ in rows], crop=crop)
+    ordered = sorted(rows, key=lambda r: -ranks[r[0].id].score)
+
+    def pick(test, order=None):
+        chosen = [r for r in (order or ordered) if test(r[0], ranks[r[0].id])][:limit]
+        return [service.product_out(lst, v, farmer.preferred_language, ranks[lst.id].badges) for lst, v in chosen]
+
+    by_sales = sorted(rows, key=lambda r: -ranks[r[0].id].units_30d)
+    return MartHomeOut(
+        featured=pick(lambda lst, _r: lst.featured),
+        best_sellers=pick(lambda _l, r: "best_seller" in r.badges, by_sales),
+        new=pick(lambda _l, r: "new" in r.badges),
+        offers=pick(lambda _l, r: "offer" in r.badges),
+        for_crop=pick(lambda lst, _r: bool(crop) and (not lst.crop_codes or crop in lst.crop_codes)),
+        crop=crop,
+    )
 
 
 @router.get("/mart/products/{listing_id}", response_model=MartProductOut)
 def product(listing_id: str, farmer: CurrentFarmer, db: DbSession):
     listing, vendor = service.get_product(db, listing_id)
-    return service.product_out(listing, vendor, farmer.preferred_language)
+    badges = rank.rank_all(db, [listing])[listing.id].badges
+    return service.product_out(listing, vendor, farmer.preferred_language, badges)
 
 
 @router.get("/mart/cart", response_model=MartCartOut)
@@ -292,3 +337,118 @@ def admin_dashboard(
             raise not_found("vendor")
         vendor_id = row.id
     return stats.dashboard(db, vendor_id=vendor_id, days=days, district=district, category=category)
+
+
+# Annadata: which products come first
+
+
+@router.get("/erp/admin/mart/merchandising", response_model=MerchOut)
+def merchandising(
+    principal: MartAdmin,
+    db: DbSession,
+    vendor: Annotated[str | None, Query(max_length=36)] = None,
+    category: Annotated[str | None, Query(max_length=30)] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+):
+    """Every product with its ranking score and why: the page where Annadata features, pushes or demotes products."""
+    from app.modules.catalog import service as catalog_service
+
+    query = (
+        select(CatalogListing, Vendor)
+        .join(Vendor, Vendor.id == CatalogListing.vendor_id)
+        .where(CatalogListing.kind == "product", CatalogListing.deleted_at.is_(None))
+    )
+    if vendor:
+        query = query.where(Vendor.public_id == vendor)
+    if category:
+        query = query.where(CatalogListing.category.in_((category, f"{category}_organic")))
+    rows = list(db.execute(query))
+    if q:
+        term = q.strip().lower()
+        rows = [
+            (lst, v)
+            for lst, v in rows
+            if any(term in n.lower() for n in lst.name.values()) or term in (lst.brand or "").lower()
+        ]
+    ranks = rank.rank_all(db, [lst for lst, _ in rows])
+    labels = {r["key"]: r for r in rank.RULES}
+    out = []
+    for lst, v in sorted(rows, key=lambda r: -ranks[r[0].id].score)[:limit]:
+        r = ranks[lst.id]
+        out.append(
+            MerchRow(
+                listing_id=lst.public_id,
+                name=(lst.name or {}).get("en") or next(iter((lst.name or {"": ""}).values())),
+                vendor_name=v.trade_name,
+                category=service.base_category(lst.category),
+                visible=catalog_service.is_visible(v, lst),
+                hidden_reason=catalog_service.hidden_reason(v, lst),
+                featured=lst.featured,
+                priority=lst.priority,
+                highlight=lst.highlight,
+                score=r.score,
+                parts=[
+                    RankPart(key=k, label=labels[k]["label"], value=val, max=labels[k]["max"])
+                    for k, val in r.parts.items()
+                ],
+                units_30d=r.units_30d,
+                stock=sum(x.stock_qty or 0 for x in lst.variants),
+                discount_percent=rank._discount(lst),
+                badges=r.badges,
+            )
+        )
+    return MerchOut(rules=rank.RULES, rows=out)
+
+
+@router.put("/erp/admin/mart/listings/{listing_id}/promotion", response_model=MerchRow)
+def set_promotion(listing_id: str, body: PromotionIn, principal: MartAdmin, db: DbSession, request: Request):
+    from app.modules.catalog import service as catalog_service
+
+    row = db.execute(
+        select(CatalogListing, Vendor)
+        .join(Vendor, Vendor.id == CatalogListing.vendor_id)
+        .where(
+            CatalogListing.public_id == listing_id,
+            CatalogListing.kind == "product",
+            CatalogListing.deleted_at.is_(None),
+        )
+    ).first()
+    if row is None:
+        raise not_found("product")
+    lst, v = row
+    lst.featured, lst.priority, lst.highlight = body.featured, body.priority, body.highlight
+    record(
+        db,
+        "erp.mart.promotion",
+        "catalog_listing",
+        lst.id,
+        actor_id=principal.user.id,
+        request=request,
+        featured=body.featured,
+        priority=body.priority,
+        highlight=body.highlight,
+    )
+    db.commit()
+    db.refresh(lst)
+    r = rank.rank_all(db, [lst])[lst.id]
+    labels = {x["key"]: x for x in rank.RULES}
+    return MerchRow(
+        listing_id=lst.public_id,
+        name=(lst.name or {}).get("en") or "",
+        vendor_name=v.trade_name,
+        category=service.base_category(lst.category),
+        visible=catalog_service.is_visible(v, lst),
+        hidden_reason=catalog_service.hidden_reason(v, lst),
+        featured=lst.featured,
+        priority=lst.priority,
+        highlight=lst.highlight,
+        score=r.score,
+        parts=[
+            RankPart(key=k, label=labels[k]["label"], value=val, max=labels[k]["max"]) for k, val in r.parts.items()
+        ],
+        units_30d=r.units_30d,
+        stock=sum(x.stock_qty or 0 for x in lst.variants),
+        discount_percent=rank._discount(lst),
+        badges=r.badges,
+    )
