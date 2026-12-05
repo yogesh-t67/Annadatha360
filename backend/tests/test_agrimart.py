@@ -66,6 +66,7 @@ def test_cart_checks_stock(client, listing, farmer):
     _, _, made = listing
     ok = client.put(f"{MART}/cart/items/{_variant(made)}", headers=farmer, json={"quantity": 3}).json()
     assert ok["item_count"] == 3 and ok["total"] == 2970.0 and ok["items"][0]["available"]
+    assert ok["delivery_fee"] == 10.0 and ok["payable"] == 2980.0
     too_many = client.put(f"{MART}/cart/items/{_variant(made)}", headers=farmer, json={"quantity": 41})
     assert too_many.status_code == 409 and too_many.json()["error"]["code"] == "insufficient_stock"
     assert client.delete(f"{MART}/cart/items/{_variant(made)}", headers=farmer).json()["items"] == []
@@ -74,7 +75,12 @@ def test_cart_checks_stock(client, listing, farmer):
 def test_order_takes_stock_and_cancel_gives_it_back(client, listing, farmer):
     vendor, _, made = listing
     order = _order(client, farmer, made, qty=5)
-    assert order["status"] == "pending_payment" and order["items"][0]["variant_id"] and order["total"] == 4950.0
+    assert (
+        order["status"] == "pending_payment"
+        and order["items"][0]["variant_id"]
+        and order["total"] == 4960.0
+        and order["delivery_fee"] == 10.0
+    )
     stock = lambda: client.get(f"{CAT}/{made['id']}", headers=headers(vendor)).json()["variants"][0]["stock_qty"]
     assert stock() == 35  # 40 - 5
     assert client.get(f"{MART}/cart", headers=farmer).json()["items"] == []
@@ -194,7 +200,7 @@ def test_ranking_follows_merchandising_and_badges(client, listing, farmer):
     assert set(sort()) == {made["id"], second["id"]}
     page = client.get(f"{API}/admin/mart/merchandising", headers=headers(admin)).json()
     assert {r["listing_id"] for r in page["rows"]} == {made["id"], second["id"]} and page["rules"][0]["key"] == "sales"
-    assert all(len(r["parts"]) == 8 for r in page["rows"])
+    assert all(len(r["parts"]) == 9 for r in page["rows"])
     # feature the second product and give it a highlight: it comes first and carries the badge
     res = client.put(
         f"{API}/admin/mart/listings/{second['id']}/promotion",
@@ -230,3 +236,25 @@ def test_best_seller_badge_needs_real_sales(client, listing, farmer):
     _pay(client, farmer, paid["id"])
     p = client.get(f"{MART}/products/{made['id']}", headers=farmer).json()
     assert "best_seller" in p["badges"]
+
+
+def test_annadata_own_store_ranks_higher(client, listing, farmer):
+    vendor, admin, made = listing
+    other = client.post(CAT, headers=headers(vendor), json=SEED | {"name": {"en": "Other seed"}}).json()
+    page = client.get(f"{API}/admin/mart/merchandising", headers=headers(admin)).json()
+    row = page["rows"][0]
+    assert row["vendor_annadata"] is False and next(p for p in row["parts"] if p["key"] == "house")["value"] == 0
+    res = client.put(
+        f"{API}/admin/mart/vendors/{row['vendor_id']}/annadata", headers=headers(admin), json={"value": True}
+    )
+    assert res.json()["is_annadata"] is True
+    page = client.get(f"{API}/admin/mart/merchandising", headers=headers(admin)).json()
+    assert all(next(p for p in r["parts"] if p["key"] == "house")["value"] == 20 for r in page["rows"])
+    assert {r["listing_id"] for r in page["rows"]} == {made["id"], other["id"]}
+    # only staff can do it
+    assert (
+        client.put(
+            f"{API}/admin/mart/vendors/{row['vendor_id']}/annadata", headers=headers(vendor), json={"value": False}
+        ).status_code
+        == 403
+    )

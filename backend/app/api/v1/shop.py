@@ -84,8 +84,9 @@ def order_out(o: Order, lang: str) -> OrderOut:
             for i in o.items
         ],
         total=_rupees(o.total_paise),
+        delivery_fee=_rupees(o.delivery_fee_paise),
         mrp_total=_rupees(o.mrp_total_paise),
-        savings=_rupees(o.mrp_total_paise - o.total_paise),
+        savings=_rupees(o.mrp_total_paise - (o.total_paise - o.delivery_fee_paise)),
         delivery_address=o.delivery_address,
         payment=PaymentInfo(
             provider=o.payment_provider,

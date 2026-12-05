@@ -213,6 +213,10 @@ def cart_items(db: Session, farmer_id: int) -> list[MartCartItem]:
     return list(db.scalars(select(MartCartItem).where(MartCartItem.farmer_id == farmer_id).order_by(MartCartItem.id)))
 
 
+def delivery_fee_paise() -> int:
+    return max(0, get_settings().mart_delivery_fee_rupees) * 100
+
+
 def cart_out(db: Session, farmer: Farmer) -> MartCartOut:
     lines = []
     for item in cart_items(db, farmer.id):
@@ -250,6 +254,8 @@ def cart_out(db: Session, farmer: Farmer) -> MartCartOut:
         total=total,
         mrp_total=mrp_total,
         savings=max(0.0, mrp_total - total),
+        delivery_fee=_rupees(delivery_fee_paise()) if lines else 0.0,
+        payable=total + (_rupees(delivery_fee_paise()) if lines else 0.0),
     )
 
 
@@ -292,6 +298,7 @@ def place_order(
     if problems:
         raise AppError(409, "cart_unavailable", "Some items can't be delivered or are no longer sold", problems)
 
+    fee = delivery_fee_paise()
     cod = payment_method == "cod"
     if cod:
         settings = get_settings()
@@ -316,7 +323,8 @@ def place_order(
     order = Order(
         farmer_id=farmer.id,
         status=shop.COD_CONFIRMED if cod else shop.PENDING,
-        total_paise=total,
+        total_paise=total + fee,
+        delivery_fee_paise=fee,
         mrp_total_paise=sum(
             (item.variant.mrp_paise or item.variant.price_paise) * item.quantity for item, _, _ in checked
         ),

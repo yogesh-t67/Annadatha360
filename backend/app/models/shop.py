@@ -63,6 +63,8 @@ class Order(TimestampMixin, Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where it is delivered (a rules.DISTRICT_CODES code), for sales by district. Set on AgriMart orders.
     district_code: Mapped[str | None] = mapped_column(String(60), index=True)
+    # Flat delivery charge, already inside total_paise (AgriMart orders only; the shop's older orders have 0).
+    delivery_fee_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.id"

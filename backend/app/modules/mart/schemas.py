@@ -67,9 +67,11 @@ class MartCartLineOut(BaseModel):
 class MartCartOut(BaseModel):
     items: list[MartCartLineOut]
     item_count: int
-    total: float
+    total: float  # the items
     mrp_total: float
     savings: float
+    delivery_fee: float  # flat, per order; 0 for an empty cart
+    payable: float  # items plus delivery: what the farmer pays
 
 
 # ---------- Vendor and Admin: orders ----------
@@ -104,7 +106,8 @@ class MartOrderOut(BaseModel):
     payment_method: str  # online | cod
     paid_at: datetime | None
     created_at: datetime
-    total: float  # the whole order; vendors see only `vendor_total`
+    total: float  # the whole order, delivery included; vendors see only `vendor_total`
+    delivery_fee: float = 0
     vendor_total: float | None = None  # this vendor's share, on the vendor's orders
     farmer_name: str | None
     farmer_phone: str  # masked for Admin, full for the vendor delivering it and the Super Admin
@@ -236,7 +239,9 @@ class RankPart(BaseModel):
 class MerchRow(BaseModel):
     listing_id: str
     name: str
+    vendor_id: str
     vendor_name: str
+    vendor_annadata: bool  # the vendor is Annadata's own store (ranked higher)
     category: str
     visible: bool  # farmers can see it now
     hidden_reason: str | None
@@ -260,3 +265,7 @@ class PromotionIn(BaseModel):
     featured: bool = False
     priority: int = Field(default=0, ge=-50, le=50)
     highlight: str | None = Field(default=None, pattern="^(annadata_choice|festival_offer)$")
+
+
+class AnnadataVendorIn(BaseModel):
+    value: bool

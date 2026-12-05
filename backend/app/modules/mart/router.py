@@ -18,6 +18,7 @@ from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
 from app.modules.mart import rank, service, stats
 from app.modules.mart.schemas import (
+    AnnadataVendorIn,
     DashboardOut,
     FulfilItemIn,
     MartCartOut,
@@ -185,6 +186,7 @@ def _order_view(db, order: Order, *, vendor_id: int | None, full_phone: bool) ->
         paid_at=order.paid_at,
         created_at=order.created_at,
         total=order.total_paise / 100,
+        delivery_fee=order.delivery_fee_paise / 100,
         vendor_total=sum(i.line_total for i in items) if vendor_id is not None else None,
         farmer_name=(order.delivery_address or {}).get("name") or (farmer.name if farmer else None),
         farmer_phone=phone if full_phone else _mask(phone),
@@ -380,6 +382,8 @@ def merchandising(
             MerchRow(
                 listing_id=lst.public_id,
                 name=(lst.name or {}).get("en") or next(iter((lst.name or {"": ""}).values())),
+                vendor_id=v.public_id,
+                vendor_annadata=v.is_annadata,
                 vendor_name=v.trade_name,
                 category=service.base_category(lst.category),
                 visible=catalog_service.is_visible(v, lst),
@@ -436,6 +440,8 @@ def set_promotion(listing_id: str, body: PromotionIn, principal: MartAdmin, db: 
     return MerchRow(
         listing_id=lst.public_id,
         name=(lst.name or {}).get("en") or "",
+        vendor_id=v.public_id,
+        vendor_annadata=v.is_annadata,
         vendor_name=v.trade_name,
         category=service.base_category(lst.category),
         visible=catalog_service.is_visible(v, lst),
@@ -452,3 +458,23 @@ def set_promotion(listing_id: str, body: PromotionIn, principal: MartAdmin, db: 
         discount_percent=rank._discount(lst),
         badges=r.badges,
     )
+
+
+@router.put("/erp/admin/mart/vendors/{vendor_id}/annadata")
+def set_annadata_vendor(vendor_id: str, body: AnnadataVendorIn, principal: MartAdmin, db: DbSession, request: Request):
+    """Marks a vendor as Annadata's own store, so its products rank higher in AgriMart (or takes the mark off)."""
+    vendor = db.scalar(select(Vendor).where(Vendor.public_id == vendor_id, Vendor.deleted_at.is_(None)))
+    if vendor is None:
+        raise not_found("vendor")
+    vendor.is_annadata = body.value
+    record(
+        db,
+        "erp.mart.annadata_vendor",
+        "vendor",
+        vendor.id,
+        actor_id=principal.user.id,
+        request=request,
+        value=body.value,
+    )
+    db.commit()
+    return {"vendor_id": vendor.public_id, "name": vendor.trade_name, "is_annadata": vendor.is_annadata}

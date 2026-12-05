@@ -9,6 +9,7 @@ Rules (weights are the maximum each part can add):
   Complete     up to 15   label image 5, photos 3, description 2, licence and documents 5
   New          5          listed in the last 14 days
   Crop match   10         only when the farmer is browsing for a crop the product suits
+  Annadata     20         the product belongs to Annadata's own store (a vendor Annadata marks as its own)
   Featured     30         switched on by Annadata
   Priority     -50..+50   Annadata's manual push or demotion
 """
@@ -25,6 +26,7 @@ from app.models import Order, OrderItem
 from app.modules.catalog import rules as catalog_rules
 from app.modules.catalog.models import CatalogListing
 from app.modules.mart.service import SOLD, base_category
+from app.modules.vendors.models import Vendor
 
 RULES = [
     {
@@ -43,6 +45,12 @@ RULES = [
     },
     {"key": "fresh", "label": "New", "max": 5, "help": "Listed in the last 14 days."},
     {"key": "crop", "label": "Crop match", "max": 10, "help": "Suits the crop the farmer is shopping for."},
+    {
+        "key": "house",
+        "label": "Annadata's own store",
+        "max": 20,
+        "help": "Products sold by Annadata's own vendor account rank higher.",
+    },
     {"key": "featured", "label": "Featured by Annadata", "max": 30, "help": "Switched on in Merchandising."},
     {
         "key": "priority",
@@ -92,6 +100,7 @@ def _discount(listing: CatalogListing) -> int:
 def rank_all(db: Session, listings: list[CatalogListing], crop: str | None = None) -> dict[int, Rank]:
     units = sold_units_30d(db)
     now = utcnow()
+    house = set(db.scalars(select(Vendor.id).where(Vendor.is_annadata.is_(True))))
     out: dict[int, Rank] = {}
     for listing in listings:
         u = units.get(listing.id, 0)
@@ -121,6 +130,7 @@ def rank_all(db: Session, listings: list[CatalogListing], crop: str | None = Non
             "complete": float(complete),
             "fresh": 5.0 if fresh else 0.0,
             "crop": 10.0 if crop and crop in (listing.crop_codes or []) else 0.0,
+            "house": 20.0 if listing.vendor_id in house else 0.0,
             "featured": 30.0 if listing.featured else 0.0,
             "priority": float(max(-50, min(50, listing.priority or 0))),
         }

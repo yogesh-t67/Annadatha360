@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     order_payment_window_minutes: int = 30  # unpaid orders are cancelled and stock released after this
     cod_enabled: bool = False  # cash on delivery
     cod_max_order_rupees: int = 5000  # COD orders above this must pay online
+    # AgriMart delivery: a small flat fee per order while the store is in testing (0 = free delivery).
+    mart_delivery_fee_rupees: int = 10
 
     # --- ERP (vendor portal + admin web app) ---
     # Fernet key for secrets stored in the database (authenticator keys, later bank account numbers). Generate with:

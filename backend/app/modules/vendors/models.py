@@ -38,6 +38,8 @@ class Vendor(TimestampMixin, Base):
     pincode: Mapped[str | None] = mapped_column(String(6))
     postal_district: Mapped[str | None] = mapped_column(String(200))  # from India Post, for the reviewer to compare
     # The address above is the corporate address. Manufacturers also give where they make the products.
+    # Annadata's own store: its products rank higher in AgriMart (see mart/rank.py). Set by Annadata staff.
+    is_annadata: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     is_manufacturer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     factory_address_line: Mapped[str | None] = mapped_column(String(300))
     factory_state: Mapped[str | None] = mapped_column(String(2))

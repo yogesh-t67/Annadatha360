@@ -96,7 +96,8 @@ class OrderOut(BaseModel):
     status: OrderStatus
     payment_method: Literal["online", "cod"]
     items: list[OrderLineOut]
-    total: float
+    total: float  # what the farmer pays: items plus delivery
+    delivery_fee: float = 0
     mrp_total: float
     savings: float
     delivery_address: Address
