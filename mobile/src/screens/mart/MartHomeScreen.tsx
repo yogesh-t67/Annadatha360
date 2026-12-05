@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, MapPin, MessageCircleQuestion } from 'lucide-react-native';
 
-import { getMartOrders, getMartProducts } from '../../api/endpoints';
+import { getMartHome, getMartOrders, getMartProducts } from '../../api/endpoints';
 import type { MartProductOut } from '../../api/types';
 import { useFarmStore } from '../../store/farmStore';
 import { theme } from '../../theme';
@@ -11,7 +11,7 @@ import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { Text } from '../../components/primitives';
 import { SectionTitle } from '../../components/SectionTitle';
-import { CATEGORIES, cheapest, CROPS, cropName, PROBLEMS, saving } from './martData';
+import { CATEGORIES, CROPS, cropName, PROBLEMS } from './martData';
 import { useMartQuery, QueryState } from './martHooks';
 import { Chip, MartBar, ProductCard, useLang, useMartNav } from './martComponents';
 
@@ -35,11 +35,10 @@ export function MartHomeScreen() {
   const nav = useMartNav();
   const { open } = useAppNavigation();
   const crop = useFarmStore((s) => s.crop);
+  const home = useMartQuery(getMartHome, []);
   const all = useMartQuery(() => getMartProducts({ limit: 100 }), []);
-  const forCrop = useMartQuery(() => getMartProducts({ crop, limit: 20 }), [crop]);
   const orders = useMartQuery(getMartOrders, []);
 
-  const offers = (all.data ?? []).filter((p) => saving(cheapest(p)) > 0 && cheapest(p).discount_percent >= 10);
   // Products the farmer bought before: the order lines carry the product's name and pack, which is what we match on.
   const boughtNames = new Set((orders.data ?? []).filter((o) => o.items.some((i) => i.variant_id)).flatMap((o) => o.items.map((i) => i.name)));
   const again = (all.data ?? []).filter((p) => boughtNames.has(p.name));
@@ -139,26 +138,32 @@ export function MartHomeScreen() {
         })}
       </View>
 
-      <QueryState q={all}>
-        {(products) =>
-          products.length === 0 ? (
+      <QueryState q={home}>
+        {(h) => {
+          // The server ranks every section; Annadata's own picks come first.
+          const sections: { key: string; title: string; items: MartProductOut[] }[] = [
+            { key: 'featured', title: t('mart.featuredTitle', { defaultValue: "Annadata's picks" }), items: h.featured },
+            { key: 'best', title: t('mart.bestSellers', { defaultValue: 'Best sellers' }), items: h.best_sellers },
+            {
+              key: 'crop',
+              title: t('mart.forYourCrop', { defaultValue: 'Popular for {{crop}}', crop: cropName(h.crop ?? crop, lang) }),
+              items: h.for_crop,
+            },
+            { key: 'offers', title: t('mart.offersToday', { defaultValue: 'Offers today' }), items: h.offers },
+            { key: 'new', title: t('mart.newArrivals', { defaultValue: 'New arrivals' }), items: h.new },
+          ].filter((x) => x.items.length > 0);
+          return sections.length === 0 && (all.data?.length ?? 0) === 0 ? (
             <Text variant="body" color={theme.color.text.muted}>
               {t('mart.nothingYet', { defaultValue: 'No products are on sale in your district yet. Please check again soon.' })}
             </Text>
           ) : (
             <>
-              {forCrop.data && forCrop.data.length > 0 ? (
-                <>
-                  <SectionTitle>{t('mart.forYourCrop', { defaultValue: 'Popular for {{crop}}', crop: cropName(crop, lang) })}</SectionTitle>
-                  <Row items={forCrop.data} />
-                </>
-              ) : null}
-              {offers.length > 0 ? (
-                <>
-                  <SectionTitle>{t('mart.offersToday', { defaultValue: 'Offers today' })}</SectionTitle>
-                  <Row items={offers} />
-                </>
-              ) : null}
+              {sections.map((x) => (
+                <React.Fragment key={x.key}>
+                  <SectionTitle>{x.title}</SectionTitle>
+                  <Row items={x.items} />
+                </React.Fragment>
+              ))}
               <Pressable
                 accessibilityRole="button"
                 onPress={() => open('Expert')}
@@ -182,8 +187,8 @@ export function MartHomeScreen() {
                 </>
               ) : null}
             </>
-          )
-        }
+          );
+        }}
       </QueryState>
     </ScreenContainer>
   );

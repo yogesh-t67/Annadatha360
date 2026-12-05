@@ -941,6 +941,25 @@
     "photo": "Photo",
     "suitsCrops": "For {{crops}}",
     "deliveryToYou": "Delivery to your address",
-    "about": "About this product"
+    "about": "About this product",
+    "badge": {
+      "annadata_choice": "Annadata's choice",
+      "festival_offer": "Festival offer",
+      "best_seller": "Best seller",
+      "offer": "Offer",
+      "new": "New",
+      "organic": "Organic"
+    },
+    "sort": {
+      "relevance": "Best match",
+      "price_low": "Price: low to high",
+      "price_high": "Price: high to low",
+      "new": "Newest",
+      "best_selling": "Best selling"
+    },
+    "sortBy": "Sort by",
+    "featuredTitle": "Annadata's picks",
+    "bestSellers": "Best sellers",
+    "newArrivals": "New arrivals"
   }
 }

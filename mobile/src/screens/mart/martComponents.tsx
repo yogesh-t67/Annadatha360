@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Heart, Mic, Minus, Plus, Search, ShieldCheck, ShoppingCart } from 'lucide-react-native';
+import { Award, Flame, Heart, Leaf, Mic, Minus, Plus, Search, ShieldCheck, ShoppingCart, Sparkles, Tag as TagIcon } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { theme } from '../../theme';
-import type { MartProductOut } from '../../api/types';
+import type { MartBadge, MartProductOut } from '../../api/types';
 import type { MartStackParamList } from '../../navigation/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Text } from '../../components/primitives';
@@ -102,6 +102,67 @@ export function ApprovedTag({ product }: { product: MartProductOut }) {
   return <Tag tone="brand" icon={ShieldCheck} label={t('mart.approvedTag', { defaultValue: 'Licence checked' })} />;
 }
 
+/** Most important first: what Annadata chose beats what the numbers say. */
+const BADGE_ORDER: MartBadge[] = ['annadata_choice', 'festival_offer', 'best_seller', 'offer', 'new', 'organic'];
+
+const BADGE_TEXT: Record<MartBadge, string> = {
+  annadata_choice: "Annadata's choice",
+  festival_offer: 'Festival offer',
+  best_seller: 'Best seller',
+  offer: 'Offer',
+  new: 'New',
+  organic: 'Organic',
+};
+
+function BadgeChip({ badge }: { badge: MartBadge }) {
+  const { t } = useTranslation();
+  const gold = theme.color.status.warningDot;
+  const label = t(`mart.badge.${badge}`, { defaultValue: BADGE_TEXT[badge] });
+  const look = {
+    annadata_choice: { bg: gold, fg: theme.color.text.inverse, border: gold, icon: Award },
+    festival_offer: { bg: theme.color.status.warningBg, fg: theme.color.status.warningText, border: gold, icon: Sparkles },
+    best_seller: { bg: theme.color.surface.brandSoft, fg: theme.color.surface.brandDeep, border: theme.color.border.brand, icon: Flame },
+    offer: { bg: theme.color.surface.brand, fg: theme.color.text.inverse, border: theme.color.surface.brand, icon: TagIcon },
+    new: { bg: theme.color.status.infoBg, fg: theme.color.status.infoText, border: theme.color.status.infoBg, icon: Sparkles },
+    organic: { bg: theme.color.status.warningBg, fg: theme.color.status.warningText, border: theme.color.status.warningBg, icon: Leaf },
+  }[badge];
+  const Icon = look.icon;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 4,
+        backgroundColor: look.bg,
+        borderWidth: 1,
+        borderColor: look.border,
+        borderRadius: theme.radius.full,
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+      }}
+    >
+      <Icon size={12} color={look.fg} strokeWidth={2.5} />
+      <Text variant="micro" weight="bold" color={look.fg}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** The product's badges as chips: `max` of them on a card, all of them on the product page. */
+export function Badges({ badges, max }: { badges: MartBadge[]; max?: number }) {
+  const sorted = BADGE_ORDER.filter((b) => badges.includes(b)).slice(0, max);
+  if (sorted.length === 0) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+      {sorted.map((b) => (
+        <BadgeChip key={b} badge={b} />
+      ))}
+    </View>
+  );
+}
+
 export function SaveChip({ amount }: { amount: number }) {
   const { t } = useTranslation();
   if (amount <= 0) return null;
@@ -167,9 +228,9 @@ export function ProductCard({ product, width }: { product: MartProductOut; width
             </Text>
           ) : null}
         </View>
+        <Badges badges={product.badges ?? []} max={2} />
         <SaveChip amount={saving(pack)} />
         <ApprovedTag product={product} />
-        {product.organic ? <OrganicTag /> : null}
         {!pack.in_stock ? <Tag tone="sun" label={t('mart.outOfStock', { defaultValue: 'Out of stock' })} /> : low ? <Tag tone="sun" label={t('mart.onlyLeft', { defaultValue: 'Only {{n}} left', n: low.stock })} /> : null}
       </View>
     </Pressable>

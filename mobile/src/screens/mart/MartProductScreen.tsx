@@ -16,7 +16,7 @@ import { SectionTitle } from '../../components/SectionTitle';
 import { cropName, firstInStockIndex, packLabel, rupees, saving } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
 import { useMartStore } from './martStore';
-import { ApprovedTag, OrganicTag, ProductImage, QtyStepper, SaveChip, useLang, useMartNav } from './martComponents';
+import { ApprovedTag, Badges, ProductImage, QtyStepper, SaveChip, useLang, useMartNav } from './martComponents';
 
 function Proof({ label }: { label: string }) {
   return (
@@ -159,8 +159,8 @@ function ProductBody({ product }: { product: MartProductOut }) {
           {t('mart.inclusiveTax', { defaultValue: 'Inclusive of all taxes' })} · {packLabel(pack.label, lang)}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Badges badges={product.badges ?? []} />
           <ApprovedTag product={product} />
-          {product.organic ? <OrganicTag /> : null}
         </View>
         {product.crop_codes.length > 0 ? (
           <Text variant="caption" color={theme.color.text.muted}>

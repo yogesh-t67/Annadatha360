@@ -579,6 +579,21 @@ export interface MartProductOut {
   has_quality_report: boolean;
   seller: string;
   enquiry_only: boolean;
+  /** Set by Annadata's ranking: pinned, festival, best seller, new, offer, organic. */
+  badges: MartBadge[];
+}
+
+export type MartBadge = 'annadata_choice' | 'festival_offer' | 'best_seller' | 'new' | 'offer' | 'organic';
+export type MartSort = 'relevance' | 'price_low' | 'price_high' | 'new' | 'best_selling';
+
+/** AgriMart's front page, already ranked by the server (GET /mart/home). */
+export interface MartHomeOut {
+  featured: MartProductOut[];
+  best_sellers: MartProductOut[];
+  new: MartProductOut[];
+  offers: MartProductOut[];
+  for_crop: MartProductOut[];
+  crop: string | null;
 }
 
 export interface MartCartLineOut {

@@ -22,8 +22,10 @@ import type {
   MarketPricesOut,
   MartAddress,
   MartCartOut,
+  MartHomeOut,
   MartOrderOut,
   MartProductOut,
+  MartSort,
   OtpRequestOut,
   PassportOut,
   PlaceOut,
@@ -368,11 +370,14 @@ export function askAssistant(message: string, threadId?: number, fieldId?: numbe
 
 // ---- AgriMart (backend/app/modules/mart; orders, payment and cancelling use the shop's /orders routes) ----
 
-export function getMartProducts(params: { category?: string; crop?: string; q?: string; district?: string; limit?: number } = {}) {
+export function getMartProducts(
+  params: { category?: string; crop?: string; q?: string; district?: string; sort?: MartSort; limit?: number } = {},
+) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
   return api<MartProductOut[]>(`/mart/products?${qs}`);
 }
+export const getMartHome = () => api<MartHomeOut>('/mart/home');
 export const getMartProduct = (id: string) => api<MartProductOut>(`/mart/products/${encodeURIComponent(id)}`);
 export const getMartCart = () => api<MartCartOut>('/mart/cart');
 export const setMartCartItem = (variantId: string, quantity: number) =>

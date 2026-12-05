@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import { getMartProducts } from '../../api/endpoints';
+import type { MartSort } from '../../api/types';
 import { theme } from '../../theme';
 import type { MartStackParamList } from '../../navigation/types';
 import { ScreenContainer } from '../../components/ScreenContainer';
@@ -12,20 +13,29 @@ import { CATEGORIES, cheapest, CROPS, type MartFilter, PROBLEMS } from './martDa
 import { useMartQuery, QueryState } from './martHooks';
 import { Chip, MartBar, ProductCard, useLang } from './martComponents';
 
+const SORTS: { id: MartSort; label: string }[] = [
+  { id: 'relevance', label: 'Best match' },
+  { id: 'price_low', label: 'Price: low to high' },
+  { id: 'price_high', label: 'Price: high to low' },
+  { id: 'new', label: 'Newest' },
+  { id: 'best_selling', label: 'Best selling' },
+];
+
 /** Products for a category, a problem ("pests on my crop"), a crop or a search, with big filter chips. */
 export function MartListScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const { category, problem, crop, q } = useRoute<RouteProp<MartStackParamList, 'MartList'>>().params;
   const [filter, setFilter] = useState<MartFilter>(crop ?? 'all');
+  const [sort, setSort] = useState<MartSort>('relevance');
   const cat = CATEGORIES.find((c) => c.id === category);
   const prob = PROBLEMS.find((p) => p.id === problem);
   const cropFilter = CROPS.some((c) => c.id === filter) ? filter : undefined;
 
   // A category and a crop are asked of the server; "under ₹500", "in stock" and the problem tiles are applied here.
   const list = useMartQuery(
-    () => getMartProducts({ category: prob ? undefined : cat?.api, crop: cropFilter, q, limit: 100 }),
-    [cat?.api, prob?.id, cropFilter, q],
+    () => getMartProducts({ category: prob ? undefined : cat?.api, crop: cropFilter, q, sort, limit: 100 }),
+    [cat?.api, prob?.id, cropFilter, q, sort],
   );
   const shown = (list.data ?? []).filter((p) => {
     if (prob && !prob.categories.includes(p.category)) return false;
@@ -60,6 +70,14 @@ export function MartListScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
         {filters.map((f) => (
           <Chip key={f.id} label={f.label} on={filter === f.id} onPress={() => setFilter(f.id)} />
+        ))}
+      </ScrollView>
+      <Text variant="caption" weight="semibold" color={theme.color.text.muted}>
+        {t('mart.sortBy', { defaultValue: 'Sort by' })}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
+        {SORTS.map((s) => (
+          <Chip key={s.id} label={t(`mart.sort.${s.id}`, { defaultValue: s.label })} on={sort === s.id} onPress={() => setSort(s.id)} />
         ))}
       </ScrollView>
       <QueryState q={list}>
