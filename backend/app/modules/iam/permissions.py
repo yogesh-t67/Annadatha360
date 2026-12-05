@@ -29,6 +29,8 @@ class P(StrEnum):
     PROMOTIONS_MANAGE = "promotions.manage"  # make ads for vendors, record offline payments, pause and edit ads
     PROMOTIONS_APPROVE = "promotions.approve"  # approve an ad before it goes live
     PASSWORDS_MANAGE = "passwords.manage"  # set or reset anyone's password (and, in development, see it)
+    POSTS_MANAGE = "posts.manage"  # write, edit, take down and delete news and success stories for the farmer app
+    POSTS_APPROVE = "posts.approve"  # approve a news item or story before it goes in the app
     # Vendor portal
     VENDOR_PROFILE_EDIT = "vendor.profile.edit"
     VENDOR_KYC_SUBMIT = "vendor.kyc.submit"

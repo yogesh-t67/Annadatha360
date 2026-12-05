@@ -26,6 +26,7 @@ from app.modules.iam.models import (  # noqa: F401  (ERP tables, registered here
     ErpVendorMember,
 )
 from app.modules.mart.models import MartCartItem  # noqa: F401
+from app.modules.posts.models import Post  # noqa: F401
 from app.modules.produce.models import ProduceListing, ProduceOffer  # noqa: F401
 from app.modules.promotions.models import Promotion, PromotionPayment, PromotionRate  # noqa: F401
 from app.modules.vendors.models import (  # noqa: F401

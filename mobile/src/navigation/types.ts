@@ -31,6 +31,11 @@ export type FeatureStackParamList = {
   Settings: undefined;
   /** A tapped banner ad: the product and the seller's contact details. `id` is the promotion. */
   AdDetail: { id: string };
+  /** Home → See all: every news item / success story for the farmer's district. */
+  News: undefined;
+  Stories: undefined;
+  /** One news item or success story in full. */
+  Post: { id: string };
   /** The farmer's own page (header badge): details, address, farms, settings, logout. */
   Profile: undefined;
   ProfilePersonal: undefined;

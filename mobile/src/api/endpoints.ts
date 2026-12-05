@@ -29,6 +29,9 @@ import type {
   OtpRequestOut,
   PassportOut,
   PlaceOut,
+  PostCardOut,
+  PostKind,
+  PostOut,
   RecordKind,
   RuleProductOut,
   SchemeDetail,
@@ -192,6 +195,14 @@ export const getAds = (state: 'AP' | 'TG', district: string) =>
 
 /** A tapped ad's page: the product in full and the seller's contact details (404 once the ad has ended). */
 export const getAdPage = (id: string) => api<AdPageOut>(`/ads/${encodeURIComponent(id)}`);
+
+// ---- News and success stories (docs/api/posts.md) ----
+
+/** Newest first: those for the district and those for every district. No login needed. */
+export const getPosts = (kind: PostKind, state: 'AP' | 'TG', district: string, limit = 20) =>
+  api<PostCardOut[]>(`/posts?${new URLSearchParams({ kind, state, district, limit: String(limit) })}`, { auth: false });
+/** One post in full (404 once it's taken down or past its last day). */
+export const getPost = (id: string) => api<PostOut>(`/posts/${encodeURIComponent(id)}`, { auth: false });
 
 // ---- Mandals and villages (Local Government Directory) ----
 

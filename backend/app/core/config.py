@@ -155,6 +155,9 @@ class Settings(BaseSettings):
     vendor_self_promote: bool = False
     # Off (default): the admin who makes an ad can approve it too. On: a second admin must approve it.
     ads_two_person_approval: bool = False
+    # News and success stories. Off (default): the admin who writes a post can approve it. On: a second admin must
+    # approve every new post and every change to a live one.
+    posts_two_person_approval: bool = False
 
     # --- Email ---
     email_provider: str = "console"  # "console" (dev: log only) | "resend" | "smtp"

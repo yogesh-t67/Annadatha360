@@ -25,6 +25,7 @@ from app.modules.farmers_admin import router as erp_admin_farmers
 from app.modules.iam import router as erp_iam
 from app.modules.mart import router as agrimart
 from app.modules.places import router as places
+from app.modules.posts import router as posts
 from app.modules.produce import erp_router as erp_produce
 from app.modules.produce import farmer_router as produce
 from app.modules.promotions import router as erp_promotions
@@ -67,3 +68,4 @@ api_router.include_router(erp_promotions.router)
 api_router.include_router(erp_admin_farmers.router)
 api_router.include_router(produce.router)
 api_router.include_router(erp_produce.router)
+api_router.include_router(posts.router)

@@ -666,3 +666,32 @@ export interface MartOrderOut {
   paid_at: string | null;
   created_at: string;
 }
+
+// ---- News and success stories (GET /posts), written by Annadata's team ----
+
+export type PostKind = 'news' | 'story';
+
+/** A news item or success story on Home and in the lists, already in the app's language. */
+export interface PostCardOut {
+  id: string;
+  kind: PostKind;
+  title: string;
+  summary: string;
+  /** Relative to the server, e.g. /api/v1/media/catalog/…; null when there is no picture. */
+  image_url: string | null;
+  /** News: where it comes from ("Dept. of Agriculture, AP"). */
+  source_name: string | null;
+  crop: { code: string; name: string } | null;
+  /** Story: the farmer's first name and village / district. */
+  farmer_name: string | null;
+  farmer_place: string | null;
+  /** Made-up demo content: shown with a "Sample" label. */
+  sample: boolean;
+  published_at: string;
+}
+
+export interface PostOut extends PostCardOut {
+  /** Plain text; paragraphs separated by a blank line. */
+  body: string;
+  source_url: string | null;
+}

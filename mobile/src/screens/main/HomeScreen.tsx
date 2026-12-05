@@ -23,6 +23,7 @@ import { FarmerAvatar } from '../../components/FarmerAvatar';
 import { AdCarousel, AdList } from '../../components/AdCarousel';
 import { useBannerAds } from '../../components/useBannerAds';
 import { FarmAdviceCard } from '../passport/FarmAdviceCard';
+import { HomeNews, HomeStories } from '../../components/PostCards';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -162,6 +163,10 @@ export function HomeScreen() {
       </TileGrid>
 
       <Button label={t('home.exploreServices')} variant="soft" icon={Wrench} compact onPress={() => tab('ServicesTab')} />
+
+      {/* Written by Annadata's team in the ERP; each hides itself when there is nothing to show. */}
+      <HomeNews />
+      <HomeStories />
 
       <AdList ads={banners.feed} title={t('ads.forYou')} />
     </ScreenContainer>

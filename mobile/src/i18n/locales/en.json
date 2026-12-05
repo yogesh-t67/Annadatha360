@@ -987,5 +987,21 @@
     "shopForCrop": "Shop for {{crop}}",
     "trustLine": "Licensed products are checked by Annadata: licence, state approval and quality report.",
     "useQty": "Use {{n}}"
+  },
+  "posts": {
+    "newsTitle": "News for you",
+    "storiesTitle": "Success stories",
+    "newsIntro": "Farm news for your district from the Annadata team.",
+    "storiesIntro": "Farmers like you who tried something new and did well.",
+    "news": "News",
+    "story": "Success story",
+    "seeAll": "See all",
+    "readStory": "Read story",
+    "sample": "Sample",
+    "source": "Source",
+    "openSource": "Open the source",
+    "noNews": "No news for your district right now.",
+    "noStories": "No success stories yet. Check again soon.",
+    "gone": "This post is no longer available."
   }
 }
