@@ -67,7 +67,7 @@ ROLES: dict[str, Role] = {
         # Everything Annadata staff can do, including all of Admin's work.
         Role("super_admin", "platform", "Super Admin", _PLATFORM),
         # Day-to-day work: vendors (review, approve, with their KYC documents), products, ads (make, approve, run,
-        # remove), farmers with masked phones, rule book, crop market. Not: staff accounts, passwords, the rate card,
+        # remove), farmers with masked phones, rule book, Mandi. Not: staff accounts, passwords, the rate card,
         # farmers' full phone / Aadhaar, Aadhaar/PAN reading or the audit log (Super Admin only).
         Role("admin", "platform", "Admin", frozenset(_PLATFORM - SUPER_ADMIN_ONLY)),
         Role(

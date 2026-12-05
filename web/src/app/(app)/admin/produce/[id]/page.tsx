@@ -36,7 +36,7 @@ export default function AdminCropListingPage() {
   return (
     <>
       <Link href="/admin/produce" className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Crop market
+        <ArrowLeft className="size-4" aria-hidden /> Mandi
       </Link>
       <PageTitle
         title={`${l.crop?.name ?? "Crop"} · ${qty(l.quantity, l.unit)}`}

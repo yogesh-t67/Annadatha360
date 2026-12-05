@@ -19,7 +19,7 @@ export default function CropMarketPage() {
 
   return (
     <>
-      <PageTitle title="Crop market" subtitle="Crops farmers are selling to buyers, with each crop's passport" />
+      <PageTitle title="Mandi" subtitle="Crops farmers are selling to buyers, with each crop's passport" />
 
       <div className="mb-4">
         <Tabs<Status>

@@ -44,7 +44,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/listings", label: "Products", icon: Package, permission: "catalog.review" },
   { href: "/admin/mart", label: "AgriMart", icon: ShoppingBag, permission: "catalog.review" },
   { href: "/admin/promotions", label: "Promotions", icon: Megaphone, permission: "promotions.view" },
-  { href: "/admin/produce", label: "Crop market", icon: Wheat, permission: "produce.view" },
+  { href: "/admin/produce", label: "Mandi", icon: Wheat, permission: "produce.view" },
   { href: "/admin/rules", label: "Rule book", icon: BookOpenCheck, permission: "rules.manage" },
   { href: "/admin/licences", label: "Licences", icon: BadgeCheck, permission: "vendors.view" },
   { href: "/admin/id-verify", label: "ID verification", icon: IdCard, permission: "id.verify" },
