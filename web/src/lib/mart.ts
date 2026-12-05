@@ -168,3 +168,38 @@ export const CATEGORY_LABELS: Record<string, string> = {
   veterinary: "Veterinary",
   dairy: "Dairy",
 };
+
+// ---------- Merchandising (backend/app/modules/mart/rank.py) ----------
+
+export type RankRule = { key: string; label: string; max: number; help: string };
+export type RankPart = { key: string; label: string; value: number; max: number };
+export type MerchRow = {
+  listing_id: string;
+  name: string;
+  vendor_name: string;
+  category: string;
+  visible: boolean;
+  hidden_reason: string | null;
+  featured: boolean;
+  priority: number;
+  highlight: string | null;
+  score: number;
+  parts: RankPart[];
+  units_30d: number;
+  stock: number;
+  discount_percent: number;
+  badges: string[];
+};
+export type MerchOut = { rules: RankRule[]; rows: MerchRow[] };
+export type Highlight = "annadata_choice" | "festival_offer";
+
+/** The badges the farmer app shows. Manual ones are set in Merchandising; automatic ones follow the rule in `how`. */
+export const BADGES: { code: string; label: string; manual: boolean; how: string; tone: Tone }[] = [
+  { code: "annadata_choice", label: "Annadata's choice", manual: true, how: "Set with the Highlight control.", tone: "brand" },
+  { code: "festival_offer", label: "Festival offer", manual: true, how: "Set with the Highlight control.", tone: "warning" },
+  { code: "best_seller", label: "Best seller", manual: false, how: "Top 3 of its category with 5 or more sales in 30 days.", tone: "success" },
+  { code: "new", label: "New", manual: false, how: "Listed in the last 14 days.", tone: "info" },
+  { code: "offer", label: "Offer", manual: false, how: "15% or more off MRP.", tone: "danger" },
+  { code: "organic", label: "Organic", manual: false, how: "An organic or bio product (no licence, approved product by product).", tone: "neutral" },
+];
+export const BADGE_BY_CODE = Object.fromEntries(BADGES.map((b) => [b.code, b]));

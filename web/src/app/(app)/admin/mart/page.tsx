@@ -8,22 +8,24 @@ import useSWR from "swr";
 
 import { can, useMe } from "@/components/app-shell";
 import { MartDashboard } from "@/components/mart-dashboard";
+import { MerchandisingPanel } from "@/components/mart-merchandising";
 import { OrdersPanel } from "@/components/mart-orders";
 import { Alert, Badge, EmptyState, PageTitle, Skeleton, Tabs } from "@/components/ui";
 import { fetcher } from "@/lib/api";
 import { type AdminListing, LISTING_STATE, listingState, LOW_STOCK, priceRange } from "@/lib/catalog";
 import type { MartDashboard as Dashboard } from "@/lib/mart";
 
-type Tab = "dashboard" | "orders" | "products";
+type Tab = "dashboard" | "orders" | "products" | "merchandising";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "dashboard", label: "Dashboard" },
   { value: "orders", label: "Orders" },
   { value: "products", label: "Products" },
+  { value: "merchandising", label: "Merchandising" },
 ];
 
 function tabOf(v: string | null): Tab {
-  return v === "orders" || v === "products" ? v : "dashboard";
+  return v === "orders" || v === "products" || v === "merchandising" ? v : "dashboard";
 }
 
 /** AgriMart for Admin and Super Admin: how it is selling, every order, and every vendor's products and stock. */
@@ -39,7 +41,7 @@ function AdminMart() {
   }
   return (
     <>
-      <PageTitle title="AgriMart" subtitle="Orders, sales and stock for every vendor's products sold to farmers." />
+      <PageTitle title="AgriMart" subtitle="Orders, sales and stock for every vendor's products sold to farmers, and which products come first." />
       <div className="mb-6">
         <Tabs
           label="AgriMart sections"
@@ -51,6 +53,7 @@ function AdminMart() {
       {tab === "dashboard" && <MartDashboard scope="admin" />}
       {tab === "orders" && <OrdersPanel scope="admin" />}
       {tab === "products" && <ProductsTab />}
+      {tab === "merchandising" && <MerchandisingPanel />}
     </>
   );
 }
