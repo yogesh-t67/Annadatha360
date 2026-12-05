@@ -16,8 +16,6 @@ export type RootStackParamList = {
   ConfirmProfile: { farmer: Farmer; returnTo?: 'back' };
   FarmLocation: undefined;
   CropSelection: undefined;
-  /** Development builds only: admin Aadhaar/PAN scanning test (screens/admin). */
-  IdScanTest: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
 

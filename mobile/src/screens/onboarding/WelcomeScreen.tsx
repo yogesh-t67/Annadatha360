@@ -67,9 +67,6 @@ export function WelcomeScreen() {
         >
           {heroSize ? <HeroBackground width={heroSize.width} height={heroSize.height} /> : null}
           <Pressable
-            // Development builds only, invisible in a demo: long-press the logo for the ID scan test.
-            onLongPress={__DEV__ ? () => navigation.navigate('IdScanTest') : undefined}
-            delayLongPress={900}
             accessible={false}
             style={{
               padding: theme.spacing.xs,

@@ -18,7 +18,6 @@ class P(StrEnum):
     VENDORS_REVIEW = "vendors.review"
     KYC_DOCUMENTS_VIEW = "kyc.documents.view"
     CATALOG_REVIEW = "catalog.review"
-    ID_VERIFY = "id.verify"  # read Aadhaar / PAN cards (verify only, nothing stored)
     PROMOTIONS_VIEW = "promotions.view"  # every paid promotion and payment
     PROMOTIONS_RATES = "promotions.rates"  # change the promotion rate card
     PROMOTIONS_REMOVE = "promotions.remove"  # take a paid ad down (kept in the history)
@@ -55,7 +54,6 @@ SUPER_ADMIN_ONLY = frozenset(
         P.USERS_MANAGE,
         P.PASSWORDS_MANAGE,
         P.AUDIT_VIEW,
-        P.ID_VERIFY,
         P.PROMOTIONS_RATES,
         P.FARMERS_CONTACT,
     }

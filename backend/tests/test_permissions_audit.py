@@ -12,7 +12,6 @@ def test_admin_is_the_super_admin_minus_the_sensitive_ones():
         "users.manage",
         "passwords.manage",
         "audit.view",
-        "id.verify",
         "farmers.contact",
         "promotions.rates",
     }

@@ -13,7 +13,7 @@
       "infoPlist": {
         "NSSpeechRecognitionUsageDescription": "Annadata 360 turns your spoken question into text to answer it.",
         "NSMicrophoneUsageDescription": "Annadata 360 uses the microphone so you can ask farming questions by speaking.",
-        "NSCameraUsageDescription": "Annadata 360 uses the camera to photograph crop problems and to scan ID cards."
+        "NSCameraUsageDescription": "Annadata 360 uses the camera to photograph crop problems."
       }
     },
     "android": {
@@ -61,14 +61,7 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset",
-      [
-        "react-native-vision-camera-mlkit",
-        {
-          "textRecognition": true,
-          "barcodeScanning": false
-        }
-      ]
+      "expo-asset"
     ],
     "extra": {
       "eas": {

@@ -10,7 +10,6 @@ import { VerifyPhoneScreen } from '../screens/onboarding/VerifyPhoneScreen';
 import { ConfirmProfileScreen } from '../screens/onboarding/ConfirmProfileScreen';
 import { FarmLocationScreen } from '../screens/onboarding/FarmLocationScreen';
 import { CropSelectionScreen } from '../screens/onboarding/CropSelectionScreen';
-import { IdScanTestScreen } from '../screens/admin/IdScanTestScreen';
 import { MainTabs } from './MainTabs';
 import { RootStackParamList } from './types';
 
@@ -29,7 +28,6 @@ export function RootNavigator({ onboarded }: { onboarded: boolean }) {
       <Stack.Screen name="FarmLocation" component={FarmLocationScreen} />
       <Stack.Screen name="CropSelection" component={CropSelectionScreen} />
       <Stack.Screen name="Main" component={MainTabs} />
-      {__DEV__ ? <Stack.Screen name="IdScanTest" component={IdScanTestScreen} /> : null}
     </Stack.Navigator>
   );
 }
