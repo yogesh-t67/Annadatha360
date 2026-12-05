@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Check, Lock } from 'lucide-react-native';
+import { Check, Clock, Lock } from 'lucide-react-native';
 
 import { devCompleteMartPayment, placeMartOrder } from '../../api/endpoints';
 import { ApiError } from '../../api/client';
@@ -9,14 +9,13 @@ import { errorMessageKey } from '../../api/errorMessage';
 import type { MartOrderOut } from '../../api/types';
 import { useFarmStore } from '../../store/farmStore';
 import { theme } from '../../theme';
-import { Card, Text, TextField } from '../../components/primitives';
+import { Button, Text, TextField } from '../../components/primitives';
 import { rupees } from './martData';
 import { useMartStore } from './martStore';
-import { mart } from './martTheme';
-import { MartButton, MartScreen, SectionHeader, SummaryCard, useMartNav } from './martComponents';
+import { Bill, C, MartScreen, Panel, R, useMartNav } from './martUi';
 import { QueryState, useMartQuery } from './martHooks';
 
-/** Address, delivery and payment on one page. The address starts from the farmer's profile. */
+/** Address, payment and the bill on one page. The address starts from the farmer's profile. */
 export function MartCheckoutScreen() {
   const { t, i18n } = useTranslation();
   const nav = useMartNav();
@@ -65,11 +64,7 @@ export function MartCheckoutScreen() {
       setPlaced(order);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      if (code === 'cart_unavailable' || code === 'insufficient_stock') {
-        setError(t('mart.cartChanged', { defaultValue: 'Some items changed or are not delivered to your district. Please check your cart.' }));
-      } else {
-        setError(t(errorMessageKey(e)));
-      }
+      setError(code === 'cart_unavailable' || code === 'insufficient_stock' ? t('shop.cartChanged') : t(errorMessageKey(e)));
     } finally {
       setBusy(false);
     }
@@ -77,31 +72,23 @@ export function MartCheckoutScreen() {
 
   if (placed) {
     const waiting = placed.status === 'pending_payment';
+    const Icon = waiting ? Clock : Check;
     return (
-      <MartScreen floatingCart={false}>
+      <MartScreen cartBar={false}>
         <View style={{ alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.xl }}>
-          <View style={[{ width: 88, height: 88, borderRadius: 44, backgroundColor: waiting ? mart.color.gold : mart.color.forest, alignItems: 'center', justifyContent: 'center' }, mart.shadow.float]}>
-            <Check size={46} color={waiting ? '#1d1405' : mart.color.onDark} strokeWidth={3} />
+          <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: waiting ? C.status.warningBg : C.surface.brand }}>
+            <Icon size={48} color={waiting ? C.status.warningText : C.text.inverse} strokeWidth={3} />
           </View>
-          <Text variant="h1" color={mart.color.forest}>
-            {t('mart.orderPlaced', { defaultValue: 'Order placed' })}
+          <Text variant="h1">{t('shop.orderPlaced')}</Text>
+          <Text variant="body" color={C.text.muted} align="center">
+            {t('shop.orderPlacedText', { id: `AG-${placed.id}`, amount: rupees(placed.total) })}
           </Text>
-          <Text variant="body" color={mart.color.muted} align="center">
-            {t('mart.orderPlacedText', { defaultValue: 'Order {{id}} · {{amount}}', id: `AG-${placed.id}`, amount: rupees(placed.total) })}
+          <Text variant="body" color={waiting ? C.status.warningText : C.text.secondary} align="center">
+            {waiting ? t('shop.payLater') : t('shop.paymentDone')}
           </Text>
-          <Text variant="caption" color={mart.color.muted} align="center">
-            {t('mart.includesDelivery', { defaultValue: 'Includes {{fee}} delivery', fee: rupees(placed.delivery_fee) })}
-          </Text>
-          <Text variant="caption" color={waiting ? mart.color.goldDeep : mart.color.muted} align="center">
-            {waiting
-              ? t('mart.payLater', { defaultValue: 'Online payment will be available in the store release of this app. Your order is held for 30 minutes.' })
-              : placed.payment_method === 'cod'
-                ? t('mart.payOnDelivery', { defaultValue: 'You pay when the order arrives.' })
-                : t('mart.paymentDone', { defaultValue: 'Payment received.' })}
-          </Text>
-          <View style={{ alignSelf: 'stretch', gap: theme.spacing.xs }}>
-            <MartButton tone="forest" label={t('mart.trackOrder', { defaultValue: 'Track order' })} onPress={() => nav.replace('MartOrders')} />
-            <MartButton tone="outline" label={t('mart.keepShopping', { defaultValue: 'Keep shopping' })} onPress={() => nav.popToTop()} />
+          <View style={{ alignSelf: 'stretch', gap: theme.spacing.xs, marginTop: theme.spacing.sm }}>
+            <Button label={t('shop.trackOrder')} onPress={() => nav.replace('MartOrders')} />
+            <Button label={t('shop.keepShopping')} variant="secondary" onPress={() => nav.popToTop()} />
           </View>
         </View>
       </MartScreen>
@@ -110,75 +97,67 @@ export function MartCheckoutScreen() {
 
   const ready = cart !== null && cart.items.length > 0 && cart.items.every((l) => l.available);
   const footer = cart ? (
-    <View style={{ gap: theme.spacing.xs }}>
+    <>
       {error ? (
-        <Text variant="body" color={theme.color.status.dangerText}>
+        <Text variant="body" color={C.status.dangerText}>
           {error}
+        </Text>
+      ) : !valid ? (
+        <Text variant="caption" color={C.text.muted}>
+          {t('shop.fillAddress')}
         </Text>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         <View>
-          <Text variant="caption" color={mart.color.muted}>
-            {t('mart.toPay', { defaultValue: 'To pay' })}
+          <Text variant="caption" color={C.text.muted}>
+            {t('shop.toPay')}
           </Text>
-          <Text variant="h2" color={mart.color.forest}>
-            {rupees(cart.payable)}
-          </Text>
+          <Text variant="h2">{rupees(cart.payable)}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <MartButton tone="gold" label={t('mart.placeOrder', { defaultValue: 'Place order' })} disabled={!ready || !valid} loading={busy} onPress={place} />
+          <Button label={t('shop.placeOrder')} icon={Lock} disabled={!ready || !valid} loading={busy} onPress={place} />
         </View>
       </View>
-    </View>
+    </>
   ) : undefined;
 
   return (
-    <MartScreen showBack floatingCart={false} footer={footer}>
-      <Text variant="h1" color={mart.color.forest}>
-        {t('mart.checkout', { defaultValue: 'Checkout' })}
+    <MartScreen showBack cartBar={false} footer={footer}>
+      <Text variant="h1" accessibilityRole="header">
+        {t('shop.checkout')}
       </Text>
       <QueryState q={{ ...q, data: q.error ? null : cart && q.data ? true : null }}>
         {() => (
           <>
-            <SectionHeader title={t('mart.deliverToTitle', { defaultValue: 'Deliver to' })} />
-            <Card>
-              <TextField label={t('mart.addrName', { defaultValue: 'Name' })} value={name} onChangeText={setName} autoComplete="name" />
-              <TextField label={t('mart.addrPhone', { defaultValue: 'Mobile number' })} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-              <TextField label={t('mart.addrLine', { defaultValue: 'House, village, mandal' })} value={line1} onChangeText={setLine1} />
+            <Panel title={t('shop.deliverTo')}>
+              <TextField label={t('shop.addrName')} value={name} onChangeText={setName} autoComplete="name" />
+              <TextField label={t('shop.addrPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+              <TextField label={t('shop.addrLine')} value={line1} onChangeText={setLine1} />
               <TextField
-                label={t('mart.addrPincode', { defaultValue: 'Pincode' })}
+                label={t('shop.addrPincode')}
                 required
                 value={pincode}
                 onChangeText={(v) => setPincode(v.replace(/\D/g, '').slice(0, 6))}
                 keyboardType="number-pad"
                 maxLength={6}
               />
-              <Text variant="caption" color={theme.color.text.muted}>
+              <Text variant="caption" color={C.text.muted}>
                 {districtEn}, {farm.region === 'ts' ? 'Telangana' : 'Andhra Pradesh'}
               </Text>
-            </Card>
+            </Panel>
 
-            <Card tone="soft">
-              <Text variant="body">
-                {cart
-                  ? t('mart.deliveryFeeLine', { defaultValue: 'Delivery {{fee}} per order · arrives in 2 to 3 days', fee: rupees(cart.delivery_fee) })
-                  : t('mart.deliveryDays', { defaultValue: 'Arrives in 2 to 3 days' })}
-              </Text>
-            </Card>
-
-            <SectionHeader title={t('mart.payWith', { defaultValue: 'Pay with' })} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 68, borderWidth: 2, borderColor: mart.color.forest, backgroundColor: mart.color.mint, borderRadius: mart.radius.card, padding: theme.spacing.sm }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: mart.color.forest, alignItems: 'center', justifyContent: 'center' }}>
-                <Lock size={20} color={mart.color.onDark} />
+            <Panel title={t('shop.payWith')}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 2, borderColor: C.surface.brand, backgroundColor: C.surface.brandSoft, borderRadius: R.tile, padding: theme.spacing.sm }}>
+                <Lock size={22} color={C.surface.brandDeep} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{t('shop.payOnline')}</Text>
+                  <Text variant="caption" color={C.text.muted}>
+                    {t('shop.payOnlineHint')}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="label">{t('mart.pay.online', { defaultValue: 'Pay online' })}</Text>
-                <Text variant="caption" color={mart.color.muted}>
-                  {t('mart.pay.onlineHint', { defaultValue: 'UPI, card or net banking, secure through Razorpay' })}
-                </Text>
-              </View>
-            </View>
-            {cart ? <SummaryCard mrp={cart.mrp_total} save={cart.savings} delivery={cart.delivery_fee} total={cart.payable} count={cart.item_count} /> : null}
+            </Panel>
+            {cart ? <Bill mrp={cart.mrp_total} save={cart.savings} delivery={cart.delivery_fee} total={cart.payable} count={cart.item_count} /> : null}
           </>
         )}
       </QueryState>

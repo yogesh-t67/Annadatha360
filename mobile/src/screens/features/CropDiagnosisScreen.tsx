@@ -38,6 +38,7 @@ import { SectionTitle } from '../../components/SectionTitle';
 import { activeFarm, useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { createDiagnosis } from '../../api/endpoints';
+import { DiagnosisProducts } from '../mart/DiagnosisProducts';
 import { errorMessageKey } from '../../api/errorMessage';
 import { useSession } from '../../api/useSession';
 import { LIVE_FEATURES } from '../../data/features';
@@ -477,6 +478,8 @@ function DiagnosisResultView({
           ) : null}
         </Card>
       ) : null}
+
+      {!badPhoto && r.health_status !== 'healthy' ? <DiagnosisProducts diagnosisId={diagnosis.id} problemName={r.issue.name} /> : null}
 
       {!badPhoto && r.symptoms.length > 0 ? (
         <BulletCard title={t('diagnosis.seenInPhoto')} items={r.symptoms} />

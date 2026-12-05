@@ -23,6 +23,7 @@ import type {
   MarketPricesOut,
   MartAddress,
   MartCartOut,
+  DiagnosisProductsOut,
   MartHomeOut,
   MartOrderOut,
   MartProductOut,
@@ -391,6 +392,7 @@ export function getMartProducts(
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') qs.set(k, String(v));
   return api<MartProductOut[]>(`/mart/products?${qs}`);
 }
+export const getDiagnosisProducts = (diagnosisId: number) => api<DiagnosisProductsOut>(`/mart/for-diagnosis/${diagnosisId}`);
 export const getMartHome = () => api<MartHomeOut>('/mart/home');
 export const getMartProduct = (id: string) => api<MartProductOut>(`/mart/products/${encodeURIComponent(id)}`);
 export const getMartCart = () => api<MartCartOut>('/mart/cart');

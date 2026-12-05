@@ -9,100 +9,93 @@ import { theme } from '../../theme';
 import type { MartStackParamList } from '../../navigation/types';
 import { Text } from '../../components/primitives';
 import { CATEGORIES, cheapest, CROPS, type MartFilter, PROBLEMS } from './martData';
-import { useMartQuery, QueryState } from './martHooks';
-import { mart } from './martTheme';
-import { Chip, MartBar, MartScreen, ProductCard, useLang } from './martComponents';
+import { QueryState, useMartQuery } from './martHooks';
+import { C, Chip, MartScreen, ProductGrid, SearchBar, useLang } from './martUi';
 
-const SORTS: { id: MartSort; label: string }[] = [
-  { id: 'relevance', label: 'Best match' },
-  { id: 'price_low', label: 'Price: low to high' },
-  { id: 'price_high', label: 'Price: high to low' },
-  { id: 'new', label: 'Newest' },
-  { id: 'best_selling', label: 'Best selling' },
-];
+const SORTS: MartSort[] = ['relevance', 'price_low', 'price_high', 'best_selling'];
 
-/** Products for a category, a problem ("pests on my crop"), a crop or a search, with big filter chips. */
+function ChipRow({ children }: { children: React.ReactNode }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginHorizontal: -theme.spacing.md }}
+      contentContainerStyle={{ gap: theme.spacing.xs, paddingHorizontal: theme.spacing.md }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Products for a category, a problem ("pests on my crop"), a crop or a search. One row of filters, one of sorting. */
 export function MartListScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const { category, problem, crop, q } = useRoute<RouteProp<MartStackParamList, 'MartList'>>().params;
+  const [search, setSearch] = useState(q);
   const [filter, setFilter] = useState<MartFilter>(crop ?? 'all');
   const [sort, setSort] = useState<MartSort>('relevance');
   const cat = CATEGORIES.find((c) => c.id === category);
   const prob = PROBLEMS.find((p) => p.id === problem);
   const cropFilter = CROPS.some((c) => c.id === filter) ? filter : undefined;
 
-  // A category and a crop are asked of the server; "under ₹500", "in stock" and the problem tiles are applied here.
+  // A category and a crop are asked of the server; "under ₹500", "in stock" and the problem are applied here.
   const list = useMartQuery(
-    () => getMartProducts({ category: prob ? undefined : cat?.api, crop: cropFilter, q, sort, limit: 100 }),
-    [cat?.api, prob?.id, cropFilter, q, sort],
+    () => getMartProducts({ category: prob ? undefined : cat?.api, crop: cropFilter, q: search, sort, limit: 100 }),
+    [cat?.api, prob?.id, cropFilter, search, sort],
   );
   const shown = (list.data ?? []).filter((p) => {
-    if (prob && !prob.categories.includes(p.category)) return false;
+    if (prob && !prob.categories.includes(p.category.replace(/_organic$/, ''))) return false;
     if (filter === 'under500') return cheapest(p).price < 500;
     if (filter === 'inStock') return p.variants.some((v) => v.in_stock);
     return true;
   });
 
-  const title = q
-    ? t('mart.searchFor', { defaultValue: 'Results for "{{q}}"', q })
+  const title = search
+    ? t('shop.resultsFor', { q: search })
     : prob
-      ? prob[lang]
-      : crop
-        ? t('mart.forCrop', { defaultValue: 'For {{crop}}', crop: CROPS.find((c) => c.id === crop)?.[lang] ?? crop })
-        : !cat || cat.id === 'all'
-          ? t('mart.allProducts', { defaultValue: 'All products' })
-          : t(`mart.categories.${cat.id}`, { defaultValue: cat.name });
+      ? t(`shop.problem.${prob.id}`, { defaultValue: prob[lang] })
+      : !cat || cat.id === 'all'
+        ? t('shop.allProducts')
+        : t(`shop.cat.${cat.id}`, { defaultValue: cat.name });
 
   const filters: { id: MartFilter; label: string }[] = [
-    { id: 'all', label: t('mart.filters.all', { defaultValue: 'All' }) },
+    { id: 'all', label: t('shop.filter.all') },
     ...CROPS.map((c) => ({ id: c.id, label: c[lang] })),
-    { id: 'under500', label: t('mart.filters.under500', { defaultValue: 'Under ₹500' }) },
-    { id: 'inStock', label: t('mart.filters.inStock', { defaultValue: 'In stock' }) },
+    { id: 'under500', label: t('shop.filter.under500') },
+    { id: 'inStock', label: t('shop.filter.inStock') },
   ];
 
-  const pairs: (typeof shown)[] = [];
-  for (let i = 0; i < shown.length; i += 2) pairs.push(shown.slice(i, i + 2));
   return (
     <MartScreen showBack>
-      <MartBar showSearch={false} />
-      <Text variant="h1" color={mart.color.forest}>
+      <SearchBar initial={search ?? ''} onSearch={setSearch} />
+      <Text variant="h1" accessibilityRole="header">
         {title}
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
+      <ChipRow>
         {filters.map((f) => (
           <Chip key={f.id} label={f.label} on={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
-      </ScrollView>
-      <Text variant="caption" weight="semibold" color={mart.color.muted}>
-        {t('mart.sortBy', { defaultValue: 'Sort by' })}
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
+      </ChipRow>
+      <ChipRow>
         {SORTS.map((s) => (
-          <Chip key={s.id} label={t(`mart.sort.${s.id}`, { defaultValue: s.label })} on={sort === s.id} onPress={() => setSort(s.id)} />
+          <Chip key={s} label={t(`shop.sort.${s}`)} on={sort === s} onPress={() => setSort(s)} />
         ))}
-      </ScrollView>
+      </ChipRow>
       <QueryState q={list}>
         {() => (
-          <>
-            <Text variant="caption" color={mart.color.muted}>
-              {t('mart.productCount', { defaultValue: '{{n}} products', n: shown.length })}
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text variant="caption" color={C.text.muted}>
+              {t('shop.productCount', { count: shown.length })}
             </Text>
             {shown.length === 0 ? (
-              <Text variant="body" color={mart.color.muted}>
-                {t('mart.noMatch', { defaultValue: 'Nothing matches these filters.' })}
+              <Text variant="body" color={C.text.muted}>
+                {t('shop.noMatch')}
               </Text>
             ) : (
-              pairs.map((pair, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-                  {pair.map((p) => (
-                    <ProductCard key={p.id} product={p} />
-                  ))}
-                  {pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
-                </View>
-              ))
+              <ProductGrid items={shown} />
             )}
-          </>
+          </View>
         )}
       </QueryState>
     </MartScreen>

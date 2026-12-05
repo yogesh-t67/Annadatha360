@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Truck } from 'lucide-react-native';
+import { ShoppingCart, Trash2, Truck } from 'lucide-react-native';
 
 import { errorMessageKey } from '../../api/errorMessage';
 import type { MartCartOut } from '../../api/types';
 import { theme } from '../../theme';
-import { Text } from '../../components/primitives';
+import { Button, Text } from '../../components/primitives';
 import { packLabel, rupees } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
 import { useMartStore } from './martStore';
-import { mart } from './martTheme';
-import { MartButton, MartScreen, ProductPicture, QtyStepper, SummaryCard, useLang, useMartNav } from './martComponents';
+import { Bill, C, MartScreen, ProductPicture, QtyStepper, R, shadow, useLang, useMartNav } from './martUi';
 
 async function loadCart(): Promise<MartCartOut> {
   await useMartStore.getState().reload();
@@ -33,11 +32,7 @@ function CartBody({ cart }: { cart: MartCartOut }) {
     try {
       await action();
     } catch (e) {
-      setProblem(
-        (e as { code?: string }).code === 'insufficient_stock'
-          ? t('mart.notEnoughStockShort', { defaultValue: 'There is not enough stock for that many.' })
-          : t(errorMessageKey(e)),
-      );
+      setProblem((e as { code?: string }).code === 'insufficient_stock' ? t('shop.notEnoughStock') : t(errorMessageKey(e)));
     } finally {
       setBusy(null);
     }
@@ -46,13 +41,14 @@ function CartBody({ cart }: { cart: MartCartOut }) {
   if (cart.items.length === 0) {
     return (
       <View style={{ alignItems: 'center', gap: theme.spacing.sm, paddingTop: theme.spacing.xl }}>
-        <Text variant="h1" color={mart.color.forest}>
-          {t('mart.cartEmpty', { defaultValue: 'Your cart is empty' })}
+        <View style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface.brandSoft }}>
+          <ShoppingCart size={44} color={C.surface.brandDeep} />
+        </View>
+        <Text variant="h1">{t('shop.cartEmpty')}</Text>
+        <Text variant="body" color={C.text.muted} align="center">
+          {t('shop.cartEmptyHint')}
         </Text>
-        <Text variant="body" color={mart.color.muted} align="center">
-          {t('mart.cartEmptyHint', { defaultValue: 'Add seeds, fertilizers and pesticides to get started.' })}
-        </Text>
-        <MartButton tone="gold" label={t('mart.shopNow', { defaultValue: 'Shop now' })} onPress={() => nav.popToTop()} />
+        <Button label={t('shop.startShopping')} onPress={() => nav.popToTop()} />
       </View>
     );
   }
@@ -60,66 +56,61 @@ function CartBody({ cart }: { cart: MartCartOut }) {
   const blocked = cart.items.some((l) => !l.available);
   return (
     <>
-      <Text variant="h1" color={mart.color.forest}>
-        {t('mart.cartTitle', { defaultValue: 'Cart ({{n}})', n: cart.item_count })}
+      <Text variant="h1" accessibilityRole="header">
+        {t('shop.cartTitle', { count: cart.item_count })}
       </Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: mart.color.mint, borderRadius: mart.radius.tile, padding: theme.spacing.sm }}>
-        <Truck size={22} color={mart.color.forest2} />
-        <Text variant="body" style={{ flex: 1 }}>
-          {t('mart.deliveryFeeLine', { defaultValue: 'Delivery {{fee}} per order · arrives in 2 to 3 days', fee: rupees(cart.delivery_fee) })}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface.brandSoft, borderRadius: R.tile, padding: theme.spacing.sm }}>
+        <Truck size={22} color={C.surface.brandDeep} />
+        <Text variant="body" color={C.surface.brandDeep} style={{ flex: 1 }}>
+          {cart.delivery_fee > 0 ? t('shop.deliveryFeeLine', { fee: rupees(cart.delivery_fee) }) : t('shop.deliveryDays')}
         </Text>
       </View>
       {problem ? (
-        <Text variant="body" color={theme.color.status.dangerText}>
+        <Text variant="body" color={C.status.dangerText}>
           {problem}
         </Text>
       ) : null}
-      <View style={[{ backgroundColor: mart.color.card, borderRadius: mart.radius.card, overflow: 'hidden' }, mart.shadow.card]}>
-        {cart.items.map((line, index) => (
-          <View key={line.variant_id} style={{ flexDirection: 'row', gap: theme.spacing.sm, padding: theme.spacing.sm, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: mart.color.line }}>
-            <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} name={line.name} size={88} radius={16} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text variant="label" numberOfLines={2}>
-                {line.name}
+      {cart.items.map((line) => (
+        <View
+          key={line.variant_id}
+          style={[{ flexDirection: 'row', gap: theme.spacing.sm, padding: theme.spacing.sm, backgroundColor: C.surface.base, borderRadius: R.card, borderWidth: 1, borderColor: line.available ? C.border.default : C.status.dangerText }, shadow]}
+        >
+          <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} name={line.name} size={84} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong" numberOfLines={2}>
+              {line.name}
+            </Text>
+            <Text variant="caption" color={C.text.muted}>
+              {[packLabel(line.pack, lang), line.brand].filter(Boolean).join(' · ')}
+            </Text>
+            <Text variant="label" weight="bold">
+              {rupees(line.line_total)}
+            </Text>
+            {!line.available ? (
+              <Text variant="caption" weight="bold" color={C.status.dangerText}>
+                {line.stock > 0 ? t('shop.reduceTo', { count: line.stock }) : t('shop.notAvailable')}
               </Text>
-              <Text variant="caption" color={mart.color.muted}>
-                {packLabel(line.pack, lang)}
-                {line.brand ? ` · ${line.brand}` : ''}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                <Text variant="h2" color={mart.color.forest}>
-                  {rupees(line.line_total)}
-                </Text>
-                {line.mrp > line.unit_price ? (
-                  <Text variant="caption" color={mart.color.muted} style={{ textDecorationLine: 'line-through' }}>
-                    {rupees(line.mrp * line.quantity)}
-                  </Text>
-                ) : null}
-              </View>
-              {!line.available ? (
-                <Text variant="caption" weight="bold" color={theme.color.status.dangerText}>
-                  {line.stock > 0
-                    ? t('mart.onlyLeftReduce', { defaultValue: 'Only {{n}} left. Please reduce the number.', n: line.stock })
-                    : t('mart.notAvailable', { defaultValue: 'Not available now. Please remove it.' })}
-                </Text>
-              ) : null}
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                <QtyStepper qty={line.quantity} busy={busy === line.variant_id} onChange={(n) => change(line.variant_id, () => setQty(line.variant_id, n))} />
-                <Pressable accessibilityRole="button" onPress={() => change(line.variant_id, () => remove(line.variant_id))} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <Text variant="label" color={mart.color.danger}>
-                    {t('mart.remove', { defaultValue: 'Remove' })}
-                  </Text>
-                </Pressable>
-              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+              <QtyStepper qty={line.quantity} busy={busy === line.variant_id} onChange={(n) => change(line.variant_id, () => setQty(line.variant_id, n))} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('shop.remove')}
+                onPress={() => change(line.variant_id, () => remove(line.variant_id))}
+                hitSlop={10}
+                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Trash2 size={22} color={C.status.dangerText} />
+              </Pressable>
             </View>
           </View>
-        ))}
-      </View>
-      <SummaryCard mrp={cart.mrp_total} save={cart.savings} delivery={cart.delivery_fee} total={cart.payable} count={cart.item_count} />
+        </View>
+      ))}
+      <Bill mrp={cart.mrp_total} save={cart.savings} delivery={cart.delivery_fee} total={cart.payable} count={cart.item_count} />
       {blocked ? (
-        <View style={{ backgroundColor: theme.color.status.warningBg, borderRadius: theme.radius.md, padding: theme.spacing.sm }}>
-          <Text variant="body" color={theme.color.status.warningText}>
-            {t('mart.fixCartFirst', { defaultValue: 'Fix the items marked above before you order.' })}
+        <View style={{ backgroundColor: C.status.warningBg, borderRadius: R.tile, padding: theme.spacing.sm }}>
+          <Text variant="body" color={C.status.warningText}>
+            {t('shop.fixCartFirst')}
           </Text>
         </View>
       ) : null}
@@ -127,7 +118,7 @@ function CartBody({ cart }: { cart: MartCartOut }) {
   );
 }
 
-/** The cart, kept on the server: one list, the price for each item, and the total at the bottom where the thumb is. */
+/** The cart, kept on the server: one card per item, the bill, and the total by the thumb. */
 export function MartCartScreen() {
   const { t } = useTranslation();
   const nav = useMartNav();
@@ -139,21 +130,19 @@ export function MartCartScreen() {
     cart && cart.items.length > 0 ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         <View>
-          <Text variant="caption" color={mart.color.muted}>
-            {t('mart.total', { defaultValue: 'Total' })}
+          <Text variant="caption" color={C.text.muted}>
+            {t('shop.total')}
           </Text>
-          <Text variant="h2" color={mart.color.forest}>
-            {rupees(cart.payable)}
-          </Text>
+          <Text variant="h2">{rupees(cart.payable)}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <MartButton tone="gold" label={t('mart.checkout', { defaultValue: 'Checkout' })} disabled={!ready} onPress={() => nav.navigate('MartCheckout')} />
+          <Button label={t('shop.checkout')} disabled={!ready} onPress={() => nav.navigate('MartCheckout')} />
         </View>
       </View>
     ) : undefined;
 
   return (
-    <MartScreen showBack floatingCart={false} footer={footer}>
+    <MartScreen showBack cartBar={false} footer={footer}>
       <QueryState q={{ ...q, data: q.error ? null : cart }}>{(c) => <CartBody cart={c} />}</QueryState>
     </MartScreen>
   );

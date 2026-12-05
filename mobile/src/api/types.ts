@@ -159,6 +159,8 @@ export interface DiagnosisResult {
   prevention: string[];
   consult_expert: boolean;
   summary: string;
+  /** English words for finding products that help (problem name, advised chemicals). */
+  product_search?: string[];
 }
 
 export interface DiagnosisOut {
@@ -587,6 +589,13 @@ export type MartBadge = 'annadata_choice' | 'festival_offer' | 'best_seller' | '
 export type MartSort = 'relevance' | 'price_low' | 'price_high' | 'new' | 'best_selling';
 
 /** AgriMart's front page, already ranked by the server (GET /mart/home). */
+/** AgriMart products for what a photo diagnosis found. `matched`: they name the problem; else the category's best. */
+export interface DiagnosisProductsOut {
+  category: string | null;
+  matched: boolean;
+  products: MartProductOut[];
+}
+
 export interface MartHomeOut {
   featured: MartProductOut[];
   best_sellers: MartProductOut[];
