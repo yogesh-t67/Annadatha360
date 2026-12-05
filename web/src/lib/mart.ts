@@ -97,6 +97,8 @@ export type MartOrder = {
   paid_at: string | null;
   created_at: string;
   total: number;
+  /** Flat delivery charge inside `total`. */
+  delivery_fee?: number;
   vendor_total: number | null;
   farmer_name: string | null;
   farmer_phone: string;
@@ -176,6 +178,9 @@ export type RankPart = { key: string; label: string; value: number; max: number 
 export type MerchRow = {
   listing_id: string;
   name: string;
+  vendor_id: string;
+  /** The vendor is Annadata's own store: its products rank higher (the "house" part of the score). */
+  vendor_annadata: boolean;
   vendor_name: string;
   category: string;
   visible: boolean;

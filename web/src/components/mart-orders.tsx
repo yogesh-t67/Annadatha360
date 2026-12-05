@@ -236,6 +236,7 @@ function OrderDetail({ order, scope, onChanged }: { order: MartOrder; scope: Ord
           <Badge tone={ORDER_STATUS[order.status]?.tone ?? "neutral"}>{ORDER_STATUS[order.status]?.label ?? order.status}</Badge>
         </Fact>
         <Fact label={admin ? "Order total" : "Your items"}>{rs(admin ? order.total : (order.vendor_total ?? order.total))}</Fact>
+        {admin && (order.delivery_fee ?? 0) > 0 && <Fact label="Delivery fee (in the total)">{rs(order.delivery_fee ?? 0)}</Fact>}
       </dl>
 
       {!sendable && order.status !== "delivered" && (

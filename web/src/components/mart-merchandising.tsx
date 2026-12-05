@@ -66,6 +66,44 @@ function Breakdown({ row }: { row: MerchRow }) {
   );
 }
 
+/** Marks the vendor as Annadata's own store (all its products rank higher), or takes the mark off. */
+function AnnadataStore({ row, onSaved }: { row: MerchRow; onSaved: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function toggle(value: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/admin/mart/vendors/${row.vendor_id}/annadata`, { method: "PUT", body: { value } });
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="basis-full rounded-md border border-line bg-canvas p-3">
+      <label className="flex items-start gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-brand-600"
+          checked={row.vendor_annadata}
+          disabled={busy}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+        <span>
+          {row.vendor_name} is Annadata&apos;s own store{" "}
+          <span className="block text-micro font-normal text-muted">
+            Every product from this vendor gets +20 in the ranking, so Annadata&apos;s products show first. It applies to all of this vendor&apos;s products.
+          </span>
+        </span>
+      </label>
+      {error && <p className="mt-1 text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
+
 function Controls({ row, onSaved }: { row: MerchRow; onSaved: () => Promise<unknown> }) {
   const [featured, setFeatured] = useState(row.featured);
   const [priority, setPriority] = useState(row.priority);
@@ -150,6 +188,7 @@ function Controls({ row, onSaved }: { row: MerchRow; onSaved: () => Promise<unkn
           <Alert kind="error">{error}</Alert>
         </div>
       )}
+      <AnnadataStore row={row} onSaved={onSaved} />
     </div>
   );
 }
