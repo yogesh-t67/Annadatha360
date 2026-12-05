@@ -43,6 +43,9 @@ class DiagnosisResult(BaseModel):
     prevention: list[str]
     consult_expert: bool
     summary: str
+    # In English, for finding AgriMart products: the problem's common name and the products the actions name.
+    # Older diagnoses don't have it.
+    product_search: list[str] = []
 
 
 class DiagnosisOut(BaseModel):

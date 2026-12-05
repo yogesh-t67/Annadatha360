@@ -98,6 +98,10 @@ acre. Mark each step's type.
 - consult_expert: true if confidence is low, the problem is serious or spreading fast, or the right \
 treatment depends on a lab or field check.
 - summary: 2 to 3 plain sentences for the farmer: what it is, how serious, what to do first.
+- product_search: always in English, whatever the reply language: 1 to 6 short search words for finding \
+products in a farm shop: the problem's common English name ("stem borer", "leaf blast", "zinc deficiency") \
+and the active ingredients or fertilisers your actions name ("chlorantraniliprole", "tricyclazole", \
+"zinc sulphate", "neem oil"). Empty when the plant is healthy or nothing can be bought for it.
 
 Write every text field in the language named under "Reply language", in simple everyday words as spoken by \
 farmers (for Telugu, everyday spoken Telugu, not literary Telugu). Common product and chemical names can stay \

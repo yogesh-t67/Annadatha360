@@ -11,15 +11,16 @@ from app.api.deps import CurrentFarmer, DbSession
 from app.api.v1.shop import Gateway
 from app.api.v1.shop import order_out as farmer_order_out
 from app.core.errors import AppError, not_found
-from app.models import Farmer, Order, OrderItem
+from app.models import Diagnosis, Farmer, Order, OrderItem
 from app.modules.audit.service import record
 from app.modules.catalog.models import CatalogListing, CatalogVariant
 from app.modules.iam.deps import Principal, require
 from app.modules.iam.permissions import P
-from app.modules.mart import rank, service, stats
+from app.modules.mart import rank, recommend, service, stats
 from app.modules.mart.schemas import (
     AnnadataVendorIn,
     DashboardOut,
+    DiagnosisProductsOut,
     FulfilItemIn,
     MartCartOut,
     MartCartQuantityIn,
@@ -103,6 +104,26 @@ def mart_home(farmer: CurrentFarmer, db: DbSession, limit: Annotated[int, Query(
         offers=pick(lambda _l, r: "offer" in r.badges),
         for_crop=pick(lambda lst, _r: bool(crop) and (not lst.crop_codes or crop in lst.crop_codes)),
         crop=crop,
+    )
+
+
+@router.get("/mart/for-diagnosis/{diagnosis_id}", response_model=DiagnosisProductsOut)
+def for_diagnosis(diagnosis_id: int, farmer: CurrentFarmer, db: DbSession):
+    """Products that may help with what this photo diagnosis found: for its crop, sold in the farmer's district,
+    matched on the problem and the products its advice names (`matched`), else the category's best for the crop.
+    Never a banned or restricted pesticide. Empty for a healthy plant or a problem nothing can be bought for."""
+    diagnosis = db.get(Diagnosis, diagnosis_id)
+    if diagnosis is None or diagnosis.farmer_id != farmer.id:
+        raise not_found("diagnosis")
+    found = recommend.for_diagnosis(db, farmer, diagnosis)
+    badges = rank.rank_all(db, [lst for lst, _, _ in found.products], crop=diagnosis.crop_code)
+    return DiagnosisProductsOut(
+        category=found.category,
+        matched=found.matched,
+        products=[
+            service.product_out(lst, v, farmer.preferred_language, badges[lst.id].badges)
+            for lst, v, _ in found.products
+        ],
     )
 
 

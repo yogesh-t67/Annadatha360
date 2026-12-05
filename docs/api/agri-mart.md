@@ -53,6 +53,23 @@ fallback).
 ### GET /shop/products/{id}
 **200** — one Product. Inactive products → `404 product_not_found`.
 
+### GET /mart/for-diagnosis/{diagnosis_id}
+
+AgriMart products that may help with what a photo diagnosis found. Farmer login; 404 unless the diagnosis is the
+farmer's own. Products come from the categories that fit the problem (pest, disease, weed → pesticides; nutrient
+deficiency → fertilizers; organic ones included), for the diagnosed crop, sold in the farmer's district. They are
+ranked by how many of the diagnosis's `product_search` words (problem name, advised chemicals, in English) their
+technical name, target pests, grade or name contain. Pesticides the rule book marks banned or restricted are never
+offered. At most 6.
+
+```json
+{ "category": "pest", "matched": true, "products": [ /* MartProduct, as GET /mart/products */ ] }
+```
+
+`matched: false` means no product named the problem, and these are the category's best for the crop instead
+("Products for pests", not "Products for stem borer"). A healthy crop, or a problem no product fixes (water stress,
+weather damage), returns `products: []`.
+
 ## Cart
 
 The cart lives on the server (survives reinstall, shared across devices). Every cart call returns the whole Cart:

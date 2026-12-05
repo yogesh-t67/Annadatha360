@@ -29,6 +29,7 @@ RESULT = {
     "prevention": ["తెగులు తట్టుకునే రకాలు వాడండి"],
     "consult_expert": False,
     "summary": "ఇది అగ్గి తెగులు లాగా ఉంది.",
+    "product_search": ["leaf blast", "tricyclazole"],
 }
 
 

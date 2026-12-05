@@ -44,6 +44,12 @@ class MartProductOut(BaseModel):
     badges: list[str] = []
 
 
+class DiagnosisProductsOut(BaseModel):
+    category: str | None  # the diagnosis issue category: pest | disease | weed | nutrient_deficiency | …
+    matched: bool  # true: named for the problem or the advised products; false: the category's best for the crop
+    products: list[MartProductOut]
+
+
 class MartCartQuantityIn(BaseModel):
     quantity: int = Field(ge=0, le=100)  # 0 removes the item
 
