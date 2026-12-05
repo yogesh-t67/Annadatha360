@@ -960,6 +960,32 @@
     "sortBy": "వరుస",
     "featuredTitle": "అన్నదాత ఎంపికలు",
     "bestSellers": "ఎక్కువగా అమ్ముడయ్యేవి",
-    "newArrivals": "కొత్తగా వచ్చినవి"
+    "newArrivals": "కొత్తగా వచ్చినవి",
+    "chooseSize": "ప్యాక్ సైజు ఎంచుకోండి",
+    "deliveryFeeLine": "ఒక్కో ఆర్డర్‌కు డెలివరీ {{fee}} · 2 నుంచి 3 రోజుల్లో వస్తుంది",
+    "doseBasis": "ఈ ఉత్పత్తిపై ఇచ్చిన మోతాదు ప్రకారం. లేబుల్ సూచనలు పాటించండి.",
+    "doseNeed": "సుమారు {{amount}}: {{n}} × {{pack}}",
+    "floatCheckout": "ఆర్డర్ చేయండి · {{amount}}",
+    "floatItems": "{{n}} వస్తువులు",
+    "forYourAcres": "మీ {{acres}} ఎకరాల {{crop}} కోసం",
+    "hello": "నమస్కారం, {{name}}",
+    "heroTitle": "మీ {{crop}} కి కావలసినవన్నీ",
+    "heroTitleFarm": "మీ పొలానికి కావలసినవన్నీ",
+    "includesDelivery": "{{fee}} డెలివరీతో కలిపి",
+    "itemStatus": {
+      "cancelled": "రద్దయింది",
+      "delivered": "అందింది",
+      "packed": "ప్యాక్ అయింది",
+      "pending": "ప్యాక్ చేస్తున్నాం",
+      "shipped": "దారిలో ఉంది"
+    },
+    "noMoreStock": "ఇంకా స్టాక్ లేదు",
+    "perKg": "{{price}}/కిలో",
+    "perLitre": "{{price}}/లీటరు",
+    "quantity": "సంఖ్య",
+    "shopAll": "అన్ని ఉత్పత్తులు చూడండి",
+    "shopForCrop": "{{crop}} కోసం కొనండి",
+    "trustLine": "లైసెన్స్ ఉన్న ఉత్పత్తులను అన్నదాత పరిశీలిస్తుంది: లైసెన్స్, రాష్ట్ర అనుమతి, నాణ్యత నివేదిక.",
+    "useQty": "{{n}} తీసుకోండి"
   }
 }

@@ -960,6 +960,32 @@
     "sortBy": "Sort by",
     "featuredTitle": "Annadata's picks",
     "bestSellers": "Best sellers",
-    "newArrivals": "New arrivals"
+    "newArrivals": "New arrivals",
+    "chooseSize": "Choose a pack size",
+    "deliveryFeeLine": "Delivery {{fee}} per order · arrives in 2 to 3 days",
+    "doseBasis": "Based on the dose given on this product. Follow the label.",
+    "doseNeed": "About {{amount}}: {{n}} × {{pack}}",
+    "floatCheckout": "Checkout · {{amount}}",
+    "floatItems": "{{n}} items",
+    "forYourAcres": "For your {{acres}} acres of {{crop}}",
+    "hello": "Hello, {{name}}",
+    "heroTitle": "Everything for your {{crop}}",
+    "heroTitleFarm": "Everything for your farm",
+    "includesDelivery": "Includes {{fee}} delivery",
+    "itemStatus": {
+      "cancelled": "Cancelled",
+      "delivered": "Delivered",
+      "packed": "Packed",
+      "pending": "Being packed",
+      "shipped": "On the way"
+    },
+    "noMoreStock": "No more in stock",
+    "perKg": "{{price}}/kg",
+    "perLitre": "{{price}}/L",
+    "quantity": "Quantity",
+    "shopAll": "Shop all products",
+    "shopForCrop": "Shop for {{crop}}",
+    "trustLine": "Licensed products are checked by Annadata: licence, state approval and quality report.",
+    "useQty": "Use {{n}}"
   }
 }

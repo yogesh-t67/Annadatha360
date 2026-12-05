@@ -618,6 +618,10 @@ export interface MartCartOut {
   total: number;
   mrp_total: number;
   savings: number;
+  /** Flat delivery charge per order (0 for an empty cart). */
+  delivery_fee: number;
+  /** Items plus delivery: what the farmer pays. */
+  payable: number;
 }
 
 export interface MartAddress {
@@ -651,7 +655,9 @@ export interface MartOrderOut {
   status: string;
   payment_method: 'online' | 'cod';
   items: MartOrderLine[];
+  /** What the farmer pays: items plus delivery. */
   total: number;
+  delivery_fee: number;
   mrp_total: number;
   savings: number;
   delivery_address: MartAddress;

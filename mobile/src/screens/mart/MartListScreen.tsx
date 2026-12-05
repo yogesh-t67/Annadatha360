@@ -7,11 +7,11 @@ import { getMartProducts } from '../../api/endpoints';
 import type { MartSort } from '../../api/types';
 import { theme } from '../../theme';
 import type { MartStackParamList } from '../../navigation/types';
-import { ScreenContainer } from '../../components/ScreenContainer';
 import { Text } from '../../components/primitives';
 import { CATEGORIES, cheapest, CROPS, type MartFilter, PROBLEMS } from './martData';
 import { useMartQuery, QueryState } from './martHooks';
-import { Chip, MartBar, ProductCard, useLang } from './martComponents';
+import { mart } from './martTheme';
+import { Chip, MartBar, MartScreen, ProductCard, useLang } from './martComponents';
 
 const SORTS: { id: MartSort; label: string }[] = [
   { id: 'relevance', label: 'Best match' },
@@ -64,15 +64,17 @@ export function MartListScreen() {
   const pairs: (typeof shown)[] = [];
   for (let i = 0; i < shown.length; i += 2) pairs.push(shown.slice(i, i + 2));
   return (
-    <ScreenContainer showBack>
+    <MartScreen showBack>
       <MartBar showSearch={false} />
-      <Text variant="h1">{title}</Text>
+      <Text variant="h1" color={mart.color.forest}>
+        {title}
+      </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
         {filters.map((f) => (
           <Chip key={f.id} label={f.label} on={filter === f.id} onPress={() => setFilter(f.id)} />
         ))}
       </ScrollView>
-      <Text variant="caption" weight="semibold" color={theme.color.text.muted}>
+      <Text variant="caption" weight="semibold" color={mart.color.muted}>
         {t('mart.sortBy', { defaultValue: 'Sort by' })}
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.xs, paddingRight: theme.spacing.md }}>
@@ -83,16 +85,16 @@ export function MartListScreen() {
       <QueryState q={list}>
         {() => (
           <>
-            <Text variant="caption" color={theme.color.text.muted}>
+            <Text variant="caption" color={mart.color.muted}>
               {t('mart.productCount', { defaultValue: '{{n}} products', n: shown.length })}
             </Text>
             {shown.length === 0 ? (
-              <Text variant="body" color={theme.color.text.muted}>
+              <Text variant="body" color={mart.color.muted}>
                 {t('mart.noMatch', { defaultValue: 'Nothing matches these filters.' })}
               </Text>
             ) : (
               pairs.map((pair, i) => (
-                <View key={i} style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+                <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
                   {pair.map((p) => (
                     <ProductCard key={p.id} product={p} />
                   ))}
@@ -103,6 +105,6 @@ export function MartListScreen() {
           </>
         )}
       </QueryState>
-    </ScreenContainer>
+    </MartScreen>
   );
 }

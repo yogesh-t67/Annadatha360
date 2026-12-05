@@ -73,6 +73,57 @@ export function packLabel(label: string, lang: Lang): string {
 
 export const cropName = (code: string, lang: Lang) => CROPS.find((c) => c.id === code)?.[lang] ?? code;
 
+/** Weight is worked out in grams and volume in millilitres, so packs and doses in different units still compare. */
+export type Measure = { kind: 'weight' | 'volume'; amount: number };
+
+const UNIT_TO_BASE: Record<string, { kind: Measure['kind']; factor: number }> = {
+  g: { kind: 'weight', factor: 1 },
+  kg: { kind: 'weight', factor: 1000 },
+  ml: { kind: 'volume', factor: 1 },
+  l: { kind: 'volume', factor: 1000 },
+  litre: { kind: 'volume', factor: 1000 },
+  litres: { kind: 'volume', factor: 1000 },
+};
+
+/** "25 kg bag", "500 ml", "1 L", "475 g" → how much is in the pack. Packs with no weight or volume ("100 m roll") give null. */
+export function parsePack(label: string): Measure | null {
+  const m = /(\d+(?:\.\d+)?)\s*(kg|g|ml|litres?|l)\b/i.exec(label);
+  if (!m) return null;
+  const u = UNIT_TO_BASE[m[2].toLowerCase()];
+  return { kind: u.kind, amount: parseFloat(m[1]) * u.factor };
+}
+
+/** Price per kilo or per litre of a pack, e.g. "₹92/kg", so a bigger pack's value is clear. Null when the pack has no weight or volume. */
+export function perUnitPrice(v: MartVariantOut): { amount: number; unit: 'kg' | 'L' } | null {
+  const pack = parsePack(v.label);
+  if (!pack || pack.amount <= 0) return null;
+  return { amount: Math.round((v.price / pack.amount) * 1000), unit: pack.kind === 'weight' ? 'kg' : 'L' };
+}
+
+/** "10 kg per acre" in a product's details → how much to use on one acre. Anything not given per acre gives null. */
+export function parseDosePerAcre(text: string): Measure | null {
+  const m = /(\d+(?:\.\d+)?)\s*(kg|g|ml|litres?|l)\s*(?:per|\/)\s*acre/i.exec(text);
+  if (!m) return null;
+  const u = UNIT_TO_BASE[m[2].toLowerCase()];
+  return { kind: u.kind, amount: parseFloat(m[1]) * u.factor };
+}
+
+/** How much a farm needs and how many packs of this size that is, or null when the units can't be compared. */
+export function packsForAcres(dose: Measure, pack: Measure, acres: number): { need: Measure; packs: number } | null {
+  if (dose.kind !== pack.kind || pack.amount <= 0 || acres <= 0) return null;
+  const need = dose.amount * acres;
+  return { need: { kind: dose.kind, amount: need }, packs: Math.max(1, Math.ceil(need / pack.amount - 1e-9)) };
+}
+
+/** 20000 g → "20 kg", 750 ml → "750 ml": a measure the way a farmer reads it. */
+export function formatMeasure(m: Measure, lang: Lang): string {
+  const big = m.amount >= 1000;
+  const n = Number((big ? m.amount / 1000 : m.amount).toFixed(1));
+  const unit =
+    m.kind === 'weight' ? (big ? (lang === 'te' ? 'కిలోలు' : 'kg') : lang === 'te' ? 'గ్రా' : 'g') : big ? (lang === 'te' ? 'లీటర్లు' : 'L') : lang === 'te' ? 'మి.లీ' : 'ml';
+  return `${n} ${unit}`;
+}
+
 const PALETTE = [
   ['#2f8a4a', '#e8b923'],
   ['#2a62b8', '#f2c14e'],
