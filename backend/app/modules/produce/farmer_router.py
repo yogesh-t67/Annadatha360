@@ -14,7 +14,7 @@ from app.core.errors import AppError, not_found
 from app.core.security import utcnow
 from app.models import CropPlan
 from app.models import Field as FarmField
-from app.modules.croprules.models import AgroProduct
+from app.modules.croprules.models import AgroProduct, CropTip
 from app.modules.croprules.service import (
     AdviceOut,
     RuleBook,
@@ -147,6 +147,98 @@ def advice_today(
         except Exception as exc:  # weather is a bonus here
             log.info("Advice: weather unavailable: %s", exc)
     return AdviceToday(alerts=alerts, tips=tips)
+
+
+# ---------- crop guide: every step from sowing to harvest ----------
+
+
+class GuideStep(BaseModel):
+    id: int
+    from_day: int  # days after sowing
+    to_day: int
+    start_on: date | None  # the calendar days, once the sowing date is known
+    end_on: date | None
+    topic: str  # fertilizer | pest | irrigation | harvest | general
+    title: str
+    body: str
+    state: Literal["done", "now", "next", "later"]  # next: starts within NEXT_DAYS
+    reviewed: bool  # checked by Annadata's team (Rule book)
+
+
+class CropGuide(BaseModel):
+    plan_id: int
+    field_id: int
+    field_name: str | None
+    crop: CropRef | None
+    sowing_date: date | None  # None: the app asks "When did you sow?"
+    day: int | None  # days since sowing today (None before sowing or without a date)
+    harvest_day: int | None  # the last step's last day: about when the crop is ready
+    steps: list[GuideStep]  # [] when there is no guide for this crop yet
+
+
+NEXT_DAYS = 14
+
+
+def guide_steps(db, plan: CropPlan, lang: str, today: date) -> tuple[int | None, list[GuideStep]]:
+    sown = plan.sowing_date
+    day = (today - sown).days if sown and sown <= today else None
+    te = lang == "te"
+    steps = []
+    for t in db.scalars(
+        select(CropTip)
+        .where(CropTip.crop_code == plan.crop_code)
+        .order_by(CropTip.from_day, CropTip.to_day, CropTip.id)
+    ):
+        if day is None:
+            state = "later"
+        elif t.to_day < day:
+            state = "done"
+        elif t.from_day <= day:
+            state = "now"
+        elif t.from_day <= day + NEXT_DAYS:
+            state = "next"
+        else:
+            state = "later"
+        steps.append(
+            GuideStep(
+                id=t.id,
+                from_day=t.from_day,
+                to_day=t.to_day,
+                start_on=sown + timedelta(days=t.from_day) if sown else None,
+                end_on=sown + timedelta(days=t.to_day) if sown else None,
+                topic=t.topic,
+                title=t.title_te if te else t.title_en,
+                body=t.body_te if te else t.body_en,
+                state=state,
+                reviewed=t.reviewed_at is not None,
+            )
+        )
+    return day, steps
+
+
+@router.get("/farm/guide", response_model=list[CropGuide])
+def crop_guide(farmer: CurrentFarmer, db: DbSession):
+    """For each crop now growing: what to do and when, from sowing to harvest, with what's due now and next.
+    A season without a sowing date comes back with sowing_date null: record the sowing (crop history, kind
+    "sowing") to get the dates."""
+    lang, today = farmer.preferred_language, today_ist()
+    out = []
+    for plan in _active_plans(db, farmer):
+        field = db.get(FarmField, plan.field_id)
+        day, steps = guide_steps(db, plan, lang, today)
+        out.append(
+            CropGuide(
+                plan_id=plan.id,
+                field_id=plan.field_id,
+                field_name=field.name if field else None,
+                crop=crop_ref(db, plan.crop_code, lang),
+                sowing_date=plan.sowing_date,
+                day=day,
+                harvest_day=max((s.to_day for s in steps), default=None),
+                steps=steps,
+            )
+        )
+    return out
 
 
 # ---------- seasons ----------

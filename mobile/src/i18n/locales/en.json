@@ -1003,5 +1003,33 @@
     "noNews": "No news for your district right now.",
     "noStories": "No success stories yet. Check again soon.",
     "gone": "This post is no longer available."
+  },
+  "guide": {
+    "title": "My crop guide",
+    "intro": "What to do on your farm, step by step, from sowing to harvest.",
+    "whenSown": "When did you sow your {{crop}}?",
+    "whenSownHint": "Tell us the day and we'll guide you through every step.",
+    "today": "Today",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "dayEarlier": "One day earlier",
+    "dayLater": "One day later",
+    "start": "Start my crop guide",
+    "day": "Day {{day}}",
+    "days": "Day {{from}}–{{to}}",
+    "dayOf": "Day {{day}} of {{total}}",
+    "sownOn": "Sown {{date}}",
+    "harvestAround": "Harvest around {{date}}",
+    "doNow": "Do now",
+    "soon": "Coming up",
+    "from": "From {{date}}",
+    "allSteps": "All steps",
+    "openGuide": "Open my crop guide",
+    "nothingNow": "Nothing to do today. Check your field and keep it clean.",
+    "homeStartTitle": "Get your step-by-step crop guide",
+    "homeStartBody": "Tell us when you sowed. We'll remind you what to do and when.",
+    "signInFirst": "Sign in and add your farm's acres to get your crop guide.",
+    "noGuideYet": "A step-by-step guide for this crop is coming soon.",
+    "disclaimer": "General advice for Andhra Pradesh and Telangana. Your soil and weather may need changes: ask your agriculture officer when unsure."
   }
 }

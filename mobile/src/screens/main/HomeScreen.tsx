@@ -24,6 +24,7 @@ import { AdCarousel, AdList } from '../../components/AdCarousel';
 import { useBannerAds } from '../../components/useBannerAds';
 import { FarmAdviceCard } from '../passport/FarmAdviceCard';
 import { HomeNews, HomeStories } from '../../components/PostCards';
+import { HomeGuideCard } from '../guide/guideUi';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -149,8 +150,11 @@ export function HomeScreen() {
         />
       ) : null}
 
-      {/* Don't harvest before…, not a day to spray, today's crop tip. Hidden when there is nothing. */}
-      <FarmAdviceCard />
+      {/* What to do on the farm now and next (crop guide), or "When did you sow?" to start it. */}
+      <HomeGuideCard onOpen={() => open('CropGuide')} />
+
+      {/* Don't harvest before…, not a day to spray. Hidden when there is nothing. */}
+      <FarmAdviceCard alertsOnly />
 
       {/* One card per farm; swipe sideways for the others. */}
       <FarmCarousel onManage={() => tab('FarmTab')} />

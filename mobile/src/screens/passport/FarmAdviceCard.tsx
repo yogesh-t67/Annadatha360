@@ -19,7 +19,7 @@ const MAX_TIPS = 2;
  * Home's "Today on your farm": alerts first (don't harvest before…, not a day to spray), then the crop-stage tip
  * for today (tap to read it). Shows nothing when there is nothing to say, or the farmer isn't signed in.
  */
-export function FarmAdviceCard() {
+export function FarmAdviceCard({ alertsOnly = false }: { alertsOnly?: boolean } = {}) {
   const { t, i18n } = useTranslation();
   const { navigation } = useAppNavigation();
   const [advice, setAdvice] = useState<FarmAdviceOut | null>(null);
@@ -43,7 +43,8 @@ export function FarmAdviceCard() {
   );
 
   if (!advice) return null;
-  const tips = [...advice.tips].sort((a, b) => Number(a.upcoming) - Number(b.upcoming)).slice(0, MAX_TIPS);
+  // alertsOnly: Home shows the crop-stage steps in the crop guide card instead.
+  const tips = alertsOnly ? [] : [...advice.tips].sort((a, b) => Number(a.upcoming) - Number(b.upcoming)).slice(0, MAX_TIPS);
   if (!advice.alerts.length && !tips.length) return null;
 
   return (

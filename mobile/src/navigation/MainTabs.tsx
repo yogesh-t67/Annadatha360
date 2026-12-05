@@ -30,6 +30,7 @@ import { SettingsScreen } from '../screens/features/SettingsScreen';
 import { AdDetailScreen } from '../screens/features/AdDetailScreen';
 import { NewsScreen, StoriesScreen } from '../screens/features/PostsScreen';
 import { PostDetailScreen } from '../screens/features/PostDetailScreen';
+import { CropGuideScreen } from '../screens/guide/CropGuideScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { ProfilePersonalScreen } from '../screens/profile/ProfilePersonalScreen';
 import { ProfileAddressScreen } from '../screens/profile/ProfileAddressScreen';
@@ -67,6 +68,7 @@ const featureScreens: { name: keyof FeatureStackParamList; component: React.Comp
   { name: 'Alerts', component: AlertsScreen },
   { name: 'Settings', component: SettingsScreen },
   { name: 'AdDetail', component: AdDetailScreen as React.ComponentType },
+  { name: 'CropGuide', component: CropGuideScreen },
   { name: 'News', component: NewsScreen },
   { name: 'Stories', component: StoriesScreen },
   { name: 'Post', component: PostDetailScreen as React.ComponentType },

@@ -695,3 +695,37 @@ export interface PostOut extends PostCardOut {
   body: string;
   source_url: string | null;
 }
+
+// ---- Crop guide (GET /farm/guide): every step from sowing to harvest ----
+
+export type GuideStepState = 'done' | 'now' | 'next' | 'later';
+
+export interface GuideStep {
+  id: number;
+  /** Days after sowing. */
+  from_day: number;
+  to_day: number;
+  /** Calendar dates (YYYY-MM-DD) once the sowing date is known. */
+  start_on: string | null;
+  end_on: string | null;
+  topic: 'fertilizer' | 'pest' | 'irrigation' | 'harvest' | 'general';
+  title: string;
+  body: string;
+  /** next: starts within two weeks. */
+  state: GuideStepState;
+  /** Checked by Annadata's team. */
+  reviewed: boolean;
+}
+
+export interface CropGuideOut {
+  plan_id: number;
+  field_id: number;
+  field_name: string | null;
+  crop: { code: string; name: string } | null;
+  /** null: ask "When did you sow?" and record a sowing entry. */
+  sowing_date: string | null;
+  day: number | null;
+  /** About when the crop is ready (days after sowing). */
+  harvest_day: number | null;
+  steps: GuideStep[];
+}

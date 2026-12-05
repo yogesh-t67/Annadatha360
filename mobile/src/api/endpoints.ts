@@ -5,6 +5,7 @@ import type {
   AdOut,
   AdPageOut,
   AskOut,
+  CropGuideOut,
   CropRecordFields,
   CropRecordKind,
   CropRecordOut,
@@ -311,6 +312,8 @@ export function getRuleProducts(params: { crop?: string; kind?: 'pesticide' | 'f
 }
 
 export const getFarmAdvice = () => api<FarmAdviceOut>('/farm/advice');
+/** Each growing crop's steps from sowing to harvest (docs/api/crop-passport.md). */
+export const getCropGuide = () => api<CropGuideOut[]>('/farm/guide');
 
 export const getSeasons = () => api<SeasonOut[]>('/seasons');
 export const getSeason = (planId: number) => api<PassportOut>(`/seasons/${planId}`);
