@@ -60,7 +60,7 @@ Scan the QR code with **Expo Go**. Save a file and the app reloads on the phone.
 | `screens/onboarding/` | Welcome, language, farmer profile, farm location, crops, phone verification |
 | `screens/main/` | Home, Voice assistant, My Farm, Services (the bottom tabs) |
 | `screens/features/` | Weather, Market prices, Crop diagnosis, Irrigation, Schemes, Alerts, Expert help, Settings |
-| `components/` | Shared pieces: `AppHeader`, `FeatureTile`, `ListItem`, `FarmerAvatar`, `primitives/` … |
+| `components/` | Shared pieces: `AppHeader`, `FeatureTile`, `FarmerAvatar`, `primitives/` … |
 | `theme/` | **`tokens.ts`**: colours, spacing, font sizes. Use these; don't hard-code colours. |
 | `i18n/locales/` | All text, in **Telugu (`te`)** and **English (`en`)** |
 | `navigation/` | Screens and tabs: **React Navigation** (`RootNavigator.tsx`, `MainTabs.tsx`) |
