@@ -8,7 +8,7 @@ import type { DiagnosisProductsOut } from '../../api/types';
 import { theme } from '../../theme';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { Text } from '../../components/primitives';
-import { C, ProductRail, R } from './martUi';
+import { C, ProductList, R } from './martUi';
 
 /**
  * After a photo check: AgriMart products that can help with what was found, for the farmer's crop and district.
@@ -46,7 +46,7 @@ export function DiagnosisProducts({ diagnosisId, problemName }: { diagnosisId: n
           </Text>
         </View>
       </View>
-      <ProductRail items={data.products} onOpen={openProduct} />
+      <ProductList items={data.products.slice(0, 3)} onOpen={openProduct} />
       <View style={{ flexDirection: 'row', gap: theme.spacing.xs, alignItems: 'flex-start' }}>
         <ShieldAlert size={18} color={C.status.warningText} />
         <Text variant="caption" color={C.text.secondary} style={{ flex: 1 }}>

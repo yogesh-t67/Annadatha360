@@ -5,6 +5,7 @@ import type { Tint } from '../theme';
 import type { BannerAd } from '../components/AdCarousel';
 import type { AdOut } from '../api/types';
 import { API_BASE_URL } from '../api/config';
+import { stockImage } from '../screens/mart/martData';
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
@@ -43,5 +44,6 @@ export function listingBanner(ad: AdOut, t: T, onPress?: () => void): BannerAd {
     tint: look.tint,
     onPress,
     imageUri: ad.image_url ? mediaUri(ad.image_url) : undefined,
+    image: stockImage(ad.title) ?? undefined,
   };
 }

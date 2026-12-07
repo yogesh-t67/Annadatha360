@@ -1,105 +1,159 @@
-import React from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Bug, Camera, Leaf, Package, PackageCheck, Shapes, ShieldCheck, Sprout, SprayCan, Wrench } from 'lucide-react-native';
+import { Camera, CalendarCheck, ChevronRight, MessageCircleQuestion, ShieldCheck } from 'lucide-react-native';
 
-import { getMartHome } from '../../api/endpoints';
-import type { MartProductOut } from '../../api/types';
-import { theme } from '../../theme';
+import { getCropGuide, getMartProducts } from '../../api/endpoints';
+import type { CropGuideOut, GuideStep } from '../../api/types';
+import type { MartStackParamList } from '../../navigation/types';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
-import { Text } from '../../components/primitives';
-import { cropName } from './martData';
+import { useFarmStore } from '../../store/farmStore';
+import { Button, Text } from '../../components/primitives';
+import { NEEDS } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
-import { C, CategoryTile, LinkRow, MartScreen, ProductRail, R, SearchBar, Section, useLang, useMartNav } from './martUi';
+import { C, Chip, ChipRow, GAP, LinkRow, MartScreen, MartTopBar, NeedTile, ProductList, R, SearchBox, Section, useMartNav } from './martUi';
+
+type Category = MartStackParamList['MartList']['category'];
+
+/** How many products the front page lists before "See all". */
+const SHOWN = 6;
 
 /**
- * AgriMart's front page, in the order a farmer thinks: search, "what do you need", "what's wrong with my crop",
- * then products picked for their crop and offers.
+ * AgriMart's front page. It works like the agri shop in town: say your crop, say what you need, get the few right
+ * products. No banners, no sideways rows, no two sizes of anything. Top to bottom, one step at a time:
+ *   1. AgriMart, with My orders and Cart always at the top right
+ *   2. search
+ *   3. "Shopping for": the farmer's own crops, one selected
+ *   4. what that crop needs this week (from the crop guide, when known)
+ *   5. "What do you need?": six same-size picture tiles, then "crop has a problem? check a photo"
+ *   6. the best products for the selected crop as same-size rows with Add, then "See all"
+ *   7. ask an expert
  */
 export function MartHomeScreen() {
   const { t } = useTranslation();
-  const lang = useLang();
   const nav = useMartNav();
   const { open } = useAppNavigation();
-  const home = useMartQuery(getMartHome, []);
+  const farms = useFarmStore((s) => s.farms);
+  const activeCrop = useFarmStore((s) => s.crop);
+  const myCrops = Array.from(new Set<string>([activeCrop, ...farms.map((f) => f.crop)].filter(Boolean)));
+  const [crop, setCrop] = useState<string | null>(myCrops[0] ?? null);
 
-  const tiles = [
-    { id: 'seeds', icon: Sprout, tint: 'leaf' },
-    { id: 'fertilizers', icon: Package, tint: 'sun' },
-    { id: 'pesticides', icon: Bug, tint: 'clay' },
-    { id: 'organic', icon: Leaf, tint: 'leaf' },
-    { id: 'tools', icon: Wrench, tint: 'stone' },
-    { id: 'all', icon: Shapes, tint: 'sky' },
-  ] as const;
+  // Products for the chosen crop; when nothing is listed for it yet, the shop's best sellers instead.
+  const list = useMartQuery(async () => {
+    const forCrop = crop ? await getMartProducts({ crop, sort: 'relevance', limit: SHOWN }) : [];
+    if (forCrop.length > 0) return { forCrop: true, items: forCrop };
+    return { forCrop: false, items: await getMartProducts({ sort: 'best_selling', limit: SHOWN }) };
+  }, [crop]);
 
-  const rail = (title: string, items: MartProductOut[], onSeeAll: () => void) =>
-    items.length > 0 ? (
-      <>
-        <Section title={title} onSeeAll={onSeeAll} />
-        <ProductRail items={items} />
-      </>
-    ) : null;
+  const cropLabel = crop ? t(`crops.${crop}`, { defaultValue: crop }) : '';
+  const pairs: (typeof NEEDS)[number][][] = [];
+  for (let i = 0; i < NEEDS.length; i += 2) pairs.push(NEEDS.slice(i, i + 2));
+  const goNeed = (category: Category) => nav.navigate('MartList', crop ? { category, crop } : { category });
 
   return (
     <MartScreen>
-      <View style={{ gap: 2 }}>
-        <Text variant="h1" accessibilityRole="header">
-          {t('shop.title')}
-        </Text>
-        <Text variant="body" color={C.text.muted}>
-          {t('shop.subtitle')}
-        </Text>
-      </View>
-      <SearchBar />
-
-      <Section title={t('shop.whatNeed')} />
-      {[tiles.slice(0, 3), tiles.slice(3)].map((row) => (
-        <View key={row[0].id} style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-          {row.map((c) => (
-            <CategoryTile key={c.id} icon={c.icon} tint={c.tint} label={t(`shop.cat.${c.id}`)} onPress={() => nav.navigate('MartList', { category: c.id })} />
-          ))}
-        </View>
-      ))}
-
-      <Section title={t('shop.problemTitle')} />
-      <LinkRow icon={Camera} tint="sky" title={t('shop.checkPhoto')} hint={t('shop.checkPhotoHint')} onPress={() => open('Diagnosis')} />
-      <LinkRow icon={Bug} tint="clay" title={t('shop.problem.pests')} onPress={() => nav.navigate('MartList', { problem: 'pests' })} />
-      <LinkRow icon={Leaf} tint="sun" title={t('shop.problem.weak')} onPress={() => nav.navigate('MartList', { problem: 'weak' })} />
-      <LinkRow icon={SprayCan} tint="water" title={t('shop.problem.spray')} onPress={() => nav.navigate('MartList', { problem: 'water' })} />
-
-      <QueryState q={home}>
-        {(h) => {
-          const forCrop = h.for_crop.length > 0 ? h.for_crop : h.featured;
-          const offers = h.offers.length > 0 ? h.offers : h.best_sellers;
-          const empty = forCrop.length + offers.length + h.new.length === 0;
-          return (
-            <>
-              {rail(
-                h.crop && h.for_crop.length > 0 ? t('shop.forYourCrop', { crop: cropName(h.crop, lang) }) : t('shop.popular'),
-                forCrop,
-                () => nav.navigate('MartList', h.crop ? { category: 'all', crop: h.crop } : { category: 'all' }),
-              )}
-              {rail(t('shop.offers'), offers, () => nav.navigate('MartList', { category: 'all' }))}
-              {rail(t('shop.newArrivals'), h.new, () => nav.navigate('MartList', { category: 'all' }))}
-              {empty ? (
-                <Text variant="body" color={C.text.muted}>
-                  {t('shop.nothingYet')}
-                </Text>
-              ) : null}
-            </>
-          );
-        }}
-      </QueryState>
-
-      <Section title={t('shop.yourOrders')} />
-      <LinkRow icon={PackageCheck} tint="leaf" title={t('shop.myOrders')} hint={t('shop.myOrdersHint')} onPress={() => nav.navigate('MartOrders')} />
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs, padding: theme.spacing.sm, borderRadius: R.card, backgroundColor: C.surface.brandSoft }}>
-        <ShieldCheck size={22} color={C.surface.brandDeep} />
+      <MartTopBar title={t('shop.title')} hint={t('shop.subtitle')} />
+      <SearchBox />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
+        <ShieldCheck size={16} color={C.surface.brandDeep} />
         <Text variant="caption" color={C.surface.brandDeep} style={{ flex: 1 }}>
           {t('shop.trustLine')}
         </Text>
       </View>
+
+      {myCrops.length > 0 ? (
+        <>
+          <Section title={t('shop.shoppingFor')} />
+          <ChipRow>
+            {myCrops.map((c) => (
+              <Chip key={c} label={t(`crops.${c}`, { defaultValue: c })} on={c === crop} onPress={() => setCrop(c)} />
+            ))}
+          </ChipRow>
+        </>
+      ) : null}
+      <ThisWeek crop={crop} />
+
+      <Section title={t('shop.whatNeed')} />
+      {pairs.map(([a, b]) => (
+        <View key={a.id} style={{ flexDirection: 'row', gap: GAP }}>
+          <NeedTile image={a.image} label={t(`shop.need.${a.id}`)} onPress={() => goNeed(a.id)} />
+          {b ? <NeedTile image={b.image} label={t(`shop.need.${b.id}`)} onPress={() => goNeed(b.id)} /> : <View style={{ flex: 1 }} />}
+        </View>
+      ))}
+      <LinkRow icon={Camera} tint="sky" title={t('shop.checkPhoto')} hint={t('shop.checkPhotoHint')} onPress={() => open('Diagnosis')} />
+
+      <QueryState q={list}>
+        {(r) => (
+          <>
+            <Section title={r.forCrop ? t('shop.bestFor', { crop: cropLabel }) : t('shop.popular')} hint={r.forCrop ? t('shop.bestForHint') : undefined} />
+            {r.items.length === 0 ? (
+              <Text variant="body" color={C.text.muted}>
+                {t('shop.nothingYet')}
+              </Text>
+            ) : (
+              <>
+                <ProductList items={r.items} />
+                <Button
+                  label={r.forCrop ? t('shop.seeAllFor', { crop: cropLabel }) : t('shop.seeAllProducts')}
+                  variant="secondary"
+                  onPress={() => nav.navigate('MartList', r.forCrop && crop ? { category: 'all', crop } : { category: 'all' })}
+                />
+              </>
+            )}
+          </>
+        )}
+      </QueryState>
+
+      <LinkRow icon={MessageCircleQuestion} tint="sun" title={t('shop.askExpert')} hint={t('shop.askExpertHint')} onPress={() => open('Expert')} />
     </MartScreen>
+  );
+}
+
+const TOPIC_CATEGORY: Partial<Record<GuideStep['topic'], Category>> = {
+  fertilizer: 'fertilizers',
+  pest: 'pesticides',
+  irrigation: 'irrigation',
+};
+
+/**
+ * "Day 45 · this week: top-dress urea  [Shop for this]", from the farmer's crop guide for the selected crop.
+ * Shown only when the guide has a step for now; a guest or a farm without a sowing date sees nothing.
+ */
+function ThisWeek({ crop }: { crop: string | null }) {
+  const { t } = useTranslation();
+  const nav = useMartNav();
+  const { open } = useAppNavigation();
+  const [guides, setGuides] = useState<CropGuideOut[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    getCropGuide()
+      .then((g) => live && setGuides(g))
+      .catch(() => undefined); // no guide → no strip
+    return () => {
+      live = false;
+    };
+  }, []);
+  const guide = guides?.find((g) => (!crop || g.crop?.code === crop) && g.steps.some((s) => s.state === 'now'));
+  const step = guide?.steps.find((s) => s.state === 'now');
+  if (!guide || !step) return null;
+  const category = TOPIC_CATEGORY[step.topic];
+  return (
+    <View style={{ borderRadius: R.card, backgroundColor: C.surface.brandSoft, borderWidth: 1, borderColor: C.surface.brandMid, padding: GAP, gap: GAP }}>
+      <Pressable accessibilityRole="button" onPress={() => open('CropGuide')} style={{ flexDirection: 'row', alignItems: 'center', gap: GAP }}>
+        <CalendarCheck size={24} color={C.surface.brandDeep} />
+        <View style={{ flex: 1 }}>
+          <Text variant="caption" color={C.surface.brandDeep}>
+            {guide.day !== null ? t('shop.thisWeekDay', { day: guide.day }) : t('shop.thisWeek')}
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={2}>
+            {step.title}
+          </Text>
+        </View>
+        <ChevronRight size={20} color={C.surface.brandDeep} />
+      </Pressable>
+      {category ? (
+        <Button label={t('shop.shopForThis')} compact onPress={() => nav.navigate('MartList', guide.crop ? { category, crop: guide.crop.code } : { category })} />
+      ) : null}
+    </View>
   );
 }

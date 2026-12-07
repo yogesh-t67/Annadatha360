@@ -16,6 +16,7 @@ import struct
 import sys
 import zlib
 from datetime import date, timedelta
+from pathlib import Path
 
 import pyotp
 from fastapi.testclient import TestClient
@@ -44,6 +45,15 @@ PDF = b"%PDF-1.7\n%%EOF\n"  # stands in for every KYC document
 def gstin(state_code: str, pan: str) -> str:
     body = f"{state_code}{pan}1Z"
     return body + rules.gstin_checksum(body)
+
+
+SEED_IMAGES = Path(__file__).parent / "seed_images"
+
+
+def photo(item: dict) -> bytes:
+    """The product's studio picture (design/agrimart/products.mjs); a plain coloured one if it is missing."""
+    image = SEED_IMAGES / f"{item.get('_image', '')}.png"
+    return image.read_bytes() if item.get("_image") and image.is_file() else png(item["_colour"])
 
 
 def png(rgb: tuple[int, int, int], w: int = 480, h: int = 360) -> bytes:
@@ -83,6 +93,7 @@ VENDORS = [
                 "crop_codes": ["paddy"],
                 "variants": [variant("10 kg bag", 1200, 990, 40), variant("25 kg bag", 2800, 2400, 15)],
                 "_colour": (46, 125, 50),
+                "_image": "paddy-seed",
             },
             {
                 "category": "seeds",
@@ -92,6 +103,7 @@ VENDORS = [
                 "crop_codes": ["cotton"],
                 "variants": [variant("450 g packet", 864, 820, 120)],
                 "_colour": (230, 230, 220),
+                "_image": "cotton-seed",
             },
             {
                 "category": "fertilizers",
@@ -100,6 +112,7 @@ VENDORS = [
                 "attributes": {"grade": "18:46:0", "fertilizer_type": "complex"},
                 "variants": [variant("50 kg bag", 1350, 1350, 200)],
                 "_colour": (93, 64, 55),
+                "_image": "dap-fertilizer",
             },
             {
                 "category": "fertilizers",
@@ -108,6 +121,7 @@ VENDORS = [
                 "attributes": {"grade": "46% N", "fertilizer_type": "straight"},
                 "variants": [variant("45 kg bag", 267, 266, 300)],
                 "_colour": (240, 240, 245),
+                "_image": "urea",
             },
         ],
     },
@@ -129,6 +143,7 @@ VENDORS = [
                 "name": {"en": "Drone spraying for paddy and cotton", "te": "వరి, పత్తికి డ్రోన్ పిచికారీ"},
                 "variants": [{"label": "Per acre", "unit": "acre", "price_paise": 50000, "daily_capacity": 30}],
                 "_colour": (21, 101, 192),
+                "_image": "drone-spraying",
             },
         ],
     },
@@ -150,6 +165,7 @@ VENDORS = [
                 "brand": "Neptune",
                 "variants": [variant("1 sprayer", 3499, 2899, 25)],
                 "_colour": (239, 108, 0),
+                "_image": "battery-sprayer",
             },
             {
                 "category": "irrigation",
@@ -157,6 +173,7 @@ VENDORS = [
                 "brand": "Jain",
                 "variants": [variant("1 acre kit", 32000, 28500, 8)],
                 "_colour": (0, 131, 143),
+                "_image": "drip-pipe",
             },
         ],
     },
@@ -391,7 +408,7 @@ class Seeder:
                 continue
             body = {k: v for k, v in item.items() if not k.startswith("_")}
             listing = self.call("POST", f"{API}/catalog/listings", s, json=body)
-            files = {"file": ("photo.png", png(item["_colour"]), "image/png")}
+            files = {"file": ("photo.png", photo(item), "image/png")}
             self.call("POST", f"{API}/catalog/listings/{listing['id']}/images", s, files=files)
 
     # Farmer

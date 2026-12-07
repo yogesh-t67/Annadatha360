@@ -1006,7 +1006,7 @@
       "all": "అన్ని ఉత్పత్తులు"
     },
     "problemTitle": "పంటలో సమస్య ఉందా?",
-    "checkPhoto": "మీ పంట ఫోటో తీయండి",
+    "checkPhoto": "పంటకు సమస్యా? ఫోటోతో చూడండి",
     "checkPhotoHint": "సమస్య కనుగొని, ఏది సహాయపడుతుందో చూపిస్తాం",
     "problem": {
       "pests": "పంటకు పురుగులు",
@@ -1157,7 +1157,43 @@
       "weed": "కలుపు మందులు",
       "nutrient_deficiency": "బలహీన ఎదుగుదలకు ఎరువులు"
     },
-    "helpSafety": "పై సూచనలతో సరిచూసి, కొనే ముందు లేదా పిచికారీ చేసే ముందు లేబుల్ చదవండి."
+    "helpSafety": "పై సూచనలతో సరిచూసి, కొనే ముందు లేదా పిచికారీ చేసే ముందు లేబుల్ చదవండి.",
+    "perKgShort": "{{price}}/కిలో",
+    "perLitreShort": "{{price}}/లీ",
+    "badge": {
+      "bestSeller": "ఎక్కువ అమ్ముడైనది",
+      "annadataChoice": "అన్నదాత ఎంపిక"
+    },
+    "cardAcresNeed_one": "{{acres}} ఎకరాలకు: {{count}} ప్యాక్ ({{amount}})",
+    "cardAcresNeed_other": "{{acres}} ఎకరాలకు: {{count}} ప్యాక్‌లు ({{amount}})",
+    "thisWeek": "ఈ వారం మీ పొలంలో",
+    "thisWeekDay": "మీ పంట {{day}}వ రోజు · ఇప్పుడు చేయండి",
+    "shopForThis": "దీనికి కొనండి",
+    "need": {
+      "seeds": "విత్తనాలు",
+      "fertilizers": "ఎరువులు",
+      "pesticides": "పురుగు & తెగులు మందులు",
+      "organic": "సేంద్రియ",
+      "tools": "స్ప్రేయర్లు & పనిముట్లు",
+      "irrigation": "డ్రిప్ & నీరు"
+    },
+    "shoppingFor": "ఈ పంట కోసం",
+    "bestFor": "మీ {{crop}}కి ఉత్తమమైనవి",
+    "bestForHint": "మీ పంట, జిల్లాకు ఎంచుకున్నవి",
+    "seeAllFor": "{{crop}} కోసం అన్ని ఉత్పత్తులు",
+    "seeAllProducts": "అన్ని ఉత్పత్తులు చూడండి",
+    "ordersShort": "ఆర్డర్లు",
+    "cartShort": "కార్ట్",
+    "add": "జోడించు",
+    "ask": "అడగండి",
+    "clear": "తొలగించు",
+    "allCrops": "అన్ని పంటలు",
+    "forCrop": "{{crop}} కోసం",
+    "sortBy": "క్రమం",
+    "addedLine": "{{n}} × {{pack}} కార్ట్‌లో చేరింది",
+    "howToUse": "ఎలా వాడాలి",
+    "yourItems_one": "మీ వస్తువు ({{count}})",
+    "yourItems_other": "మీ వస్తువులు ({{count}})"
   },
   "posts": {
     "newsTitle": "మీ కోసం వార్తలు",

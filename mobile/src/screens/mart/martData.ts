@@ -30,6 +30,19 @@ export const CATEGORIES: MartCategory[] = [
   { id: 'all', name: 'See all', icon: Shapes, api: 'all' },
 ];
 
+/**
+ * The front page's "What do you need?" tiles: the six things farmers buy most, each with a real product photo so
+ * the tile is understood without reading. Animal feed and the rest are one tap away on the products page.
+ */
+export const NEEDS: { id: Exclude<CategoryId, 'feed' | 'all'>; image: number }[] = [
+  { id: 'seeds', image: require('../../../assets/mart/products/paddy-seed.png') },
+  { id: 'fertilizers', image: require('../../../assets/mart/products/dap-fertilizer.png') },
+  { id: 'pesticides', image: require('../../../assets/mart/products/insecticide.png') },
+  { id: 'organic', image: require('../../../assets/mart/products/vermicompost.png') },
+  { id: 'tools', image: require('../../../assets/mart/products/battery-sprayer.png') },
+  { id: 'irrigation', image: require('../../../assets/mart/products/drip-pipe.png') },
+];
+
 /** Shopping by what the farmer sees in the field. `categories` are the product categories that help. */
 export const PROBLEMS: { id: ProblemId; en: string; te: string; icon: LucideIcon; categories: string[] }[] = [
   { id: 'pests', en: 'Pests on my crop', te: 'పంటకు పురుగులు', icon: Bug, categories: ['pesticides'] },
@@ -141,6 +154,8 @@ const PALETTE = [
 const STOCK_IMAGES: { match: RegExp; image: number }[] = [
   { match: /bpt|5204|samba/i, image: require('../../../assets/mart/products/paddy-seed.png') },
   { match: /\bdap\b|18\s*:\s*46/i, image: require('../../../assets/mart/products/dap-fertilizer.png') },
+  { match: /urea/i, image: require('../../../assets/mart/products/urea.png') },
+  { match: /drone/i, image: require('../../../assets/mart/products/drone-spraying.png') },
   { match: /imidacloprid/i, image: require('../../../assets/mart/products/insecticide.png') },
   { match: /neem/i, image: require('../../../assets/mart/products/neem-oil.png') },
   { match: /sprayer/i, image: require('../../../assets/mart/products/battery-sprayer.png') },

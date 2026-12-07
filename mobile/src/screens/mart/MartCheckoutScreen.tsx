@@ -10,15 +10,16 @@ import type { MartOrderOut } from '../../api/types';
 import { useFarmStore } from '../../store/farmStore';
 import { theme } from '../../theme';
 import { Button, Text, TextField } from '../../components/primitives';
-import { rupees } from './martData';
+import { packLabel, rupees } from './martData';
 import { useMartStore } from './martStore';
-import { Bill, C, MartScreen, Panel, R, useMartNav } from './martUi';
+import { Bill, C, MartScreen, Panel, ProductPicture, R, TotalAndAction, useLang, useMartNav } from './martUi';
 import { QueryState, useMartQuery } from './martHooks';
 
 /** Address, payment and the bill on one page. The address starts from the farmer's profile. */
 export function MartCheckoutScreen() {
   const { t, i18n } = useTranslation();
   const nav = useMartNav();
+  const lang = useLang();
   const farm = useFarmStore();
   const cart = useMartStore((s) => s.cart);
   const reload = useMartStore((s) => s.reload);
@@ -107,17 +108,9 @@ export function MartCheckoutScreen() {
           {t('shop.fillAddress')}
         </Text>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-        <View>
-          <Text variant="caption" color={C.text.muted}>
-            {t('shop.toPay')}
-          </Text>
-          <Text variant="h2">{rupees(cart.payable)}</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label={t('shop.placeOrder')} icon={Lock} disabled={!ready || !valid} loading={busy} onPress={place} />
-        </View>
-      </View>
+      <TotalAndAction label={t('shop.toPay')} amount={cart.payable}>
+        <Button label={t('shop.placeOrder')} icon={Lock} disabled={!ready || !valid} loading={busy} onPress={place} />
+      </TotalAndAction>
     </>
   ) : undefined;
 
@@ -129,6 +122,24 @@ export function MartCheckoutScreen() {
       <QueryState q={{ ...q, data: q.error ? null : cart && q.data ? true : null }}>
         {() => (
           <>
+            {cart && cart.items.length > 0 ? (
+              <Panel title={t('shop.yourItems', { count: cart.item_count })}>
+                {cart.items.map((l) => (
+                  <View key={l.variant_id} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+                    <ProductPicture image={l.image} category={l.category} organic={false} brand={l.brand} name={l.name} size={48} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyStrong" numberOfLines={1}>
+                        {l.name}
+                      </Text>
+                      <Text variant="caption" color={C.text.muted}>
+                        {`${packLabel(l.pack, lang)} × ${l.quantity}`}
+                      </Text>
+                    </View>
+                    <Text variant="bodyStrong">{rupees(l.line_total)}</Text>
+                  </View>
+                ))}
+              </Panel>
+            ) : null}
             <Panel title={t('shop.deliverTo')}>
               <TextField label={t('shop.addrName')} value={name} onChangeText={setName} autoComplete="name" />
               <TextField label={t('shop.addrPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />

@@ -9,6 +9,7 @@ import { theme, Tint } from '../../theme';
 import { Button, Card, Text } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { Notice } from '../../components/Notice';
+import { stockImage } from '../mart/martData';
 import { TINT_ICON_COLOR } from '../../components/IconChip';
 import { getAdPage } from '../../api/endpoints';
 import { ApiError } from '../../api/client';
@@ -356,6 +357,14 @@ function Photos({ ad }: { ad: AdPageOut }) {
             />
           ))}
         </ScrollView>
+      ) : stockImage(ad.title) ? (
+        // No vendor photo: the studio picture of the product, never an empty box.
+        <Image
+          source={stockImage(ad.title) as number}
+          accessibilityIgnoresInvertColors
+          resizeMode="contain"
+          style={{ width, height: PHOTO_HEIGHT, marginBottom: SHEET_OVERLAP }}
+        />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: SHEET_OVERLAP }}>
           <look.icon size={72} color={TINT_ICON_COLOR[look.tint]} strokeWidth={1.5} />

@@ -1006,7 +1006,7 @@
       "all": "All products"
     },
     "problemTitle": "Problem in your crop?",
-    "checkPhoto": "Take a photo of your crop",
+    "checkPhoto": "Crop has a problem? Check with a photo",
     "checkPhotoHint": "We find the problem and show what helps",
     "problem": {
       "pests": "Pests on my crop",
@@ -1157,7 +1157,43 @@
       "weed": "Products for weeds",
       "nutrient_deficiency": "Fertilizers for weak growth"
     },
-    "helpSafety": "Check with the steps above and read the label before you buy or spray."
+    "helpSafety": "Check with the steps above and read the label before you buy or spray.",
+    "perKgShort": "{{price}}/kg",
+    "perLitreShort": "{{price}}/L",
+    "badge": {
+      "bestSeller": "Best seller",
+      "annadataChoice": "Annadata pick"
+    },
+    "cardAcresNeed_one": "{{acres}} acres: {{count}} pack ({{amount}})",
+    "cardAcresNeed_other": "{{acres}} acres: {{count}} packs ({{amount}})",
+    "thisWeek": "This week on your farm",
+    "thisWeekDay": "Day {{day}} of your crop · do this now",
+    "shopForThis": "Shop for this",
+    "need": {
+      "seeds": "Seeds",
+      "fertilizers": "Fertilizer",
+      "pesticides": "Pest & disease",
+      "organic": "Organic",
+      "tools": "Sprayers & tools",
+      "irrigation": "Drip & water"
+    },
+    "shoppingFor": "Shopping for",
+    "bestFor": "Best for your {{crop}}",
+    "bestForHint": "Picked for your crop and district",
+    "seeAllFor": "See all products for {{crop}}",
+    "seeAllProducts": "See all products",
+    "ordersShort": "Orders",
+    "cartShort": "Cart",
+    "add": "Add",
+    "ask": "Ask",
+    "clear": "Clear",
+    "allCrops": "All crops",
+    "forCrop": "For {{crop}}",
+    "sortBy": "Sort by",
+    "addedLine": "Added {{n}} × {{pack}} to cart",
+    "howToUse": "How to use",
+    "yourItems_one": "Your item ({{count}})",
+    "yourItems_other": "Your items ({{count}})"
   },
   "posts": {
     "newsTitle": "News for you",

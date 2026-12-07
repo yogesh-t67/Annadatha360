@@ -31,7 +31,7 @@
   <rect x="262" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
   <rect x="478" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
   <rect x="292" y="300" width="176" height="190" rx="18" fill="#fff"/>
-  <text x="380" y="346" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="25" fill="#14532d">KISAN PRO</text>
+  <text x="380" y="346" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="25" fill="#14532d">KNAPSACK</text>
   <text x="380" y="394" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="40" fill="#1b1b1b">16 L</text>
   <text x="380" y="430" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="18" fill="#444">Battery sprayer</text>
   <rect x="320" y="448" width="120" height="28" rx="14" fill="#14532d"/><text x="380" y="468" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#fff">12V · 8Ah</text>

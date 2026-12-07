@@ -1,10 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BadgeCheck, ChevronRight, Leaf, Minus, Plus, Search, ShoppingCart } from 'lucide-react-native';
+import { BadgeCheck, Check, ChevronRight, Leaf, Minus, PackageCheck, Plus, Search, ShoppingCart, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme, Tint } from '../../theme';
@@ -13,24 +13,29 @@ import type { MartStackParamList } from '../../navigation/types';
 import { AppHeader } from '../../components/AppHeader';
 import { Text } from '../../components/primitives';
 import { TINT_ICON_COLOR } from '../../components/IconChip';
-import { cheapest, imageUrl, langOf, packLabel, packLook, rupees, saving, stockImage } from './martData';
+import { errorMessageKey } from '../../api/errorMessage';
+import { cheapest, imageUrl, langOf, packLabel, packLook, perUnitPrice, rupees, stockImage } from './martData';
 import { PackShot } from './PackShot';
 import { cartCount, useMartStore } from './martStore';
 
 /**
- * AgriMart's building blocks. One look with the rest of the app: white cards on the app's light green page, the
- * app's green for every action, big text and big tap targets. A product card always shows the same four things in
- * the same place: picture, name, pack size, price (with the saving in green).
+ * AgriMart's design kit. Strict rules, so every screen reads the same way:
+ *  - ONE product shape everywhere: a full-width row (picture left, details right, Add on the right). Same height
+ *    for every product, so nothing is big next to something small, and long Telugu names still fit.
+ *  - ONE tile shape for "what do you need": two per row, all the same size, with a real picture.
+ *  - ONE main action per screen, in the white bar at the bottom.
+ *  - Three text sizes only: page title (h1/h2), item title (bodyStrong), small print (caption/micro).
  */
 
 export const C = theme.color;
-export const R = { card: theme.radius.lg, tile: theme.radius.md, pill: theme.radius.full } as const;
+export const R = { card: theme.radius.md, tile: theme.radius.sm, pill: theme.radius.full } as const;
+export const GAP = theme.spacing.sm;
 export const shadow = {
   shadowColor: '#17301F',
-  shadowOpacity: 0.07,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
+  shadowOpacity: 0.06,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 1,
 } as const;
 
 export function useMartNav() {
@@ -41,6 +46,8 @@ export function useLang() {
   const { i18n } = useTranslation();
   return langOf(i18n.language);
 }
+
+// ---------------------------------------------------------------- pictures
 
 /** The vendor's photo; else a studio picture matching the name; else a pack drawn in code. Never an empty box. */
 export function ProductPicture({
@@ -66,13 +73,7 @@ export function ProductPicture({
   return (
     <View style={[{ borderRadius: radius, overflow: 'hidden', backgroundColor: C.surface.sunken }, dim]}>
       {image && !failed ? (
-        <Image
-          source={{ uri: imageUrl(image) }}
-          style={{ width: '100%', height: '100%' }}
-          resizeMode="cover"
-          onError={() => setFailed(true)}
-          accessibilityIgnoresInvertColors
-        />
+        <Image source={{ uri: imageUrl(image) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
       ) : studio ? (
         <Image source={studio} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
@@ -96,22 +97,13 @@ export function ProductImage({ product, size, radius, index = 0 }: { product: Ma
   );
 }
 
-/** Small label: "Organic", "Licence checked", "Save ₹120". */
+// ---------------------------------------------------------------- small pieces
+
+/** Small label: "Organic", "Licence checked". */
 export function Tag({ label, icon: Icon, tone = 'leaf' }: { label: string; icon?: LucideIcon; tone?: Tint }) {
   const fg = TINT_ICON_COLOR[tone];
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        gap: 4,
-        paddingHorizontal: 8,
-        paddingVertical: 2,
-        borderRadius: R.pill,
-        backgroundColor: C.tint[tone].bg,
-      }}
-    >
+    <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: R.pill, backgroundColor: C.tint[tone].bg }}>
       {Icon ? <Icon size={12} color={fg} strokeWidth={2.5} /> : null}
       <Text variant="micro" weight="bold" color={fg}>
         {label}
@@ -128,7 +120,7 @@ export function TrustTag({ product }: { product: MartProductOut }) {
   return null;
 }
 
-/** ₹990  ₹1,200 (struck)  Save ₹210. */
+/** ₹990 with the struck MRP, and "Save ₹210" under it. The saving is said once, here. */
 export function Price({ price, mrp, big = false }: { price: number; mrp: number; big?: boolean }) {
   const { t } = useTranslation();
   const save = Math.max(0, mrp - price);
@@ -139,13 +131,13 @@ export function Price({ price, mrp, big = false }: { price: number; mrp: number;
           {rupees(price)}
         </Text>
         {save > 0 ? (
-          <Text variant={big ? 'body' : 'caption'} color={C.text.tertiary} style={{ textDecorationLine: 'line-through' }}>
+          <Text variant="caption" color={C.text.tertiary} style={{ textDecorationLine: 'line-through' }}>
             {rupees(mrp)}
           </Text>
         ) : null}
       </View>
       {save > 0 ? (
-        <Text variant={big ? 'bodyStrong' : 'micro'} weight="bold" color={C.surface.brand}>
+        <Text variant="micro" weight="bold" color={C.surface.brand}>
           {t('shop.save', { amount: rupees(save) })}
         </Text>
       ) : null}
@@ -153,115 +145,263 @@ export function Price({ price, mrp, big = false }: { price: number; mrp: number;
   );
 }
 
+/** − 2 + with big buttons. `small` fits inside a product row (and lets − go to 0, which removes the item). */
+export function QtyStepper({ qty, onChange, busy, max, small }: { qty: number; onChange: (n: number) => void; busy?: boolean; max?: number; small?: boolean }) {
+  const { t } = useTranslation();
+  const s = small ? 40 : 48;
+  const btn = (Icon: LucideIcon, label: string, next: number, disabled: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled || busy}
+      onPress={() => onChange(next)}
+      hitSlop={4}
+      style={({ pressed }) => ({ width: s, height: s, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.surface.brandDeep : C.surface.brand, opacity: disabled ? 0.4 : 1 })}
+    >
+      <Icon size={18} color={C.text.inverse} strokeWidth={3} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: R.tile, overflow: 'hidden', backgroundColor: C.surface.brandSoft }}>
+      {btn(Minus, t('shop.less'), qty - 1, small ? false : qty <= 1)}
+      <View style={{ minWidth: small ? 34 : 44, alignItems: 'center' }}>
+        {busy ? (
+          <ActivityIndicator color={C.surface.brand} />
+        ) : (
+          <Text variant="label" weight="bold" color={C.surface.brandDeep}>
+            {qty}
+          </Text>
+        )}
+      </View>
+      {btn(Plus, t('shop.more'), qty + 1, max !== undefined && qty >= max)}
+    </View>
+  );
+}
+
+function SmallButton({ label, icon: Icon, onPress, busy }: { label: string; icon?: LucideIcon; onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={busy}
+      style={({ pressed }) => ({
+        minWidth: 96,
+        height: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        paddingHorizontal: 12,
+        borderRadius: R.tile,
+        borderWidth: 1.5,
+        borderColor: C.surface.brand,
+        backgroundColor: pressed ? C.surface.brandMid : C.surface.brandSoft,
+      })}
+    >
+      {busy ? (
+        <ActivityIndicator color={C.surface.brand} />
+      ) : (
+        <>
+          {Icon ? <Icon size={16} color={C.surface.brandDeep} strokeWidth={3} /> : null}
+          <Text variant="label" weight="bold" color={C.surface.brandDeep}>
+            {label}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
 /**
- * A product in a grid or a sideways row: picture, name, pack, price. The whole card opens the product; there is
- * no small "add" button to miss: choosing the pack and quantity happens on the product page.
+ * "Add" for the pack shown on a row. Once in the cart it turns into − n +, so the farmer sees right there what
+ * is already bought. Going to 0 takes it out of the cart.
  */
-export function ProductCard({ product, width, onOpen }: { product: MartProductOut; width?: number; onOpen?: (id: string) => void }) {
+export function AddButton({ product, onOpen }: { product: MartProductOut; onOpen?: (id: string) => void }) {
+  const { t } = useTranslation();
+  const nav = useMartNav();
+  const v = cheapest(product);
+  const line = useMartStore((s) => s.cart?.items.find((l) => l.variant_id === v.id));
+  const add = useMartStore((s) => s.add);
+  const setQty = useMartStore((s) => s.setQty);
+  const remove = useMartStore((s) => s.remove);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+    } catch (e) {
+      setErr((e as { code?: string }).code === 'insufficient_stock' ? t('shop.onlyLeft', { count: v.stock }) : t(errorMessageKey(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!product.variants.some((x) => x.in_stock))
+    return (
+      <Text variant="caption" weight="bold" color={C.status.dangerText}>
+        {t('shop.soldOut')}
+      </Text>
+    );
+  if (product.enquiry_only) return <SmallButton label={t('shop.ask')} onPress={() => (onOpen ? onOpen(product.id) : nav.navigate('MartProduct', { id: product.id }))} />;
+
+  return (
+    <View style={{ alignItems: 'flex-end', gap: 2 }}>
+      {line ? (
+        <QtyStepper small qty={line.quantity} busy={busy} max={v.stock} onChange={(n) => run(() => (n <= 0 ? remove(v.id) : setQty(v.id, n)))} />
+      ) : (
+        <SmallButton label={t('shop.add')} icon={Plus} busy={busy} onPress={() => run(() => add(v.id, 1))} />
+      )}
+      {err ? (
+        <Text variant="micro" color={C.status.dangerText} numberOfLines={1}>
+          {err}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- the product row
+
+const ROW_PIC = 92;
+
+/**
+ * Every product, everywhere, looks like this: the same height, things in the same places.
+ *
+ *   [picture]  Name of the product (up to 2 lines)
+ *              5 kg bag · ₹99/kg
+ *              Brand · ✓ Licence checked
+ *              ₹990 ₹1,200            [ + Add ]
+ *              Save ₹210
+ */
+export function ProductRow({ product, onOpen }: { product: MartProductOut; onOpen?: (id: string) => void }) {
   const { t } = useTranslation();
   const lang = useLang();
   const nav = useMartNav();
   const v = cheapest(product);
-  const out = !product.variants.some((x) => x.in_stock);
+  const per = perUnitPrice(v);
   const packs = product.variants.length;
+  const packLine = [
+    packLabel(v.label, lang),
+    per ? t(per.unit === 'kg' ? 'shop.perKgShort' : 'shop.perLitreShort', { price: rupees(per.amount) }) : null,
+    packs > 1 ? t('shop.morePacks', { count: packs - 1 }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const trust = product.organic ? t('shop.organic') : product.licence_number ? t('shop.licenceChecked') : null;
+  const TrustIcon = product.organic ? Leaf : BadgeCheck;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${product.name}. ${packLabel(v.label, lang)}. ${rupees(v.price)}`}
       onPress={() => (onOpen ? onOpen(product.id) : nav.navigate('MartProduct', { id: product.id }))}
       style={({ pressed }) => [
-        {
-          width,
-          flex: width ? undefined : 1,
-          backgroundColor: C.surface.base,
-          borderRadius: R.card,
-          padding: theme.spacing.xs,
-          gap: theme.spacing.xs,
-          borderWidth: 1,
-          borderColor: C.border.default,
-          opacity: pressed ? 0.9 : 1,
-        },
+        { flexDirection: 'row', gap: GAP, padding: GAP, borderRadius: R.card, backgroundColor: pressed ? C.surface.sunken : C.surface.base, borderWidth: 1, borderColor: C.border.default },
         shadow,
       ]}
     >
-      <View>
-        <ProductImage product={product} radius={R.tile} />
-        {saving(v) > 0 && v.discount_percent > 0 ? (
-          <View style={{ position: 'absolute', top: 6, left: 6, backgroundColor: C.surface.brand, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text variant="micro" weight="bold" color={C.text.inverse}>
-              {t('shop.percentOff', { n: v.discount_percent })}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-      <View style={{ gap: 2, paddingHorizontal: 4, flex: 1 }}>
-        <Text variant="bodyStrong" numberOfLines={2} style={{ minHeight: 2 * theme.typography.body.lineHeight }}>
+      <ProductImage product={product} size={ROW_PIC} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text variant="bodyStrong" numberOfLines={2}>
           {product.name}
         </Text>
-        <Text variant="caption" color={C.text.muted} numberOfLines={1}>
-          {packLabel(v.label, lang)}
-          {packs > 1 ? ` · ${t('shop.morePacks', { count: packs - 1 })}` : ''}
+        <Text variant="caption" color={C.text.secondary} numberOfLines={1}>
+          {packLine}
         </Text>
-      </View>
-      <View style={{ paddingHorizontal: 4, paddingBottom: 4 }}>
-        {out ? (
-          <Text variant="bodyStrong" color={C.status.dangerText}>
-            {t('shop.soldOut')}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Text variant="micro" color={C.text.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {product.brand ?? product.seller}
           </Text>
-        ) : product.enquiry_only ? (
-          <Text variant="bodyStrong" color={C.text.secondary}>
-            {t('shop.askPrice')}
-          </Text>
-        ) : (
-          <Price price={v.price} mrp={v.mrp} />
-        )}
+          {trust ? (
+            <>
+              <Text variant="micro" color={C.text.muted}>
+                ·
+              </Text>
+              <TrustIcon size={12} color={C.surface.brand} />
+              <Text variant="micro" weight="bold" color={C.surface.brand} numberOfLines={1}>
+                {trust}
+              </Text>
+            </>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: GAP, marginTop: 4 }}>
+          <View style={{ flexShrink: 1 }}>
+            {product.enquiry_only ? (
+              <Text variant="bodyStrong" color={C.text.secondary}>
+                {t('shop.askPrice')}
+              </Text>
+            ) : (
+              <Price price={v.price} mrp={v.mrp} />
+            )}
+          </View>
+          <AddButton product={product} onOpen={onOpen} />
+        </View>
       </View>
     </Pressable>
   );
 }
 
-/** Two cards a row. */
-export function ProductGrid({ items }: { items: MartProductOut[] }) {
-  const rows: MartProductOut[][] = [];
-  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
+/** Products one under another. Nothing sideways, nothing in two sizes. */
+export function ProductList({ items, onOpen }: { items: MartProductOut[]; onOpen?: (id: string) => void }) {
   return (
-    <View style={{ gap: theme.spacing.sm }}>
-      {rows.map((row) => (
-        <View key={row[0].id} style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          {row.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-          {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
-        </View>
+    <View style={{ gap: GAP }}>
+      {items.map((p) => (
+        <ProductRow key={p.id} product={p} onOpen={onOpen} />
       ))}
     </View>
   );
 }
 
-/** Cards in a row the farmer swipes sideways. Reaches the screen's edges (child of MartScreen's padded page). */
-export function ProductRail({ items, onOpen }: { items: MartProductOut[]; onOpen?: (id: string) => void }) {
+// ---------------------------------------------------------------- tiles, titles, rows
+
+/** "What do you need" tile: a real picture and one name. Two per row, all exactly the same size. */
+export function NeedTile({ image, label, onPress }: { image: ImageSourcePropType; label: string; onPress: () => void }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -theme.spacing.md }}
-      contentContainerStyle={{ paddingHorizontal: theme.spacing.md, gap: theme.spacing.sm, paddingBottom: 6 }}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          flex: 1,
+          height: 76,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: GAP,
+          paddingHorizontal: 10,
+          borderRadius: R.card,
+          backgroundColor: pressed ? C.surface.sunken : C.surface.base,
+          borderWidth: 1,
+          borderColor: C.border.default,
+        },
+        shadow,
+      ]}
     >
-      {items.map((p) => (
-        <ProductCard key={p.id} product={p} width={164} onOpen={onOpen} />
-      ))}
-    </ScrollView>
+      <Image source={image} style={{ width: 52, height: 52, borderRadius: R.tile }} resizeMode="cover" accessibilityIgnoresInvertColors />
+      <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
-/** Section title with an optional "See all" on the right. */
-export function Section({ title, onSeeAll }: { title: string; onSeeAll?: () => void }) {
+/** Section title, with an optional one-line hint and "See all" on the right. */
+export function Section({ title, hint, onSeeAll }: { title: string; hint?: string; onSeeAll?: () => void }) {
   const { t } = useTranslation();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: theme.spacing.xs }}>
-      <Text variant="h2" accessibilityRole="header" style={{ flex: 1 }}>
-        {title}
-      </Text>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: theme.spacing.sm }}>
+      <View style={{ flex: 1 }}>
+        <Text variant="h2" accessibilityRole="header">
+          {title}
+        </Text>
+        {hint ? (
+          <Text variant="caption" color={C.text.muted}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
       {onSeeAll ? (
         <Pressable accessibilityRole="button" onPress={onSeeAll} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
           <Text variant="bodyStrong" color={C.surface.brandDeep}>
@@ -274,127 +414,247 @@ export function Section({ title, onSeeAll }: { title: string; onSeeAll?: () => v
   );
 }
 
-/** − 2 + with big buttons. */
-export function QtyStepper({ qty, onChange, busy, max }: { qty: number; onChange: (n: number) => void; busy?: boolean; max?: number }) {
-  const { t } = useTranslation();
-  const btn = (Icon: LucideIcon, label: string, next: number, disabled: boolean) => (
+/** A full-width row: icon, title, hint, chevron. */
+export function LinkRow({ icon: Icon, tint, title, hint, onPress }: { icon: LucideIcon; tint: Tint; title: string; hint?: string; onPress: () => void }) {
+  return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled || busy}
-      onPress={() => onChange(next)}
+      onPress={onPress}
       style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: R.tile,
+        flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? C.surface.brandMid : C.surface.brandSoft,
-        opacity: disabled ? 0.4 : 1,
+        gap: GAP,
+        minHeight: 68,
+        padding: GAP,
+        borderRadius: R.card,
+        backgroundColor: pressed ? C.surface.sunken : C.surface.base,
+        borderWidth: 1,
+        borderColor: C.border.default,
       })}
     >
-      <Icon size={20} color={C.surface.brandDeep} strokeWidth={2.75} />
-    </Pressable>
-  );
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-      {btn(Minus, t('shop.less'), qty - 1, qty <= 1)}
-      <View style={{ minWidth: 32, alignItems: 'center' }}>
-        {busy ? <ActivityIndicator color={C.surface.brand} /> : <Text variant="h2">{qty}</Text>}
+      <View style={{ width: 44, height: 44, borderRadius: R.tile, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tint[tint].bg }}>
+        <Icon size={22} color={TINT_ICON_COLOR[tint]} strokeWidth={2.25} />
       </View>
-      {btn(Plus, t('shop.more'), qty + 1, max !== undefined && qty >= max)}
-    </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong">{title}</Text>
+        {hint ? (
+          <Text variant="caption" color={C.text.muted}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      <ChevronRight size={20} color={C.text.muted} />
+    </Pressable>
   );
 }
 
-/** Search box and the cart button with its count. */
-export function SearchBar({ initial = '', onSearch }: { initial?: string; onSearch?: (q: string) => void }) {
+/** A chip the farmer taps to choose. Selected = filled green with a tick, so which one is on is never unclear. */
+export function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={{
+        minHeight: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 14,
+        borderRadius: R.pill,
+        borderWidth: 1.5,
+        borderColor: on ? C.surface.brand : C.border.default,
+        backgroundColor: on ? C.surface.brand : C.surface.base,
+      }}
+    >
+      {on ? <Check size={14} color={C.text.inverse} strokeWidth={3} /> : null}
+      <Text variant="bodyStrong" color={on ? C.text.inverse : C.text.secondary}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Chips in one sideways row that reaches the screen edges. */
+export function ChipRow({ children }: { children: React.ReactNode }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginHorizontal: -theme.spacing.md, flexGrow: 0 }}
+      contentContainerStyle={{ gap: theme.spacing.xs, paddingHorizontal: theme.spacing.md }}
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** A list of choices that slides up from the bottom (sort order). */
+export function ChoiceSheet<T extends string>({
+  open,
+  title,
+  options,
+  value,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onPick: (id: T) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} accessibilityLabel={title} />
+      <View style={{ backgroundColor: C.surface.base, borderTopLeftRadius: R.card, borderTopRightRadius: R.card, padding: theme.spacing.md, paddingBottom: theme.spacing.xl, gap: 4 }}>
+        <Text variant="h2" style={{ marginBottom: theme.spacing.xs }}>
+          {title}
+        </Text>
+        {options.map((o) => (
+          <Pressable
+            key={o.id}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: o.id === value }}
+            onPress={() => {
+              onPick(o.id);
+              onClose();
+            }}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.border.default }}
+          >
+            <Text variant="bodyStrong" color={o.id === value ? C.surface.brandDeep : C.text.primary}>
+              {o.label}
+            </Text>
+            {o.id === value ? <Check size={22} color={C.surface.brand} strokeWidth={3} /> : null}
+          </Pressable>
+        ))}
+      </View>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- search and the top bar
+
+/** Search box. Pressing search opens the results (or calls `onSearch` on the results page). */
+export function SearchBox({ initial = '', onSearch }: { initial?: string; onSearch?: (q: string) => void }) {
   const { t } = useTranslation();
   const nav = useMartNav();
   const [text, setText] = useState(initial);
-  const count = cartCount(useMartStore((s) => s.cart));
   const submit = () => {
     const q = text.trim();
-    if (!q) return;
     if (onSearch) onSearch(q);
-    else nav.navigate('MartList', { category: 'all', q });
+    else if (q) nav.navigate('MartList', { category: 'all', q });
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-      <View
-        style={[
-          {
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing.xs,
-            minHeight: 52,
-            paddingHorizontal: theme.spacing.sm,
-            borderRadius: R.card,
-            backgroundColor: C.surface.base,
-            borderWidth: 1,
-            borderColor: C.border.default,
-          },
-          shadow,
-        ]}
-      >
-        <Search size={20} color={C.text.muted} />
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          returnKeyType="search"
-          onSubmitEditing={submit}
-          placeholder={t('shop.searchPlaceholder')}
-          placeholderTextColor={C.text.tertiary}
-          accessibilityLabel={t('shop.searchPlaceholder')}
-          style={{ flex: 1, minHeight: 48, fontSize: theme.typography.body.fontSize, color: C.text.primary }}
-        />
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('shop.cartWithCount', { count })}
-        onPress={() => nav.navigate('MartCart')}
-        style={({ pressed }) => [
-          {
-            width: 52,
-            height: 52,
-            borderRadius: R.card,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: pressed ? C.surface.brandDeep : C.surface.brand,
-          },
-          shadow,
-        ]}
-      >
-        <ShoppingCart size={23} color={C.text.inverse} />
-        {count > 0 ? (
-          <View
-            style={{
-              position: 'absolute',
-              top: -6,
-              right: -6,
-              minWidth: 22,
-              height: 22,
-              paddingHorizontal: 5,
-              borderRadius: 11,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: C.status.warningDot,
-              borderWidth: 2,
-              borderColor: C.surface.base,
-            }}
-          >
-            <Text variant="micro" weight="bold" color={C.text.inverse}>
-              {count}
-            </Text>
-          </View>
-        ) : null}
-      </Pressable>
+    <View
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.spacing.xs,
+          height: 52,
+          paddingHorizontal: theme.spacing.sm,
+          borderRadius: R.card,
+          backgroundColor: C.surface.base,
+          borderWidth: 1.5,
+          borderColor: C.border.default,
+        },
+        shadow,
+      ]}
+    >
+      <Search size={20} color={C.text.muted} />
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        returnKeyType="search"
+        onSubmitEditing={submit}
+        placeholder={t('shop.searchPlaceholder')}
+        placeholderTextColor={C.text.tertiary}
+        accessibilityLabel={t('shop.searchPlaceholder')}
+        style={{ flex: 1, height: 48, fontSize: theme.typography.body.fontSize, color: C.text.primary }}
+      />
+      {text ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('shop.clear')}
+          hitSlop={8}
+          onPress={() => {
+            setText('');
+            if (onSearch) onSearch('');
+          }}
+        >
+          <X size={20} color={C.text.muted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-/** "2 items · ₹1,990 · Go to cart", floating above the page while the cart has something in it. */
+function IconButton({ icon: Icon, label, onPress, count }: { icon: LucideIcon; label: string; onPress: () => void; count?: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ alignItems: 'center', justifyContent: 'center', minWidth: 60, height: 54, paddingHorizontal: 6, borderRadius: R.card, backgroundColor: pressed ? C.surface.brandMid : C.surface.brandSoft })}
+    >
+      <Icon size={22} color={C.surface.brandDeep} />
+      <Text variant="micro" weight="bold" color={C.surface.brandDeep} numberOfLines={1}>
+        {label}
+      </Text>
+      {count ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: -4,
+            right: -4,
+            minWidth: 22,
+            height: 22,
+            paddingHorizontal: 5,
+            borderRadius: 11,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: C.status.warningDot,
+            borderWidth: 2,
+            borderColor: C.surface.base,
+          }}
+        >
+          <Text variant="micro" weight="bold" color={C.text.inverse}>
+            {count}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** The page title and, on the right, the two places a farmer comes back to: My orders and the cart. */
+export function MartTopBar({ title, hint }: { title: string; hint?: string }) {
+  const { t } = useTranslation();
+  const nav = useMartNav();
+  const count = cartCount(useMartStore((s) => s.cart));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+      <View style={{ flex: 1 }}>
+        <Text variant="h1" accessibilityRole="header" numberOfLines={1}>
+          {title}
+        </Text>
+        {hint ? (
+          <Text variant="caption" color={C.text.muted} numberOfLines={1}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      <IconButton icon={PackageCheck} label={t('shop.ordersShort')} onPress={() => nav.navigate('MartOrders')} />
+      <IconButton icon={ShoppingCart} label={t('shop.cartShort')} count={count} onPress={() => nav.navigate('MartCart')} />
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- the page
+
+/** "2 items · ₹1,990   Go to cart ›", in the bottom bar while the cart has something in it. */
 function CartBar() {
   const { t } = useTranslation();
   const nav = useMartNav();
@@ -404,36 +664,20 @@ function CartBar() {
     <Pressable
       accessibilityRole="button"
       onPress={() => nav.navigate('MartCart')}
-      style={({ pressed }) => [
-        {
-          position: 'absolute',
-          left: theme.spacing.md,
-          right: theme.spacing.md,
-          bottom: theme.spacing.sm,
-          minHeight: 58,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing.sm,
-          paddingHorizontal: theme.spacing.md,
-          borderRadius: R.card,
-          backgroundColor: pressed ? C.surface.brandDeep : C.surface.brand,
-          shadowColor: '#000',
-          shadowOpacity: 0.2,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 6,
-        },
-      ]}
+      style={({ pressed }) => ({
+        minHeight: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: GAP,
+        paddingHorizontal: theme.spacing.md,
+        borderRadius: R.card,
+        backgroundColor: pressed ? C.surface.brandDeep : C.surface.brand,
+      })}
     >
       <ShoppingCart size={22} color={C.text.inverse} />
-      <View style={{ flex: 1 }}>
-        <Text variant="caption" color={C.text.inverseMuted}>
-          {t('shop.itemsCount', { count: cart.item_count })}
-        </Text>
-        <Text variant="label" weight="bold" color={C.text.inverse}>
-          {rupees(cart.payable ?? cart.total)}
-        </Text>
-      </View>
+      <Text variant="bodyStrong" color={C.text.inverse} style={{ flex: 1 }}>
+        {`${t('shop.itemsCount', { count: cart.item_count })} · ${rupees(cart.payable ?? cart.total)}`}
+      </Text>
       <Text variant="label" weight="bold" color={C.text.inverse}>
         {t('shop.goToCart')}
       </Text>
@@ -443,8 +687,9 @@ function CartBar() {
 }
 
 /**
- * Every AgriMart screen: the app header, a light page, an optional footer above the tab bar, and the cart bar.
- * `bare`: no page padding (the product's photo runs edge to edge). The cart is refreshed whenever a screen shows.
+ * Every AgriMart screen: the app header, the page, and a white bar at the bottom holding the screen's one main
+ * action (`footer`). Screens without their own action show the cart bar there while the cart has something in it.
+ * `bare`: no side padding (the product picture runs edge to edge). The cart is refreshed whenever a screen shows.
  */
 export function MartScreen({
   showBack = false,
@@ -466,37 +711,23 @@ export function MartScreen({
       reload().catch(() => undefined); // a failure shows on the cart screen
     }, [reload]),
   );
-  const showBar = cartBar && !footer && cartCount(cart) > 0;
+  const bottom = footer ?? (cartBar && cartCount(cart) > 0 ? <CartBar /> : null);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.surface.canvas }} edges={['top', 'left', 'right']}>
       <AppHeader showBack={showBack} />
-      <View style={{ flex: 1 }}>
-        <ScrollView
-          style={{ flex: 1 }}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={
-            bare
-              ? { paddingBottom: showBar ? 84 : theme.spacing.lg, gap: theme.spacing.sm }
-              : { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.sm, paddingBottom: showBar ? 92 : theme.spacing.lg, gap: theme.spacing.sm }
-          }
-        >
-          {children}
-        </ScrollView>
-        {showBar ? <CartBar /> : null}
-      </View>
-      {footer ? (
-        <View
-          style={{
-            paddingHorizontal: theme.spacing.md,
-            paddingVertical: theme.spacing.sm,
-            gap: theme.spacing.xs,
-            backgroundColor: C.surface.base,
-            borderTopWidth: 1,
-            borderTopColor: C.border.default,
-          }}
-        >
-          {footer}
+      <ScrollView
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={
+          bare ? { paddingBottom: theme.spacing.lg, gap: GAP } : { paddingHorizontal: theme.spacing.md, paddingTop: GAP, paddingBottom: theme.spacing.lg, gap: GAP }
+        }
+      >
+        {children}
+      </ScrollView>
+      {bottom ? (
+        <View style={{ paddingHorizontal: theme.spacing.md, paddingVertical: GAP, gap: theme.spacing.xs, backgroundColor: C.surface.base, borderTopWidth: 1, borderTopColor: C.border.default }}>
+          {bottom}
         </View>
       ) : null}
     </SafeAreaView>
@@ -520,7 +751,7 @@ export function Panel({ title, children, style }: { title?: string; children: Re
 /** "Label ........ value" inside a panel. */
 export function Row({ label, value, strong, color }: { label: string; value: string; strong?: boolean; color?: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: GAP }}>
       <Text variant={strong ? 'bodyStrong' : 'body'} color={strong ? C.text.primary : C.text.secondary} style={{ flexShrink: 1 }}>
         {label}
       </Text>
@@ -542,108 +773,25 @@ export function Bill({ mrp, save, delivery, total, count }: { mrp: number; save:
       <View style={{ height: 1, backgroundColor: C.border.default, marginVertical: 4 }} />
       <Row label={t('shop.total')} value={rupees(total)} strong />
       {save > 0 ? (
-        <View style={{ backgroundColor: C.surface.brandSoft, borderRadius: R.tile, padding: theme.spacing.xs, marginTop: 4 }}>
-          <Text variant="bodyStrong" color={C.surface.brandDeep} align="center">
-            {t('shop.youSave', { amount: rupees(save) })}
-          </Text>
-        </View>
+        <Text variant="bodyStrong" color={C.surface.brand}>
+          {t('shop.youSave', { amount: rupees(save) })}
+        </Text>
       ) : null}
     </Panel>
   );
 }
 
-/** Round icon and a short name, for the category grid. */
-export function CategoryTile({ icon: Icon, tint, label, onPress }: { icon: LucideIcon; tint: Tint; label: string; onPress: () => void }) {
+/** The bottom bar's content when it holds a total and one button: "Total ₹1,990   [ Place order ]". */
+export function TotalAndAction({ label, amount, children }: { label: string; amount: number; children: React.ReactNode }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        {
-          flex: 1,
-          alignItems: 'center',
-          gap: theme.spacing.xs,
-          paddingVertical: theme.spacing.sm,
-          paddingHorizontal: 4,
-          borderRadius: R.card,
-          backgroundColor: C.surface.base,
-          borderWidth: 1,
-          borderColor: C.border.default,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tint[tint].bg }}>
-        <Icon size={28} color={TINT_ICON_COLOR[tint]} strokeWidth={2} />
-      </View>
-      <Text variant="caption" weight="semibold" align="center" numberOfLines={2}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** A full-width row: icon, title, hint, chevron. */
-export function LinkRow({ icon: Icon, tint, title, hint, onPress }: { icon: LucideIcon; tint: Tint; title: string; hint?: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.sm,
-        minHeight: 64,
-        padding: theme.spacing.sm,
-        borderRadius: R.card,
-        backgroundColor: pressed ? C.surface.sunken : C.surface.base,
-        borderWidth: 1,
-        borderColor: C.border.default,
-      })}
-    >
-      <View style={{ width: 44, height: 44, borderRadius: R.tile, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tint[tint].bg }}>
-        <Icon size={22} color={TINT_ICON_COLOR[tint]} strokeWidth={2.25} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text variant="bodyStrong">{title}</Text>
-        {hint ? (
-          <Text variant="caption" color={C.text.muted}>
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-      <ChevronRight size={20} color={C.text.muted} />
-    </Pressable>
-  );
-}
-
-/** A chip the farmer taps to filter or choose (crop, sort, pack size). */
-export function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress: () => void; sub?: string }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={{
-        minHeight: 44,
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.sm,
-        paddingVertical: 6,
-        borderRadius: R.tile,
-        borderWidth: 2,
-        borderColor: on ? C.surface.brand : C.border.default,
-        backgroundColor: on ? C.surface.brandSoft : C.surface.base,
-      }}
-    >
-      <Text variant="bodyStrong" color={on ? C.surface.brandDeep : C.text.secondary}>
-        {label}
-      </Text>
-      {sub ? (
-        <Text variant="micro" color={on ? C.surface.brandDeep : C.text.muted}>
-          {sub}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: GAP }}>
+      <View>
+        <Text variant="caption" color={C.text.muted}>
+          {label}
         </Text>
-      ) : null}
-    </Pressable>
+        <Text variant="h2">{rupees(amount)}</Text>
+      </View>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
   );
 }

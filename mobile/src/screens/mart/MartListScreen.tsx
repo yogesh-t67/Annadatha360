@@ -1,103 +1,108 @@
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { ArrowUpDown, PackageSearch } from 'lucide-react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import { getMartProducts } from '../../api/endpoints';
 import type { MartSort } from '../../api/types';
 import { theme } from '../../theme';
 import type { MartStackParamList } from '../../navigation/types';
+import { useFarmStore } from '../../store/farmStore';
 import { Text } from '../../components/primitives';
-import { CATEGORIES, cheapest, CROPS, type MartFilter, PROBLEMS } from './martData';
+import { CATEGORIES, type CategoryId, PROBLEMS } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
-import { C, Chip, MartScreen, ProductGrid, SearchBar, useLang } from './martUi';
+import { C, Chip, ChipRow, ChoiceSheet, GAP, MartScreen, MartTopBar, ProductList, R, SearchBox } from './martUi';
 
 const SORTS: MartSort[] = ['relevance', 'price_low', 'price_high', 'best_selling'];
 
-function ChipRow({ children }: { children: React.ReactNode }) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -theme.spacing.md }}
-      contentContainerStyle={{ gap: theme.spacing.xs, paddingHorizontal: theme.spacing.md }}
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-/** Products for a category, a problem ("pests on my crop"), a crop or a search. One row of filters, one of sorting. */
+/**
+ * All products of a kind. Two rows of choices that always show what is selected (what kind, which crop), the
+ * number found with a Sort button, then the products as the same rows as the front page.
+ */
 export function MartListScreen() {
   const { t } = useTranslation();
-  const lang = useLang();
-  const { category, problem, crop, q } = useRoute<RouteProp<MartStackParamList, 'MartList'>>().params;
-  const [search, setSearch] = useState(q);
-  const [filter, setFilter] = useState<MartFilter>(crop ?? 'all');
+  const params = useRoute<RouteProp<MartStackParamList, 'MartList'>>().params;
+  const farms = useFarmStore((s) => s.farms);
+  const activeCrop = useFarmStore((s) => s.crop);
+
+  // A problem ("pests on my crop") opens the kind of product that helps with it.
+  const fromProblem = PROBLEMS.find((p) => p.id === params.problem)?.categories[0] as CategoryId | undefined;
+  const [category, setCategory] = useState<CategoryId>(fromProblem ?? params.category ?? 'all');
+  const [crop, setCrop] = useState<string | null>(params.crop ?? null);
+  const [search, setSearch] = useState(params.q ?? '');
   const [sort, setSort] = useState<MartSort>('relevance');
-  const cat = CATEGORIES.find((c) => c.id === category);
-  const prob = PROBLEMS.find((p) => p.id === problem);
-  const cropFilter = CROPS.some((c) => c.id === filter) ? filter : undefined;
+  const [sorting, setSorting] = useState(false);
 
-  // A category and a crop are asked of the server; "under ₹500", "in stock" and the problem are applied here.
+  const cat = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[CATEGORIES.length - 1];
+  const crops = Array.from(new Set<string>([...(params.crop ? [params.crop] : []), activeCrop, ...farms.map((f) => f.crop)].filter(Boolean)));
+
   const list = useMartQuery(
-    () => getMartProducts({ category: prob ? undefined : cat?.api, crop: cropFilter, q: search, sort, limit: 100 }),
-    [cat?.api, prob?.id, cropFilter, search, sort],
+    () => getMartProducts({ category: cat.id === 'all' ? undefined : cat.api, crop: crop ?? undefined, q: search || undefined, sort, limit: 100 }),
+    [cat.api, crop, search, sort],
   );
-  const shown = (list.data ?? []).filter((p) => {
-    if (prob && !prob.categories.includes(p.category.replace(/_organic$/, ''))) return false;
-    if (filter === 'under500') return cheapest(p).price < 500;
-    if (filter === 'inStock') return p.variants.some((v) => v.in_stock);
-    return true;
-  });
 
-  const title = search
-    ? t('shop.resultsFor', { q: search })
-    : prob
-      ? t(`shop.problem.${prob.id}`, { defaultValue: prob[lang] })
-      : !cat || cat.id === 'all'
-        ? t('shop.allProducts')
-        : t(`shop.cat.${cat.id}`, { defaultValue: cat.name });
-
-  const filters: { id: MartFilter; label: string }[] = [
-    { id: 'all', label: t('shop.filter.all') },
-    ...CROPS.map((c) => ({ id: c.id, label: c[lang] })),
-    { id: 'under500', label: t('shop.filter.under500') },
-    { id: 'inStock', label: t('shop.filter.inStock') },
-  ];
+  const title = search ? t('shop.resultsFor', { q: search }) : t(`shop.cat.${cat.id}`, { defaultValue: cat.name });
 
   return (
     <MartScreen showBack>
-      <SearchBar initial={search ?? ''} onSearch={setSearch} />
-      <Text variant="h1" accessibilityRole="header">
-        {title}
-      </Text>
+      <MartTopBar title={title} />
+      <SearchBox initial={search} onSearch={setSearch} />
+
       <ChipRow>
-        {filters.map((f) => (
-          <Chip key={f.id} label={f.label} on={filter === f.id} onPress={() => setFilter(f.id)} />
+        {[...CATEGORIES.filter((c) => c.id === 'all'), ...CATEGORIES.filter((c) => c.id !== 'all')].map((c) => (
+          <Chip key={c.id} label={t(`shop.cat.${c.id}`, { defaultValue: c.name })} on={c.id === category} onPress={() => setCategory(c.id)} />
         ))}
       </ChipRow>
-      <ChipRow>
-        {SORTS.map((s) => (
-          <Chip key={s} label={t(`shop.sort.${s}`)} on={sort === s} onPress={() => setSort(s)} />
-        ))}
-      </ChipRow>
+      {crops.length > 0 ? (
+        <ChipRow>
+          <Chip label={t('shop.allCrops')} on={crop === null} onPress={() => setCrop(null)} />
+          {crops.map((c) => (
+            <Chip key={c} label={t('shop.forCrop', { crop: t(`crops.${c}`, { defaultValue: c }) })} on={c === crop} onPress={() => setCrop(c)} />
+          ))}
+        </ChipRow>
+      ) : null}
+
       <QueryState q={list}>
-        {() => (
-          <View style={{ gap: theme.spacing.sm }}>
-            <Text variant="caption" color={C.text.muted}>
-              {t('shop.productCount', { count: shown.length })}
-            </Text>
-            {shown.length === 0 ? (
-              <Text variant="body" color={C.text.muted}>
-                {t('shop.noMatch')}
+        {(items) => (
+          <View style={{ gap: GAP }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text variant="bodyStrong" color={C.text.secondary}>
+                {t('shop.productCount', { count: items.length })}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSorting(true)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1.5, borderColor: C.border.default, backgroundColor: C.surface.base }}
+              >
+                <ArrowUpDown size={16} color={C.text.secondary} />
+                <Text variant="bodyStrong" color={C.text.secondary}>
+                  {t(`shop.sort.${sort}`)}
+                </Text>
+              </Pressable>
+            </View>
+            {items.length === 0 ? (
+              <View style={{ alignItems: 'center', gap: GAP, paddingVertical: theme.spacing.xl }}>
+                <PackageSearch size={48} color={C.text.muted} />
+                <Text variant="body" color={C.text.muted} align="center">
+                  {t('shop.noMatch')}
+                </Text>
+              </View>
             ) : (
-              <ProductGrid items={shown} />
+              <ProductList items={items} />
             )}
           </View>
         )}
       </QueryState>
+
+      <ChoiceSheet
+        open={sorting}
+        title={t('shop.sortBy')}
+        value={sort}
+        options={SORTS.map((s) => ({ id: s, label: t(`shop.sort.${s}`) }))}
+        onPick={setSort}
+        onClose={() => setSorting(false)}
+      />
     </MartScreen>
   );
 }

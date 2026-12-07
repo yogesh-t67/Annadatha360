@@ -10,7 +10,7 @@ import { Button, Text } from '../../components/primitives';
 import { packLabel, rupees } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
 import { useMartStore } from './martStore';
-import { Bill, C, MartScreen, ProductPicture, QtyStepper, R, shadow, useLang, useMartNav } from './martUi';
+import { Bill, C, GAP, MartScreen, ProductPicture, QtyStepper, R, shadow, TotalAndAction, useLang, useMartNav } from './martUi';
 
 async function loadCart(): Promise<MartCartOut> {
   await useMartStore.getState().reload();
@@ -73,36 +73,46 @@ function CartBody({ cart }: { cart: MartCartOut }) {
       {cart.items.map((line) => (
         <View
           key={line.variant_id}
-          style={[{ flexDirection: 'row', gap: theme.spacing.sm, padding: theme.spacing.sm, backgroundColor: C.surface.base, borderRadius: R.card, borderWidth: 1, borderColor: line.available ? C.border.default : C.status.dangerText }, shadow]}
+          style={[
+            { flexDirection: 'row', gap: GAP, padding: GAP, backgroundColor: C.surface.base, borderRadius: R.card, borderWidth: 1, borderColor: line.available ? C.border.default : C.status.dangerText },
+            shadow,
+          ]}
         >
-          <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} name={line.name} size={84} />
+          <ProductPicture image={line.image} category={line.category} organic={false} brand={line.brand} name={line.name} size={92} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="bodyStrong" numberOfLines={2}>
               {line.name}
             </Text>
-            <Text variant="caption" color={C.text.muted}>
-              {[packLabel(line.pack, lang), line.brand].filter(Boolean).join(' · ')}
-            </Text>
-            <Text variant="label" weight="bold">
-              {rupees(line.line_total)}
+            <Text variant="caption" color={C.text.secondary} numberOfLines={1}>
+              {`${packLabel(line.pack, lang)} · ${rupees(line.unit_price)}`}
             </Text>
             {!line.available ? (
               <Text variant="caption" weight="bold" color={C.status.dangerText}>
                 {line.stock > 0 ? t('shop.reduceTo', { count: line.stock }) : t('shop.notAvailable')}
               </Text>
             ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-              <QtyStepper qty={line.quantity} busy={busy === line.variant_id} onChange={(n) => change(line.variant_id, () => setQty(line.variant_id, n))} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('shop.remove')}
-                onPress={() => change(line.variant_id, () => remove(line.variant_id))}
-                hitSlop={10}
-                style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Trash2 size={22} color={C.status.dangerText} />
-              </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: GAP, marginTop: 4 }}>
+              <Text variant="label" weight="bold">
+                {rupees(line.line_total)}
+              </Text>
+              <QtyStepper
+                small
+                qty={line.quantity}
+                busy={busy === line.variant_id}
+                onChange={(n) => change(line.variant_id, () => (n <= 0 ? remove(line.variant_id) : setQty(line.variant_id, n)))}
+              />
             </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => change(line.variant_id, () => remove(line.variant_id))}
+              hitSlop={8}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 36 }}
+            >
+              <Trash2 size={16} color={C.status.dangerText} />
+              <Text variant="caption" weight="bold" color={C.status.dangerText}>
+                {t('shop.remove')}
+              </Text>
+            </Pressable>
           </View>
         </View>
       ))}
@@ -128,17 +138,9 @@ export function MartCartScreen() {
 
   const footer =
     cart && cart.items.length > 0 ? (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-        <View>
-          <Text variant="caption" color={C.text.muted}>
-            {t('shop.total')}
-          </Text>
-          <Text variant="h2">{rupees(cart.payable)}</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label={t('shop.checkout')} disabled={!ready} onPress={() => nav.navigate('MartCheckout')} />
-        </View>
-      </View>
+      <TotalAndAction label={t('shop.total')} amount={cart.payable}>
+        <Button label={t('shop.checkout')} disabled={!ready} onPress={() => nav.navigate('MartCheckout')} />
+      </TotalAndAction>
     ) : undefined;
 
   return (

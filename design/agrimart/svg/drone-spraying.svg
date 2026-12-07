@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800"><defs>
+    <linearGradient id="k-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe8fb"/><stop offset="1" stop-color="#eef7ff"/></linearGradient>
+    <linearGradient id="k-field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cb342"/><stop offset="1" stop-color="#33691e"/></linearGradient>
+    <linearGradient id="k-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3f2fd" stop-opacity="0.9"/><stop offset="1" stop-color="#e3f2fd" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#k-sky)"/>
+  <circle cx="660" cy="140" r="56" fill="#ffe082"/>
+  <path d="M0 560 Q400 500 800 560 L800 800 L0 800 Z" fill="url(#k-field)"/>
+  <path d="M300 545 L-350 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M320 545 L-200 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M340 545 L-50 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M360 545 L100 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M380 545 L250 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M400 545 L400 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M420 545 L550 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M440 545 L700 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M460 545 L850 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M480 545 L1000 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/><path d="M500 545 L1150 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/>
+  <path d="M300 380 L250 600 L550 600 L500 380 Z" fill="url(#k-mist)"/>
+  <circle cx="270" cy="420" r="3" fill="#bbdefb"/><circle cx="311" cy="443" r="4" fill="#bbdefb"/><circle cx="352" cy="466" r="5" fill="#bbdefb"/><circle cx="393" cy="489" r="3" fill="#bbdefb"/><circle cx="434" cy="512" r="4" fill="#bbdefb"/><circle cx="475" cy="535" r="5" fill="#bbdefb"/><circle cx="516" cy="558" r="3" fill="#bbdefb"/><circle cx="297" cy="421" r="4" fill="#bbdefb"/><circle cx="338" cy="444" r="5" fill="#bbdefb"/><circle cx="379" cy="467" r="3" fill="#bbdefb"/><circle cx="420" cy="490" r="4" fill="#bbdefb"/><circle cx="461" cy="513" r="5" fill="#bbdefb"/><circle cx="502" cy="536" r="3" fill="#bbdefb"/><circle cx="283" cy="559" r="4" fill="#bbdefb"/><circle cx="324" cy="422" r="5" fill="#bbdefb"/><circle cx="365" cy="445" r="3" fill="#bbdefb"/><circle cx="406" cy="468" r="4" fill="#bbdefb"/><circle cx="447" cy="491" r="5" fill="#bbdefb"/><circle cx="488" cy="514" r="3" fill="#bbdefb"/><circle cx="529" cy="537" r="4" fill="#bbdefb"/><circle cx="310" cy="560" r="5" fill="#bbdefb"/><circle cx="351" cy="423" r="3" fill="#bbdefb"/><circle cx="392" cy="446" r="4" fill="#bbdefb"/><circle cx="433" cy="469" r="5" fill="#bbdefb"/>
+  <g>
+    <line x1="400" y1="330" x2="190" y2="250" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="610" y2="250" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="240" y2="380" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="560" y2="380" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <rect x="178" y="220" width="24" height="30" rx="6" fill="#37474f"/><ellipse cx="190" cy="216" rx="92" ry="12" fill="#90a4ae" opacity="0.55"/><ellipse cx="190" cy="216" rx="14" ry="6" fill="#263238"/><rect x="598" y="220" width="24" height="30" rx="6" fill="#37474f"/><ellipse cx="610" cy="216" rx="92" ry="12" fill="#90a4ae" opacity="0.55"/><ellipse cx="610" cy="216" rx="14" ry="6" fill="#263238"/><rect x="228" y="350" width="24" height="30" rx="6" fill="#37474f"/><ellipse cx="240" cy="346" rx="92" ry="12" fill="#90a4ae" opacity="0.55"/><ellipse cx="240" cy="346" rx="14" ry="6" fill="#263238"/><rect x="548" y="350" width="24" height="30" rx="6" fill="#37474f"/><ellipse cx="560" cy="346" rx="92" ry="12" fill="#90a4ae" opacity="0.55"/><ellipse cx="560" cy="346" rx="14" ry="6" fill="#263238"/>
+    <rect x="330" y="290" width="140" height="80" rx="24" fill="#f5f5f5" stroke="#cfd8dc" stroke-width="4"/>
+    <rect x="342" y="300" width="116" height="26" rx="13" fill="#1f7a3f"/>
+    <text x="400" y="319" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="14" fill="#fff">AGRI DRONE</text>
+    <rect x="365" y="368" width="70" height="44" rx="10" fill="#e8b923"/>
+    <rect x="340" y="410" width="120" height="10" rx="5" fill="#263238"/>
+    <circle cx="350" cy="424" r="7" fill="#263238"/><circle cx="450" cy="424" r="7" fill="#263238"/>
+  </g>
+  <rect x="230" y="660" width="340" height="82" rx="18" fill="#fff" opacity="0.96"/>
+  <text x="400" y="696" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="28" fill="#145c2f">Drone spraying</text>
+  <text x="400" y="728" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="20" fill="#444">1 acre in about 10 minutes</text></svg>

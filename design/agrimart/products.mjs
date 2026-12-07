@@ -55,7 +55,7 @@ function stage(id, tint, shadowW = 250) {
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">${body}</svg>`;
 
 /** A filled sack (seed / fertilizer / compost) with a printed front panel. */
-function sack({ id, tint, body, band, ink, brand, title, sub, weight, badge, woven = false, kraft = false }) {
+function sack({ id, tint, body, band, ink, brand, title, sub, weight, badge, footer = '', brandInk = '#fff', woven = false, kraft = false }) {
   const dark = shade(body, -0.35);
   const outline = 'M215 170 Q400 128 585 170 L612 640 Q400 690 188 640 Z';
   const weave = woven
@@ -77,13 +77,13 @@ function sack({ id, tint, body, band, ink, brand, title, sub, weight, badge, wov
     <rect x="180" y="0" width="440" height="800" fill="url(#${id}-sheen)"/>
   </g>
   <rect x="240" y="330" width="320" height="200" rx="18" fill="#fff" opacity="0.97"/>
-  <text x="400" y="262" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="34" letter-spacing="3" fill="#fff">${brand.toUpperCase()}</text>
+  <text x="400" y="262" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="34" letter-spacing="3" fill="${brandInk}">${brand.toUpperCase()}</text>
   <text x="400" y="392" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="${title.length > 9 ? 40 : 52}" fill="${ink}">${title}</text>
   <text x="400" y="436" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="22" fill="${shade(ink, 0.25)}">${sub}</text>
   <rect x="330" y="462" width="140" height="44" rx="22" fill="${ink}"/>
   <text x="400" y="492" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="24" fill="#fff">${weight}</text>
   ${badge ?? ''}
-  <text x="400" y="628" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="22" letter-spacing="2" fill="#fff" opacity="0.9">ANNADATA AGRIMART</text>`);
+  ${footer ? `<text x="400" y="628" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="22" letter-spacing="2" fill="#fff" opacity="0.95">${footer}</text>` : ''}`);
 }
 
 /** A plastic bottle (pesticide / bio-input) with a cap, a wrap label and, for chemicals, the warning diamond. */
@@ -126,17 +126,22 @@ const products = [
   {
     file: 'paddy-seed',
     make: () =>
-      sack({ id: 'a', tint: '#2f8a4a', body: '#1f7a3f', band: '#e8b923', ink: '#145c2f', brand: 'Sri Lakshmi', title: 'BPT 5204', sub: 'Samba Mahsuri paddy', weight: '25 kg',
+      sack({ id: 'a', tint: '#2f8a4a', body: '#1f7a3f', band: '#e8b923', ink: '#145c2f', brand: 'Sri Lakshmi', title: 'BPT 5204', sub: 'Samba Mahsuri paddy', weight: '10 kg', footer: 'CERTIFIED SEED',
         badge: `<circle cx="548" cy="560" r="44" fill="#e8b923" stroke="#fff" stroke-width="4"/><text x="548" y="556" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="16" fill="#145c2f">85%</text><text x="548" y="576" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="11" fill="#145c2f">GERMINATION</text>` })
         .replace('</svg>', `${seedsProp('#d8b45a')}</svg>`),
   },
   {
     file: 'dap-fertilizer',
     make: () =>
-      sack({ id: 'b', tint: '#2a62b8', body: '#f4f6fb', band: '#2a62b8', ink: '#1d4c96', brand: 'Annadata', title: 'DAP', sub: 'NPK 18 : 46 : 0', weight: '50 kg', woven: true })
-        .replace('fill="#fff">ANNADATA</text>', 'fill="#1d4c96">ANNADATA</text>')
-        .replace('fill="#fff" opacity="0.9">ANNADATA', 'fill="#fff" opacity="0.95">ANNADATA')
+      sack({ id: 'b', tint: '#2a62b8', body: '#f4f6fb', band: '#2a62b8', ink: '#1d4c96', brandInk: '#1d4c96', brand: 'Fertiliser', title: 'DAP', sub: 'NPK 18 : 46 : 0', weight: '50 kg', footer: 'DI-AMMONIUM PHOSPHATE', woven: true })
         .replace('</svg>', `${Array.from({ length: 26 }, (_, i) => `<circle cx="${160 + ((i * 61) % 480)}" cy="${652 + ((i * 29) % 50)}" r="${6 + (i % 3)}" fill="#9fa8b6"/>`).join('')}</svg>`),
+  },
+  {
+    file: 'urea',
+    make: () =>
+      sack({ id: 'u', tint: '#2e7d32', body: '#f6f8f4', band: '#2e7d32', ink: '#1b5e20', brandInk: '#1b5e20', brand: 'Fertiliser', title: 'UREA', sub: 'Neem coated · 46% N', weight: '45 kg', footer: 'NEEM COATED UREA', woven: true,
+        badge: `<g transform="translate(548 560)">${leaf(-40, 0, 0.5, -30, '#66bb6a').replace(/^<g transform="translate\(-40 0\)/, '<g transform="translate(-40 0)')}</g>` })
+        .replace('</svg>', `${Array.from({ length: 30 }, (_, i) => `<circle cx="${150 + ((i * 59) % 500)}" cy="${650 + ((i * 31) % 52)}" r="${5 + (i % 3)}" fill="#ffffff" stroke="#c8d3c4" stroke-width="2"/>`).join('')}${leaf(120, 690, 0.7, -20, '#4caf50')}${leaf(610, 700, 0.6, -165, '#388e3c')}</svg>`),
   },
   {
     file: 'insecticide',
@@ -158,7 +163,7 @@ const products = [
   <rect x="262" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
   <rect x="478" y="250" width="20" height="330" rx="10" fill="#1b1b1b" opacity="0.85"/>
   <rect x="292" y="300" width="176" height="190" rx="18" fill="#fff"/>
-  <text x="380" y="346" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="25" fill="#14532d">KISAN PRO</text>
+  <text x="380" y="346" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="25" fill="#14532d">KNAPSACK</text>
   <text x="380" y="394" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="40" fill="#1b1b1b">16 L</text>
   <text x="380" y="430" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="18" fill="#444">Battery sprayer</text>
   <rect x="320" y="448" width="120" height="28" rx="14" fill="#14532d"/><text x="380" y="468" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="16" fill="#fff">12V · 8Ah</text>
@@ -174,8 +179,8 @@ const products = [
   <ellipse cx="400" cy="420" rx="52" ry="40" fill="#cfe3f5"/>
   ${[0, 60, 130, 210, 290].map((a) => `<circle cx="${400 + 228 * Math.cos((a * Math.PI) / 180)}" cy="${420 + 172 * Math.sin((a * Math.PI) / 180)}" r="10" fill="#1d7fd6"/>`).join('')}
   <rect x="270" y="610" width="260" height="70" rx="16" fill="#fff"/>
-  <text x="400" y="640" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="24" fill="#1d4c96">JALA DRIP 16 mm</text>
-  <text x="400" y="668" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="18" fill="#444">100 m · drippers every 40 cm</text>`),
+  <text x="400" y="640" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="24" fill="#1d4c96">DRIP KIT · 1 ACRE</text>
+  <text x="400" y="668" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="18" fill="#444">Pipes, drippers and filter</text>`),
   },
   {
     file: 'cotton-seed',
@@ -186,12 +191,12 @@ const products = [
   <rect x="265" y="170" width="270" height="34" fill="#3f2257"/>
   <path d="M272 214 L528 214" stroke="#fff" stroke-opacity="0.5" stroke-width="3" stroke-dasharray="8 6"/>
   <rect x="292" y="300" width="216" height="240" rx="18" fill="#fff"/>
-  <text x="400" y="262" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="30" letter-spacing="3" fill="#f0c75e">ANNADATA</text>
+  <text x="400" y="262" text-anchor="middle" font-family="${FONT}" font-weight="700" font-size="30" letter-spacing="3" fill="#f0c75e">SRI LAKSHMI</text>
   <text x="400" y="352" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="34" fill="#4b2a66">Bt Cotton</text>
   <text x="400" y="386" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="19" fill="#6d4a8a">Hybrid seed · Kharif</text>
   <circle cx="400" cy="450" r="38" fill="#f5f5f5" stroke="#d6cbe2" stroke-width="3"/>
   <circle cx="384" cy="440" r="16" fill="#fff"/><circle cx="414" cy="440" r="16" fill="#fff"/><circle cx="400" cy="462" r="18" fill="#fff"/>
-  <rect x="340" y="500" width="120" height="30" rx="15" fill="#4b2a66"/><text x="400" y="521" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="18" fill="#fff">475 g</text>
+  <rect x="340" y="500" width="120" height="30" rx="15" fill="#4b2a66"/><text x="400" y="521" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="18" fill="#fff">450 g</text>
   <path d="M265 170 L535 170 L560 640 Q400 664 240 640 Z" fill="url(#g-sheen)" opacity="0.7"/>`),
   },
   {
@@ -201,15 +206,50 @@ const products = [
         badge: `<circle cx="548" cy="560" r="46" fill="#5b8c2a" stroke="#fff" stroke-width="4"/><text x="548" y="566" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="16" fill="#fff">ORGANIC</text>` })
         .replace('</svg>', `<ellipse cx="400" cy="690" rx="230" ry="20" fill="#4a2f17"/>${leaf(120, 700, 0.8, -20, '#6aa84f')}</svg>`),
   },
+  {
+    file: 'drone-spraying',
+    make: () =>
+      svg(`<defs>
+    <linearGradient id="k-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe8fb"/><stop offset="1" stop-color="#eef7ff"/></linearGradient>
+    <linearGradient id="k-field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cb342"/><stop offset="1" stop-color="#33691e"/></linearGradient>
+    <linearGradient id="k-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3f2fd" stop-opacity="0.9"/><stop offset="1" stop-color="#e3f2fd" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#k-sky)"/>
+  <circle cx="660" cy="140" r="56" fill="#ffe082"/>
+  <path d="M0 560 Q400 500 800 560 L800 800 L0 800 Z" fill="url(#k-field)"/>
+  ${Array.from({ length: 11 }, (_, i) => `<path d="M${400 + (i - 5) * 20} 545 L${400 + (i - 5) * 150} 800" stroke="#2e5d16" stroke-opacity="0.45" stroke-width="6"/>`).join('')}
+  <path d="M300 380 L250 600 L550 600 L500 380 Z" fill="url(#k-mist)"/>
+  ${Array.from({ length: 24 }, (_, i) => `<circle cx="${270 + ((i * 41) % 260)}" cy="${420 + ((i * 23) % 160)}" r="${3 + (i % 3)}" fill="#bbdefb"/>`).join('')}
+  <g>
+    <line x1="400" y1="330" x2="190" y2="250" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="610" y2="250" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="240" y2="380" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    <line x1="400" y1="330" x2="560" y2="380" stroke="#263238" stroke-width="16" stroke-linecap="round"/>
+    ${[[190, 250], [610, 250], [240, 380], [560, 380]].map(([x, y]) => `<rect x="${x - 12}" y="${y - 30}" width="24" height="30" rx="6" fill="#37474f"/><ellipse cx="${x}" cy="${y - 34}" rx="92" ry="12" fill="#90a4ae" opacity="0.55"/><ellipse cx="${x}" cy="${y - 34}" rx="14" ry="6" fill="#263238"/>`).join('')}
+    <rect x="330" y="290" width="140" height="80" rx="24" fill="#f5f5f5" stroke="#cfd8dc" stroke-width="4"/>
+    <rect x="342" y="300" width="116" height="26" rx="13" fill="#1f7a3f"/>
+    <text x="400" y="319" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="14" fill="#fff">AGRI DRONE</text>
+    <rect x="365" y="368" width="70" height="44" rx="10" fill="#e8b923"/>
+    <rect x="340" y="410" width="120" height="10" rx="5" fill="#263238"/>
+    <circle cx="350" cy="424" r="7" fill="#263238"/><circle cx="450" cy="424" r="7" fill="#263238"/>
+  </g>
+  <rect x="230" y="660" width="340" height="82" rx="18" fill="#fff" opacity="0.96"/>
+  <text x="400" y="696" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="28" fill="#145c2f">Drone spraying</text>
+  <text x="400" y="728" text-anchor="middle" font-family="${FONT}" font-weight="600" font-size="20" fill="#444">1 acre in about 10 minutes</text>`),
+  },
 ];
 
 const svgDir = path.join(here, 'svg');
 const pngDir = path.join(root, 'mobile/assets/mart/products');
 mkdirSync(svgDir, { recursive: true });
 mkdirSync(pngDir, { recursive: true });
+const seedDir = path.join(root, 'backend/app/jobs/seed_images');
+mkdirSync(seedDir, { recursive: true });
 for (const p of products) {
   const out = p.make();
   writeFileSync(path.join(svgDir, `${p.file}.svg`), out);
-  await sharp(Buffer.from(out)).resize(720, 720).png({ compressionLevel: 9, palette: true, quality: 90 }).toFile(path.join(pngDir, `${p.file}.png`));
+  const png = await sharp(Buffer.from(out)).resize(720, 720).png({ compressionLevel: 9, palette: true, quality: 90 }).toBuffer();
+  writeFileSync(path.join(pngDir, `${p.file}.png`), png);
+  writeFileSync(path.join(seedDir, `${p.file}.png`), png); // the test-data seeder uploads these as vendor photos
   console.log('made', p.file);
 }

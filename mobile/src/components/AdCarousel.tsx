@@ -26,6 +26,8 @@ export interface BannerAd {
   /** Shown when there's no photo. */
   icon: LucideIcon;
   imageUri?: string;
+  /** Bundled studio picture of the product, shown when there's no photo or it fails to load. */
+  image?: number;
   /** Bottom line, in the accent colour: a call to action, or a price. */
   cta: string;
   /** Price before discount, struck through after the cta. */
@@ -128,6 +130,7 @@ export function AdList({ ads, title }: { ads: BannerAd[]; title: string }) {
 function AdCard({ ad, width }: { ad: BannerAd; width?: number }) {
   const { t } = useTranslation();
   const accent = TINT_ICON_COLOR[ad.tint];
+  const [failed, setFailed] = useState(false);
 
   return (
     <Pressable
@@ -199,8 +202,10 @@ function AdCard({ ad, width }: { ad: BannerAd; width?: number }) {
           overflow: 'hidden',
         }}
       >
-        {ad.imageUri ? (
-          <Image source={{ uri: ad.imageUri }} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB }} />
+        {ad.imageUri && !failed ? (
+          <Image source={{ uri: ad.imageUri }} onError={() => setFailed(true)} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB }} />
+        ) : ad.image ? (
+          <Image source={ad.image} accessibilityIgnoresInvertColors style={{ width: THUMB, height: THUMB }} />
         ) : (
           <ad.icon size={48} color={accent} strokeWidth={1.75} />
         )}

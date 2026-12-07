@@ -42,4 +42,4 @@
   <rect x="330" y="462" width="140" height="44" rx="22" fill="#5a3b1c"/>
   <text x="400" y="492" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" fill="#fff">5 kg</text>
   <circle cx="548" cy="560" r="46" fill="#5b8c2a" stroke="#fff" stroke-width="4"/><text x="548" y="566" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="16" fill="#fff">ORGANIC</text>
-  <text x="400" y="628" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="22" letter-spacing="2" fill="#fff" opacity="0.9">ANNADATA AGRIMART</text><ellipse cx="400" cy="690" rx="230" ry="20" fill="#4a2f17"/><g transform="translate(120 700) rotate(-20) scale(0.8)"><path d="M0 0 C30 -40 90 -40 120 0 C90 40 30 40 0 0 Z" fill="#6aa84f"/><path d="M0 0 L118 0" stroke="#456d33" stroke-width="3"/></g></svg>
+  <ellipse cx="400" cy="690" rx="230" ry="20" fill="#4a2f17"/><g transform="translate(120 700) rotate(-20) scale(0.8)"><path d="M0 0 C30 -40 90 -40 120 0 C90 40 30 40 0 0 Z" fill="#6aa84f"/><path d="M0 0 L118 0" stroke="#456d33" stroke-width="3"/></g></svg>
