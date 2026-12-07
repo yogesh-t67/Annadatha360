@@ -177,7 +177,7 @@ export function GovernmentSchemesScreen() {
   }, [signedIn, i18n.language, attempt]); // reload in the new language when the farmer switches
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('schemes.title')}</Text>
 
       {offline ? (

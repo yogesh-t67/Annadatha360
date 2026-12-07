@@ -56,7 +56,7 @@ export function PostDetailScreen() {
   const paragraphs = post ? post.body.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean) : [];
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       {loading && !post ? (
         <Card style={{ alignItems: 'center', paddingVertical: theme.spacing.lg }}>
           <ActivityIndicator color={theme.color.surface.brand} />

@@ -57,7 +57,7 @@ export function CropHistoryScreen() {
 
   if (needsVerify) {
     return (
-      <ScreenContainer showBack>
+      <ScreenContainer showBack ads>
         <Text variant="h1">{t('history.title')}</Text>
         <Card tone="soft">
           <Text variant="body">{t('history.signInNeeded')}</Text>
@@ -70,7 +70,7 @@ export function CropHistoryScreen() {
   const count = pending.length + (records?.length ?? 0);
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
         <Text variant="h1" style={{ flex: 1 }}>
           {t('history.title')}

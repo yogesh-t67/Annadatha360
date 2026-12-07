@@ -52,7 +52,7 @@ export function MySalesScreen() {
   }
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('sales.title')}</Text>
       {loadError && !listings ? <Notice icon={TriangleAlert} message={t(loadError)} onRetry={reload} retrying={loading} /> : null}
       {!listings && !loadError ? <ActivityIndicator color={theme.color.surface.brand} /> : null}

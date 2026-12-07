@@ -60,6 +60,7 @@ def _apply(post: Post, body: PostIn) -> None:
     post.source_name, post.source_url = body.source_name, body.source_url
     post.district_codes = sorted(set(body.district_codes))
     post.crop_code = body.crop_code
+    post.stages = sorted(set(body.stages)) if body.crop_code else []
     story = body.kind == "story"
     post.farmer_name = body.farmer_name if story else None
     post.farmer_place = body.farmer_place if story else None
@@ -150,6 +151,7 @@ def admin_out(db: Session, post: Post) -> AdminPostOut:
             if c in vendor_rules.DISTRICT_CODES
         ],
         crop_code=post.crop_code,
+        stages=post.stages or [],
         farmer_name=post.farmer_name,
         farmer_place=post.farmer_place,
         consent_note=post.consent_note,
@@ -168,8 +170,28 @@ def admin_out(db: Session, post: Post) -> AdminPostOut:
 # ---------- In the farmer app ----------
 
 
-def live_posts(db: Session, kind: str | None, district_code: str | None, limit: int) -> list[Post]:
-    """Newest first. A post for some districts shows only there; one for no district shows everywhere."""
+def suits_crops(post: Post, crops: dict[str, set[str | None]] | None) -> bool:
+    """A post about a crop is for farmers who grow it, and, when it names stages, whose crop is at one of them.
+    `crops`: the farmer's crops and each one's stages (None: a farm without a stage); None = unknown farmer,
+    who sees everything."""
+    if crops is None or not post.crop_code:
+        return True
+    if post.crop_code not in crops:
+        return False
+    stages = crops[post.crop_code]
+    # A farm whose stage isn't known may be at any stage: show it rather than hide useful news.
+    return not post.stages or None in stages or bool(stages & set(post.stages))
+
+
+def live_posts(
+    db: Session,
+    kind: str | None,
+    district_code: str | None,
+    limit: int,
+    crops: dict[str, set[str | None]] | None = None,
+) -> list[Post]:
+    """Newest first. A post for some districts shows only there; one for no district shows everywhere. With the
+    farmer's crops, a post about a crop shows only to farmers growing it at a stage it is for (suits_crops)."""
     today = today_ist()
     q = (
         select(Post)
@@ -181,7 +203,8 @@ def live_posts(db: Session, kind: str | None, district_code: str | None, limit: 
     # district_codes is JSON; the lists are short and posts few, so the district match is done here.
     out = []
     for post in db.scalars(q):
-        if not post.district_codes or (district_code is not None and district_code in post.district_codes):
+        here = not post.district_codes or (district_code is not None and district_code in post.district_codes)
+        if here and suits_crops(post, crops):
             out.append(post)
             if len(out) == limit:
                 break

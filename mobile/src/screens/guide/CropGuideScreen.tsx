@@ -18,7 +18,7 @@ export function CropGuideScreen() {
   const { state, reload } = useCropGuide();
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <View style={{ gap: theme.spacing.xxs }}>
         <Text variant="h1" accessibilityRole="header">
           {t('guide.title')}
@@ -59,7 +59,7 @@ export function CropGuideScreen() {
           </Text>
           <View>
             {state.guide.steps.map((step, i) => (
-              <TimelineStep key={step.id} step={step} last={i === state.guide.steps.length - 1} />
+              <TimelineStep key={step.id} step={step} last={i === state.guide.steps.length - 1} crop={state.guide.crop?.code} />
             ))}
           </View>
           <Text variant="caption" color={theme.color.text.tertiary}>

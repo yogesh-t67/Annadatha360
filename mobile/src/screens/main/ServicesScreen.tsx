@@ -45,7 +45,7 @@ export function ServicesScreen() {
   const { open, tab } = useAppNavigation();
 
   return (
-    <ScreenContainer>
+    <ScreenContainer ads>
       <View>
         <Text variant="h1">{t('services.title')}</Text>
         <Text variant="body" color={theme.color.text.muted}>

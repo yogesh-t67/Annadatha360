@@ -27,6 +27,7 @@ import { sessionStatus } from '../../api/tokens';
 import { errorMessageKey } from '../../api/errorMessage';
 import type { CropGuideOut, GuideStep } from '../../api/types';
 import { activeFarm, useFarmStore } from '../../store/farmStore';
+import { AdviceProducts } from '../mart/DiagnosisProducts';
 
 export const TOPIC_LOOK: Record<GuideStep['topic'], { icon: LucideIcon; tint: Tint; fg: string }> = {
   irrigation: { icon: Droplets, tint: 'water', fg: theme.color.status.infoText },
@@ -205,8 +206,14 @@ export function stepWhen(step: GuideStep, t: TFunction, lang: string): string {
   return `${days} · ${dates}`;
 }
 
-/** One step on the timeline: a dot on the line (done ✓, now, coming), the topic icon, title; tap to read more. */
-export function TimelineStep({ step, last }: { step: GuideStep; last: boolean }) {
+/** Guide topics something can be bought for: the step's products show under it when it is open. */
+const SHOP_TOPICS = new Set(['fertilizer', 'pest', 'irrigation']);
+
+/**
+ * One step on the timeline: a dot on the line (done ✓, now, coming), the topic icon, title; tap to read more.
+ * Open and not done, a fertiliser, pest or watering step shows the products for it under the card.
+ */
+export function TimelineStep({ step, last, crop }: { step: GuideStep; last: boolean; crop?: string | null }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(step.state === 'now');
   const look = TOPIC_LOOK[step.topic] ?? TOPIC_LOOK.general;
@@ -241,53 +248,56 @@ export function TimelineStep({ step, last }: { step: GuideStep; last: boolean })
         ) : null}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${stepWhen(step, t, i18n.language)}. ${step.title}`}
-        onPress={() => setOpen(!open)}
-        style={{
-          flex: 1,
-          marginBottom: theme.spacing.sm,
-          padding: theme.spacing.sm,
-          gap: theme.spacing.xxs,
-          borderRadius: theme.radius.lg,
-          borderWidth: now ? 2 : 1,
-          borderColor: now ? theme.color.surface.brand : theme.color.border.default,
-          backgroundColor: now ? theme.color.surface.brandSoft : theme.color.surface.base,
-          opacity: done ? 0.7 : 1,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: theme.radius.md,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: theme.color.tint[look.tint].bg,
-            }}
-          >
-            <Icon size={18} color={look.fg} strokeWidth={2.25} />
+      <View style={{ flex: 1, marginBottom: theme.spacing.sm, gap: theme.spacing.xs }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${stepWhen(step, t, i18n.language)}. ${step.title}`}
+          onPress={() => setOpen(!open)}
+          style={{
+            padding: theme.spacing.sm,
+            gap: theme.spacing.xxs,
+            borderRadius: theme.radius.lg,
+            borderWidth: now ? 2 : 1,
+            borderColor: now ? theme.color.surface.brand : theme.color.border.default,
+            backgroundColor: now ? theme.color.surface.brandSoft : theme.color.surface.base,
+            opacity: done ? 0.7 : 1,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: theme.radius.md,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: theme.color.tint[look.tint].bg,
+              }}
+            >
+              <Icon size={18} color={look.fg} strokeWidth={2.25} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="micro" weight="semibold" color={now ? theme.color.surface.brandDeep : theme.color.text.muted}>
+                {now ? `${t('guide.doNow')} · ` : step.state === 'next' ? `${t('guide.soon')} · ` : ''}
+                {stepWhen(step, t, i18n.language)}
+              </Text>
+              <Text variant="bodyStrong" numberOfLines={open ? undefined : 2} style={done ? { textDecorationLine: 'line-through' } : undefined}>
+                {step.title}
+              </Text>
+            </View>
+            <Chevron size={18} color={theme.color.text.muted} strokeWidth={2.25} />
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text variant="micro" weight="semibold" color={now ? theme.color.surface.brandDeep : theme.color.text.muted}>
-              {now ? `${t('guide.doNow')} · ` : step.state === 'next' ? `${t('guide.soon')} · ` : ''}
-              {stepWhen(step, t, i18n.language)}
+          {open ? (
+            <Text variant="body" color={theme.color.text.secondary}>
+              {step.body}
             </Text>
-            <Text variant="bodyStrong" numberOfLines={open ? undefined : 2} style={done ? { textDecorationLine: 'line-through' } : undefined}>
-              {step.title}
-            </Text>
-          </View>
-          <Chevron size={18} color={theme.color.text.muted} strokeWidth={2.25} />
-        </View>
-        {open ? (
-          <Text variant="body" color={theme.color.text.secondary}>
-            {step.body}
-          </Text>
+          ) : null}
+        </Pressable>
+        {open && !done && SHOP_TOPICS.has(step.topic) ? (
+          <AdviceProducts text={`${step.title}. ${step.body}`} crop={crop} topic={step.topic} />
         ) : null}
-      </Pressable>
+      </View>
     </View>
   );
 }

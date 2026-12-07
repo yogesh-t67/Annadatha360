@@ -17,7 +17,7 @@ function PostsList({ kind }: { kind: PostKind }) {
   const Icon = news ? Newspaper : Sprout;
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1" accessibilityRole="header">
         {news ? t('posts.newsTitle') : t('posts.storiesTitle')}
       </Text>

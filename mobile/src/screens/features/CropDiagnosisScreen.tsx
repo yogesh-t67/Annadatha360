@@ -193,7 +193,7 @@ export function CropDiagnosisScreen() {
 
   if (needsVerify) {
     return (
-      <ScreenContainer showBack>
+      <ScreenContainer showBack ads>
         <Text variant="h1">{t('diagnosis.title')}</Text>
         <Card tone="soft">
           <Text variant="body">{t('diagnosis.signInNeeded')}</Text>
@@ -209,7 +209,7 @@ export function CropDiagnosisScreen() {
   }
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('diagnosis.title')}</Text>
 
       {/* 1. Photo */}

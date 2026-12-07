@@ -393,6 +393,9 @@ export function getMartProducts(
   return api<MartProductOut[]>(`/mart/products?${qs}`);
 }
 export const getDiagnosisProducts = (diagnosisId: number) => api<DiagnosisProductsOut>(`/mart/for-diagnosis/${diagnosisId}`);
+/** Products an advice text names (an Ask answer, a crop guide step), for the crop, sold in the farmer's district. */
+export const getAdviceProducts = (body: { text: string; crop?: string | null; topic?: string | null }) =>
+  api<DiagnosisProductsOut>('/mart/for-text', { method: 'POST', body });
 export const getMartHome = () => api<MartHomeOut>('/mart/home');
 export const getMartProduct = (id: string) => api<MartProductOut>(`/mart/products/${encodeURIComponent(id)}`);
 export const getMartCart = () => api<MartCartOut>('/mart/cart');

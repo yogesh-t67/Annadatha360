@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.farmer import CropRef
+from app.schemas.field import GrowthStage
 
 Kind = Literal["news", "story"]
 
@@ -30,6 +31,7 @@ class PostIn(BaseModel):
     source_url: str | None = Field(None, max_length=300)
     district_codes: list[str] = Field(default_factory=list, max_length=80)  # [] = every district
     crop_code: str | None = Field(None, max_length=40)
+    stages: list[GrowthStage] = Field(default_factory=list, max_length=8)  # with a crop; [] = any stage
     farmer_name: str | None = Field(None, max_length=80)
     farmer_place: str | None = Field(None, max_length=120)
     consent_note: str | None = Field(None, max_length=300)
@@ -92,6 +94,7 @@ class AdminPostOut(BaseModel):
     source_url: str | None
     districts: list[DistrictOut]  # [] = every district
     crop_code: str | None
+    stages: list[str]  # [] = any stage
     farmer_name: str | None
     farmer_place: str | None
     consent_note: str | None

@@ -2,13 +2,12 @@ import React, { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
-import { CloudSun, Droplet, Leaf, Thermometer, TrendingUp, TriangleAlert, WifiOff, Wrench } from 'lucide-react-native';
+import { CloudSun, Droplet, Leaf, TrendingUp, TriangleAlert, WifiOff, Wrench } from 'lucide-react-native';
 
 import { theme } from '../../theme';
 import { Button, Card, Text } from '../../components/primitives';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { FeatureTile, TileGrid } from '../../components/FeatureTile';
-import { CONDITION_ICON } from '../../data/weatherIcons';
 import { useFarmStore } from '../../store/farmStore';
 import { FarmCarousel } from '../../components/FarmCarousel';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
@@ -25,6 +24,8 @@ import { useBannerAds } from '../../components/useBannerAds';
 import { FarmAdviceCard } from '../passport/FarmAdviceCard';
 import { HomeNews, HomeStories } from '../../components/PostCards';
 import { HomeGuideCard } from '../guide/guideUi';
+import { HomeWeatherCard } from '../../components/HomeWeatherCard';
+import { HomeCropProducts } from '../mart/HomeCropProducts';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -86,7 +87,6 @@ export function HomeScreen() {
   );
 
   const today = home?.weather?.today;
-  const TodayIcon = today ? CONDITION_ICON[today.condition] : Thermometer;
 
   return (
     <ScreenContainer>
@@ -112,33 +112,24 @@ export function HomeScreen() {
         </Text>
       </View>
 
-      {today || home?.latest_advisory ? (
-        <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-          {today ? (
-            <Card
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}
-              onPress={() => open('Weather')}
-            >
-              <TodayIcon size={28} color={theme.color.status.infoText} strokeWidth={1.75} />
-              <View>
-                <Text variant="h2">{today.temp_max_c != null ? `${Math.round(today.temp_max_c)}°C` : '—'}</Text>
-                <Text variant="caption" color={theme.color.text.muted}>
-                  {t('home.todayWeather')}
-                </Text>
-              </View>
-            </Card>
-          ) : null}
-          {home?.latest_advisory ? (
-            <Card style={{ flex: 1.6, gap: 0, justifyContent: 'center' }}>
-              <Text variant="caption" weight="semibold" color={theme.color.text.muted}>
-                {t('home.latestAdvisory')}
-              </Text>
-              <Text variant="bodyStrong" numberOfLines={2}>
-                {home.latest_advisory.title}
-              </Text>
-            </Card>
-          ) : null}
-        </View>
+      {/* Today's weather as a farmer decides with it: rain chance, spray or not, any warning. */}
+      {today ? (
+        <HomeWeatherCard
+          today={today}
+          alerts={home?.weather?.alerts ?? []}
+          place={home?.farmer.location?.district ?? undefined}
+          onPress={() => open('Weather')}
+        />
+      ) : null}
+      {home?.latest_advisory ? (
+        <Card style={{ gap: 0 }}>
+          <Text variant="caption" weight="semibold" color={theme.color.text.muted}>
+            {t('home.latestAdvisory')}
+          </Text>
+          <Text variant="bodyStrong" numberOfLines={2}>
+            {home.latest_advisory.title}
+          </Text>
+        </Card>
       ) : null}
 
       {homeErrorKey ? (
@@ -167,6 +158,9 @@ export function HomeScreen() {
       </TileGrid>
 
       <Button label={t('home.exploreServices')} variant="soft" icon={Wrench} compact onPress={() => tab('ServicesTab')} />
+
+      {/* AgriMart's best for the selected farm's crop: product sales are Annadata's income. */}
+      <HomeCropProducts />
 
       {/* Written by Annadata's team in the ERP; each hides itself when there is nothing to show. */}
       <HomeNews />

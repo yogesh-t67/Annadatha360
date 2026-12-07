@@ -3,17 +3,36 @@ import { ScrollView, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { theme } from '../theme';
+import { useTranslation } from 'react-i18next';
+
 import { AppHeader } from './AppHeader';
+import { AdCarousel, AdList } from './AdCarousel';
+import { useBannerAds } from './useBannerAds';
 
 export interface ScreenContainerProps {
   showBack?: boolean;
   contentStyle?: ViewStyle;
   /** Stays fixed under the scrolling content (above the tab bar), e.g. a Call button that must always show. */
   footer?: React.ReactNode;
+  /** Vendors' paid ads: the banner carousel above the content and the ad cards below it (hidden when none). */
+  ads?: boolean;
   children: React.ReactNode;
 }
 
-export function ScreenContainer({ showBack = false, contentStyle, footer, children }: ScreenContainerProps) {
+/** Ads around a screen's content. Product sales are Annadata's income, so most screens show them. */
+function WithAds({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const banners = useBannerAds();
+  return (
+    <>
+      <AdCarousel ads={banners.top} />
+      {children}
+      <AdList ads={banners.feed} title={t('ads.forYou')} />
+    </>
+  );
+}
+
+export function ScreenContainer({ showBack = false, contentStyle, footer, ads = false, children }: ScreenContainerProps) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.color.surface.canvas }} edges={['top', 'left', 'right']}>
       <AppHeader showBack={showBack} />
@@ -31,7 +50,7 @@ export function ScreenContainer({ showBack = false, contentStyle, footer, childr
           contentStyle,
         ]}
       >
-        {children}
+        {ads ? <WithAds>{children}</WithAds> : children}
       </ScrollView>
       {footer ? (
         <View

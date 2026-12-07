@@ -23,7 +23,7 @@ export function SeasonsScreen() {
   const selling = (seasons ?? []).some((s) => s.listing);
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('passport.mySeasons')}</Text>
 
       {selling ? (

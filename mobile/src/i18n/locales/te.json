@@ -197,7 +197,15 @@
     },
     "welcomeSpeech": "నమస్తే, అన్నదాత 360కి స్వాగతం. ఈ రోజు నేను మీకు ఎలా సహాయం చేయగలను?",
     "todayOnFarm": "ఈ రోజు మీ పొలంలో",
-    "comingUp": "త్వరలో"
+    "comingUp": "త్వరలో",
+    "weatherRain": "వర్షం {{percent}}%",
+    "weatherNoRain": "వర్షం లేదు",
+    "weatherSprayOk": "పిచికారీకి మంచి రోజు",
+    "weatherSprayNo": "ఈ రోజు పిచికారీ వద్దు",
+    "weatherHighLow": "గరిష్ఠం {{max}}° · కనిష్ఠం {{min}}°",
+    "weatherHumidity": "తేమ {{percent}}%",
+    "weatherWind": "గాలి {{speed}} కి.మీ/గం",
+    "weatherNext": "రాబోయే 7 రోజులు"
   },
   "voice": {
     "title": "అన్నదాత AI ని అడగండి",
@@ -1193,7 +1201,16 @@
     "addedLine": "{{n}} × {{pack}} కార్ట్‌లో చేరింది",
     "howToUse": "ఎలా వాడాలి",
     "yourItems_one": "మీ వస్తువు ({{count}})",
-    "yourItems_other": "మీ వస్తువులు ({{count}})"
+    "yourItems_other": "మీ వస్తువులు ({{count}})",
+    "adviceTitle": "దీనికి పనికొచ్చే ఉత్పత్తులు",
+    "adviceMatched": "సమాధానంలో చెప్పినవి, మీ దగ్గర దొరుకుతాయి",
+    "guideMatched": "ఈ పనికి, మీ దగ్గర దొరుకుతాయి",
+    "guideFor": {
+      "fertilizer": "మీ పంటకు ఎరువులు",
+      "pest": "మీ పంటకు పురుగు మందులు",
+      "irrigation": "నీటి పారుదల పరికరాలు"
+    },
+    "adviceSafety": "కొనే ముందు, పిచికారీ చేసే ముందు లేబుల్ చదవండి."
   },
   "posts": {
     "newsTitle": "మీ కోసం వార్తలు",

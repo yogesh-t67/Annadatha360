@@ -50,6 +50,12 @@ class DiagnosisProductsOut(BaseModel):
     products: list[MartProductOut]
 
 
+class ForTextIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)  # the advice: an Ask answer, or a guide step's title + body
+    crop: str | None = Field(default=None, max_length=30)  # the crop it is about (crop code)
+    topic: str | None = Field(default=None, pattern="^(fertilizer|pest|irrigation|harvest|general)$")  # guide step
+
+
 class MartCartQuantityIn(BaseModel):
     quantity: int = Field(ge=0, le=100)  # 0 removes the item
 

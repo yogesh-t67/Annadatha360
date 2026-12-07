@@ -21,6 +21,7 @@ from app.modules.mart.schemas import (
     AnnadataVendorIn,
     DashboardOut,
     DiagnosisProductsOut,
+    ForTextIn,
     FulfilItemIn,
     MartCartOut,
     MartCartQuantityIn,
@@ -117,6 +118,23 @@ def for_diagnosis(diagnosis_id: int, farmer: CurrentFarmer, db: DbSession):
         raise not_found("diagnosis")
     found = recommend.for_diagnosis(db, farmer, diagnosis)
     badges = rank.rank_all(db, [lst for lst, _, _ in found.products], crop=diagnosis.crop_code)
+    return DiagnosisProductsOut(
+        category=found.category,
+        matched=found.matched,
+        products=[
+            service.product_out(lst, v, farmer.preferred_language, badges[lst.id].badges)
+            for lst, v, _ in found.products
+        ],
+    )
+
+
+@router.post("/mart/for-text", response_model=DiagnosisProductsOut)
+def for_text(body: ForTextIn, farmer: CurrentFarmer, db: DbSession):
+    """Products an advice text names (an Ask answer, a crop guide step), for the crop, sold in the farmer's
+    district: "top-dress with urea" → urea. With a guide `topic` only that kind of product, and its best for the
+    crop when the step names none (`matched` false). Never a banned or restricted pesticide."""
+    found = recommend.for_text(db, farmer, body.text, crop=body.crop, topic=body.topic)
+    badges = rank.rank_all(db, [lst for lst, _, _ in found.products], crop=body.crop)
     return DiagnosisProductsOut(
         category=found.category,
         matched=found.matched,

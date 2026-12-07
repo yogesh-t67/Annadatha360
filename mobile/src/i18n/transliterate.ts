@@ -31,6 +31,9 @@ const NAMES: Record<string, string> = {
   swathi: 'స్వాతి', swapna: 'స్వప్న', jyothi: 'జ్యోతి', durga: 'దుర్గ', parvathi: 'పార్వతి', saraswathi: 'సరస్వతి',
   annapurna: 'అన్నపూర్ణ', mangamma: 'మంగమ్మ', yellamma: 'ఎల్లమ్మ', renuka: 'రేణుక', sujatha: 'సుజాత',
   vani: 'వాణి', usha: 'ఉష', uma: 'ఉమ', devi: 'దేవి', kumari: 'కుమారి', bhavani: 'భవాని', vijaya: 'విజయ',
+  prashanth: 'ప్రశాంత్', prashant: 'ప్రశాంత్', prasanth: 'ప్రశాంత్', prasanna: 'ప్రసన్న', nishanth: 'నిశాంత్',
+  nishant: 'నిశాంత్', bhushan: 'భూషణ్', roshan: 'రోషన్', sushanth: 'సుశాంత్', yashwanth: 'యశ్వంత్', yeshwanth: 'యశ్వంత్', vasanth: 'వసంత్', hemanth: 'హేమంత్',
+  srujan: 'సృజన్', ashwini: 'అశ్విని', shashi: 'శశి', shailaja: 'శైలజ', shirisha: 'శిరీష', santosh: 'సంతోష్',
   shanthi: 'శాంతి', santhi: 'శాంతి', sravani: 'శ్రావణి', divya: 'దివ్య', priya: 'ప్రియ', ramya: 'రమ్య',
 };
 
@@ -82,7 +85,9 @@ function word(w: string): string {
       // consonant after consonant → conjunct (Krishna → కృష్ణ, Reddy → రెడ్డి)
       if (afterConsonant) out += VIRAMA;
       // word-initial "sh" is usually శ (Shiva, Shankar) and "t" usually త (Teja, Tulasi)
-      out += i === 0 && latin === 'sh' ? 'శ' : i === 0 && latin === 't' ? 'త' : telugu;
+      // "sh" before a vowel is usually శ in Telugu names (Ashok, Nishanth); at the end it is ష (Ramesh, Harish).
+      const shVowel = latin === 'sh' && /[aeiou]/.test(s[i + 2] ?? '');
+      out += (i === 0 || shVowel) && latin === 'sh' ? 'శ' : i === 0 && latin === 't' ? 'త' : telugu;
       afterConsonant = true;
       i += latin.length;
       continue;

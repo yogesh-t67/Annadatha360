@@ -82,7 +82,7 @@ export function IrrigationScreen() {
   }
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('irrigation.title')}</Text>
 
       <Card>

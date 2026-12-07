@@ -183,3 +183,44 @@ def test_sample_posts_are_labelled_and_removable(client, db_session):
     with db_session() as db:
         assert seed_sample_posts.remove(db) == 6
     assert client.get(APP).json() == []
+
+
+def test_crop_news_reaches_farmers_at_the_right_stage(client, admins, login):
+    root, writer = admins
+    late = {
+        **NEWS,
+        "title_en": "Protect harvested cotton from rain",
+        "crop_code": "cotton",
+        "stages": ["harvested", "maturity"],
+    }
+    cotton_any = {**NEWS, "title_en": "Cotton seed subsidy", "crop_code": "cotton"}
+    paddy = {**NEWS, "title_en": "Paddy procurement opens", "crop_code": "paddy"}
+    late_id = _publish(client, writer, root, late)["id"]
+    any_id = _publish(client, writer, root, cotton_any)["id"]
+    paddy_id = _publish(client, writer, root, paddy)["id"]
+    general_id = _publish(client, writer, root, NEWS)["id"]
+    admin_view = client.get(f"{ADMIN}/{late_id}", headers=headers(root)).json()
+    assert admin_view["stages"] == ["harvested", "maturity"]
+
+    farmer = _farmer(client, login, "Guntur")
+    field = client.post(
+        "/api/v1/fields",
+        headers=farmer,
+        json={"name": "Farm 2", "crop_code": "cotton", "acreage": 1.5, "growth_stage": "sowing"},
+    ).json()
+
+    def seen():
+        return {p["id"] for p in client.get(APP, headers=farmer).json()}
+
+    # Sowing cotton: cotton news for any stage and general news; not "harvested cotton", not paddy.
+    assert seen() == {any_id, general_id}
+    client.patch(f"/api/v1/fields/{field['id']}", headers=farmer, json={"growth_stage": "maturity"})
+    assert seen() == {late_id, any_id, general_id}
+    # Not signed in: everything (the app doesn't know the crops).
+    assert {late_id, paddy_id} <= {p["id"] for p in client.get(APP).json()}
+
+
+def test_stages_without_a_crop_are_dropped(client, admins):
+    root, writer = admins
+    post = _publish(client, writer, root, {**NEWS, "stages": ["harvested"]})
+    assert post["stages"] == []

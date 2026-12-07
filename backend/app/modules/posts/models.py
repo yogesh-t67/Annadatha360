@@ -34,6 +34,9 @@ class Post(TimestampMixin, Base):
     source_url: Mapped[str | None] = mapped_column(String(300))
     district_codes: Mapped[list[str]] = mapped_column(JSONType, default=list)  # vendors.rules codes; [] = everywhere
     crop_code: Mapped[str | None] = mapped_column(ForeignKey("crops.code", ondelete="SET NULL"))
+    # Crop stages it is for (field growth_stage codes); [] = any stage. Only used with a crop: "protect harvested
+    # cotton" is for farmers whose cotton is at maturity or harvested, not for one who is just sowing.
+    stages: Mapped[list[str]] = mapped_column(JSONType, default=list, server_default="[]")
     # Story only: the farmer, as the app shows them (first name, village / district; never a phone number).
     farmer_name: Mapped[str | None] = mapped_column(String(80))
     farmer_place: Mapped[str | None] = mapped_column(String(120))

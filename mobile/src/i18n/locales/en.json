@@ -197,7 +197,15 @@
     },
     "welcomeSpeech": "Namaste, welcome to Annadata 360. How can I help you today?",
     "todayOnFarm": "Today on your farm",
-    "comingUp": "Coming up"
+    "comingUp": "Coming up",
+    "weatherRain": "Rain {{percent}}%",
+    "weatherNoRain": "No rain expected",
+    "weatherSprayOk": "Good day to spray",
+    "weatherSprayNo": "Not a day to spray",
+    "weatherHighLow": "High {{max}}° · Low {{min}}°",
+    "weatherHumidity": "Humidity {{percent}}%",
+    "weatherWind": "Wind {{speed}} km/h",
+    "weatherNext": "Next 7 days"
   },
   "voice": {
     "title": "Ask Annadata AI",
@@ -1193,7 +1201,16 @@
     "addedLine": "Added {{n}} × {{pack}} to cart",
     "howToUse": "How to use",
     "yourItems_one": "Your item ({{count}})",
-    "yourItems_other": "Your items ({{count}})"
+    "yourItems_other": "Your items ({{count}})",
+    "adviceTitle": "Products for this",
+    "adviceMatched": "Named in the answer, sold near you",
+    "guideMatched": "For this step, sold near you",
+    "guideFor": {
+      "fertilizer": "Fertilizers for your crop",
+      "pest": "Sprays for your crop",
+      "irrigation": "Watering equipment"
+    },
+    "adviceSafety": "Read the label before you buy or spray."
   },
   "posts": {
     "newsTitle": "News for you",

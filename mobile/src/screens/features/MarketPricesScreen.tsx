@@ -114,7 +114,7 @@ export function MarketPricesScreen() {
   }, [signedIn, load, attempt]);
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('market.title')}</Text>
       <SelectField
         label={t('market.crop')}

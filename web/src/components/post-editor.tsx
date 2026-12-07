@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { DistrictPicker } from "@/components/district-picker";
 import { Alert, Button, Field, FieldLabel, SelectField, TextAreaField } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { type AdminPost, KIND_LABEL, payload, type PostInput, type PostOptions } from "@/lib/posts";
+import { type AdminPost, KIND_LABEL, payload, type PostInput, type PostOptions, STAGES } from "@/lib/posts";
 import { mediaUrl } from "@/lib/vendor";
 
 /**
@@ -194,10 +194,36 @@ export function PostEditor({
             label="About crop"
             optional
             value={v.crop_code}
-            onChange={(e) => set({ crop_code: e.target.value })}
+            onChange={(e) => set({ crop_code: e.target.value, stages: e.target.value ? v.stages : [] })}
             placeholder="Any crop"
             options={options.crops.map((c) => ({ value: c.code, label: c.name }))}
           />
+          {v.crop_code ? (
+            <fieldset className="space-y-2">
+              <legend className="text-body font-medium">
+                Crop stage <span className="font-normal text-muted">(optional)</span>
+              </legend>
+              <p className="text-caption text-muted">
+                Only farmers whose crop is at a ticked stage see it. Tick none for every stage.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {STAGES.map((s) => {
+                  const on = v.stages.includes(s.code);
+                  return (
+                    <button
+                      key={s.code}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => set({ stages: on ? v.stages.filter((x) => x !== s.code) : [...v.stages, s.code] })}
+                      className={`rounded-full border px-3 py-1 text-body ${on ? "border-brand-600 bg-brand-50 font-medium text-brand-800" : "border-line bg-surface hover:border-brand-600"}`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
           <Field
             label="Last day in the app"
             optional

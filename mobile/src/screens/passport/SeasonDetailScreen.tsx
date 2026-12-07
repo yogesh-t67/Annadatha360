@@ -46,7 +46,7 @@ export function SeasonDetailScreen() {
 
   if (!data) {
     return (
-      <ScreenContainer showBack>
+      <ScreenContainer showBack ads>
         {loadError ? (
           <Notice icon={TriangleAlert} message={t(loadError)} onRetry={reload} retrying={loading} />
         ) : (
@@ -101,7 +101,7 @@ export function SeasonDetailScreen() {
   }
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       {/* Crop, season, day */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         {p.crop ? <CropImage code={p.crop.code} size={56} /> : null}

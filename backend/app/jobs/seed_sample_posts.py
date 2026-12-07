@@ -181,6 +181,11 @@ def remove(db) -> int:
     return n
 
 
+# Sample news about the end of the season reaches only farmers whose crop is that far (posts.stages).
+LATE_SEASON = ["harvested", "maturity"]
+LATE_SEASON_NEWS = ("Heavy rain expected: protect harvested cotton", "Kharif paddy procurement centres open next week")
+
+
 def add(db) -> int:
     remove(db)
     now = utcnow()
@@ -195,6 +200,7 @@ def add(db) -> int:
                 source_name=SOURCE if kind == "news" else None,
                 district_codes=districts,
                 crop_code=crop,
+                stages=LATE_SEASON if kind == "news" and title["en"] in LATE_SEASON_NEWS else [],
                 farmer_name=name,
                 farmer_place=place,
                 consent_note="Sample: not a real farmer" if kind == "story" else None,

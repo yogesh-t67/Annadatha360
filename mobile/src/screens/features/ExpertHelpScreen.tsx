@@ -23,7 +23,7 @@ export function ExpertHelpScreen() {
   const [requested, setRequested] = useState(false);
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('expert.title')}</Text>
       <Hero icon={UserRound}>
         <Text variant="bodyStrong" align="center" color={theme.color.text.secondary}>

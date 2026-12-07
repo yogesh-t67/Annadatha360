@@ -19,6 +19,7 @@ export type AdminPost = {
   source_url: string | null;
   districts: { code: string; name: string; state: "AP" | "TG" }[];
   crop_code: string | null;
+  stages: string[];
   farmer_name: string | null;
   farmer_place: string | null;
   consent_note: string | null;
@@ -52,6 +53,7 @@ export type PostInput = {
   source_url: string;
   district_codes: string[];
   crop_code: string;
+  stages: string[];
   farmer_name: string;
   farmer_place: string;
   consent_note: string;
@@ -82,6 +84,7 @@ export function emptyInput(kind: PostKind): PostInput {
     source_url: "",
     district_codes: [],
     crop_code: "",
+    stages: [],
     farmer_name: "",
     farmer_place: "",
     consent_note: "",
@@ -103,6 +106,7 @@ export function inputOf(p: AdminPost): PostInput {
     source_url: p.source_url ?? "",
     district_codes: p.districts.map((d) => d.code),
     crop_code: p.crop_code ?? "",
+    stages: p.stages ?? [],
     farmer_name: p.farmer_name ?? "",
     farmer_place: p.farmer_place ?? "",
     consent_note: p.consent_note ?? "",
@@ -121,9 +125,22 @@ export function payload(input: PostInput) {
     source_name: blank(input.source_name),
     source_url: blank(input.source_url),
     crop_code: blank(input.crop_code),
+    stages: input.crop_code.trim() ? input.stages : [],
     farmer_name: blank(input.farmer_name),
     farmer_place: blank(input.farmer_place),
     consent_note: blank(input.consent_note),
     expires_on: blank(input.expires_on),
   };
 }
+
+/** Crop stages a post can be for (the farm's growth stage codes), in season order. */
+export const STAGES: { code: string; label: string }[] = [
+  { code: "land_preparation", label: "Land preparation" },
+  { code: "sowing", label: "Sowing" },
+  { code: "germination", label: "Germination" },
+  { code: "vegetative", label: "Growing" },
+  { code: "flowering", label: "Flowering" },
+  { code: "fruiting", label: "Fruiting" },
+  { code: "maturity", label: "Ready to harvest" },
+  { code: "harvested", label: "Harvested" },
+];

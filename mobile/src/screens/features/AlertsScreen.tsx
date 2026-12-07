@@ -21,7 +21,7 @@ export function AlertsScreen() {
   const { t } = useTranslation();
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       <Text variant="h1">{t('alerts.title')}</Text>
       {alertTypes.map((a) => (
         <Card key={a.key}>

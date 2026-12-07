@@ -48,7 +48,7 @@ export function MyFarmScreen() {
     farm.serverId === undefined ? undefined : seasons.find((s) => s.field_id === farm.serverId && s.status === 'active');
 
   return (
-    <ScreenContainer>
+    <ScreenContainer ads>
       <View style={{ gap: theme.spacing.xxs }}>
         <Text variant="h1">{t('farm.title')}</Text>
         {farms.length > 1 ? (

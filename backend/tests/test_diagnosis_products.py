@@ -124,3 +124,71 @@ def test_endpoint_only_for_the_farmers_own_diagnosis(client, login, db_session):
     assert res.status_code == 200 and res.json() == {"category": "pest", "matched": False, "products": []}
     assert client.get(f"{URL}/{diag_id}", headers=other).status_code == 404
     assert client.get(f"{URL}/999", headers=me).status_code == 404
+
+
+# ---------- Products named in advice text (Ask answers, crop guide steps) ----------
+
+
+def _te_listing(id_, en, te, category="fertilizers", **attrs):
+    return SimpleNamespace(id=id_, name={"en": en, "te": te}, brand=None, category=category, attributes=attrs)
+
+
+def _from_text(db, text, topic=None, crop="paddy"):
+    return recommend.for_text(db, SimpleNamespace(), text, crop=crop, topic=topic)
+
+
+def test_answer_naming_a_product_shows_it_and_nothing_else(db_session, shelf):
+    items, asked = shelf
+    urea = _te_listing(1, "Neem Coated Urea", "వేప పూత యూరియా", grade="46% N")
+    dap = _te_listing(2, "DAP Fertiliser 18:46:0", "డీఏపీ ఎరువు 18:46:0", grade="18:46:0")
+    seed = _te_listing(3, "Bt Cotton Hybrid Seed", "బీటీ పత్తి హైబ్రిడ్ విత్తనం", category="seeds")
+    items[None] = [dap, seed, urea]
+    with db_session() as db:
+        found = _from_text(db, "Yellow leaves in paddy are often nitrogen deficiency. Top-dress with urea.")
+    assert asked == [(None, "paddy")]
+    assert found.matched and [lst.id for lst, _, _ in found.products] == [1]
+
+
+def test_generic_words_never_match_and_no_guess_without_a_topic(db_session, shelf):
+    items, _ = shelf
+    items[None] = [
+        _te_listing(1, "Neem Coated Urea", "వేప పూత యూరియా"),
+        _te_listing(3, "Bt Cotton Hybrid Seed", "బీటీ పత్తి హైబ్రిడ్ విత్తనం", category="seeds"),
+    ]
+    with db_session() as db:
+        found = _from_text(db, "Spray neem oil on your cotton plants in the evening.")
+    assert found.products == []
+
+
+def test_telugu_answer_matches_the_telugu_name(db_session, shelf):
+    items, _ = shelf
+    items[None] = [_te_listing(1, "Neem Coated Urea", "వేప పూత యూరియా")]
+    with db_session() as db:
+        found = _from_text(db, "ఆకులు పసుపు రంగులో ఉంటే ఎకరానికి 25 కిలోల యూరియాను వేయండి.")
+    assert [lst.id for lst, _, _ in found.products] == [1]
+
+
+def test_guide_step_topic_falls_back_to_the_kinds_best(db_session, shelf):
+    items, asked = shelf
+    items["fertilizers"] = [_te_listing(2, "DAP Fertiliser 18:46:0", "డీఏపీ ఎరువు 18:46:0")]
+    with db_session() as db:
+        named = _from_text(db, "Basal dose: apply 18:46:0 before sowing", topic="fertilizer")
+        unnamed = _from_text(db, "Give the second dose of fertiliser", topic="fertilizer")
+        harvest = _from_text(db, "Harvest when 80% of grains are golden", topic="harvest")
+    assert asked == [("fertilizers", "paddy"), ("fertilizers", "paddy")]
+    assert named.matched and not unnamed.matched and [lst.id for lst, _, _ in unnamed.products] == [2]
+    assert harvest.products == []
+
+
+def test_named_banned_pesticide_is_never_offered(db_session, shelf):
+    items, _ = shelf
+    items["pesticides"] = [_listing(4, "Old stock", technical_name="Monocrotophos 36% SL")]
+    with db_session() as db:
+        db.add(AgroProduct(name="Monocrotophos", kind="insecticide", status="banned"))
+        db.flush()
+        found = _from_text(db, "Some farmers use monocrotophos", topic="pest")
+    assert found.products == []
+
+
+def test_for_text_endpoint_needs_login_and_text(client):
+    assert client.post("/api/v1/mart/for-text", json={"text": "urea"}).status_code == 401

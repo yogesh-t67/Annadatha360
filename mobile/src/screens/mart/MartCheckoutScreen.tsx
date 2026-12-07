@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Check, Clock, Lock } from 'lucide-react-native';
+import { placeLine } from '../../data/placeLine';
 
 import { devCompleteMartPayment, placeMartOrder } from '../../api/endpoints';
 import { ApiError } from '../../api/client';
@@ -31,7 +32,7 @@ export function MartCheckoutScreen() {
   const districtEn = i18n.t(`districts.${farm.district}`, { lng: 'en', defaultValue: farm.district });
   const [name, setName] = useState(farm.name);
   const [phone, setPhone] = useState(farm.phone);
-  const [line1, setLine1] = useState([farm.village, farm.mandal].filter(Boolean).join(', '));
+  const [line1, setLine1] = useState(placeLine([farm.village, farm.mandal]));
   const [pincode, setPincode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

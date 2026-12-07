@@ -10,6 +10,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { CropImage } from '../../components/CropImage';
 import { ProfileInitials } from '../../components/ProfileInitials';
 import { displayName } from '../../i18n/transliterate';
+import { placeLine } from '../../data/placeLine';
 import { farmName, useFarmStore } from '../../store/farmStore';
 import { useAppNavigation } from '../../navigation/useAppNavigation';
 import { formatPhone, usePhoneVerified, useProfileCompletion } from './profileHooks';
@@ -37,13 +38,13 @@ export function ProfileScreen() {
   const shownName = displayName(name, nameTe, i18n.language);
   // The name in the other script, under the main one (Telugu app: the English spelling, and the other way round).
   const otherName = i18n.language === 'te' ? (/[a-z]/i.test(name) ? name.trim() : '') : displayName(name, nameTe, 'te');
-  const place = [village.trim(), mandal.trim(), t(`districts.${district}`)].filter(Boolean).join(', ');
+  const place = placeLine([village, mandal, t(`districts.${district}`)]);
   const verifyPhone = () => navigation.navigate('VerifyPhone', { returnTo: 'back' });
   const editFarm = (farmId?: string) =>
     navigation.navigate('FarmTab', { screen: 'FarmEdit', params: farmId ? { farmId } : {}, initial: false });
 
   return (
-    <ScreenContainer showBack>
+    <ScreenContainer showBack ads>
       {/* Who: initials, name in both scripts, phone with its verified state, and the place */}
       <Card tone="soft" padding="md" style={{ alignItems: 'center', gap: theme.spacing.xs }}>
         <ProfileInitials size={84} />

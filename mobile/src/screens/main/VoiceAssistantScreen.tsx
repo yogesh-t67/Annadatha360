@@ -33,9 +33,8 @@ import { useSession } from '../../api/useSession';
 import { LivePart, stopSpeaking, usesServerVoice, useVoicePhase } from '../../voice/speech';
 import { useScreenVoice } from '../../voice/useScreenVoice';
 import { AvatarMood, AvatarState, FarmerAvatar } from '../../components/FarmerAvatar';
-import { AdCarousel } from '../../components/AdCarousel';
 import { SectionTitle } from '../../components/SectionTitle';
-import { useBannerAds } from '../../components/useBannerAds';
+import { AdviceProducts } from '../mart/DiagnosisProducts';
 import { SpeechInputError, useSpeechInput } from '../../voice/useSpeechInput';
 import { RecorderError, useVoiceRecorder } from '../../voice/useVoiceRecorder';
 
@@ -64,7 +63,6 @@ const RECORDER_ERROR_KEYS: Record<RecorderError, string> = {
 export function VoiceAssistantScreen() {
   const { t, i18n } = useTranslation();
   const { navigation, open } = useAppNavigation();
-  const banners = useBannerAds();
   const route = useRoute<RouteProp<AskStackParamList, 'Voice'>>();
   const voiceEnabled = useFarmStore((s) => s.voiceEnabled);
 
@@ -76,6 +74,7 @@ export function VoiceAssistantScreen() {
   // Questions are about the selected farm; a new chat starts when the farmer switches farm.
   const fieldId = useFarmStore((s) => activeFarm(s).serverId);
   const activeFarmId = useFarmStore((s) => s.activeFarmId);
+  const crop = useFarmStore((s) => activeFarm(s).crop);
   useEffect(() => setThreadId(undefined), [activeFarmId]);
   const [asking, setAsking] = useState(false);
   const voice = useScreenVoice();
@@ -284,9 +283,7 @@ export function VoiceAssistantScreen() {
     : recorder.error && RECORDER_ERROR_KEYS[recorder.error];
 
   return (
-    <ScreenContainer>
-      <AdCarousel ads={banners.top} />
-
+    <ScreenContainer ads>
       <Text variant="h1">{t('voice.title')}</Text>
 
       {/* The farmer is the voice button: green ring = tap to talk, red = listening (tap again to send). */}
@@ -376,6 +373,9 @@ export function VoiceAssistantScreen() {
           <Button label={t('voice.viewDiagnosis')} variant="secondary" compact trailingIcon={ArrowRight} onPress={() => open('Diagnosis')} />
         </Card>
       ) : null}
+
+      {/* The products the answer names (urea, a spray…), once the whole answer is in. */}
+      {answer ? <AdviceProducts text={asking ? null : answer} crop={crop} /> : null}
 
       {/* Typing is the secondary way in. */}
       <SectionTitle>{t('voice.orType')}</SectionTitle>

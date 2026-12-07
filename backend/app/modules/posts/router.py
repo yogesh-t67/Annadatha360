@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.api.deps import AppLanguage, DbSession, OptionalFarmer
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models import Crop
+from app.models import Crop, Field
 from app.modules.audit.service import record
 from app.modules.catalog.media import LocalMedia, get_media, media_url
 from app.modules.catalog.schemas import ImageOut
@@ -175,7 +175,18 @@ def farmer_posts(
     district. The app sends the district on screen; without it, a signed-in farmer's profile district; with
     neither, only posts for every district."""
     code = _district(farmer, state, district)
-    return [service.card_out(db, p, lang) for p in service.live_posts(db, kind, code, limit)]
+    return [service.card_out(db, p, lang) for p in service.live_posts(db, kind, code, limit, _crops(db, farmer))]
+
+
+def _crops(db, farmer) -> dict[str, set[str | None]] | None:
+    """A signed-in farmer's crops and the stage each farm is at; None when not signed in or no farm has a crop."""
+    if farmer is None:
+        return None
+    crops: dict[str, set[str | None]] = {}
+    for crop, stage in db.execute(select(Field.crop_code, Field.growth_stage).where(Field.farmer_id == farmer.id)):
+        if crop:
+            crops.setdefault(crop, set()).add(stage)
+    return crops or None
 
 
 @router.get("/posts/{post_id}", response_model=PostOut, tags=["farmer-posts"])
