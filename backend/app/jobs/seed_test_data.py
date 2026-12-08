@@ -25,6 +25,7 @@ from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.jobs.create_erp_admin import create as create_super_admin
 from app.main import app
+from app.modules.catalog.rules import COMPLIANCE_CATEGORIES
 from app.modules.vendors import rules
 from app.modules.vendors.verification import IfscInfo, PincodeInfo, get_lookups
 from app.services.captcha import get_captcha
@@ -407,6 +408,13 @@ class Seeder:
             if item["name"]["en"] in mine:
                 continue
             body = {k: v for k, v in item.items() if not k.startswith("_")}
+            if "brand" in body:  # products need a label photo (services don't)
+                label = {"file": ("label.png", photo(item), "image/png")}
+                body["label_image_key"] = self.call("POST", f"{API}/catalog/label-image", s, files=label)["key"]
+            if body["category"] in COMPLIANCE_CATEGORIES:  # seeds, fertilisers, pesticides
+                body["product_licence_number"] = f"TEST-LIC-{abs(hash(item['name']['en'])) % 1000:03d}"
+                body["marketing_approval_document_id"] = self.upload(s, "marketing_approval")
+                body["quality_report_document_id"] = self.upload(s, "quality_report")
             listing = self.call("POST", f"{API}/catalog/listings", s, json=body)
             files = {"file": ("photo.png", photo(item), "image/png")}
             self.call("POST", f"{API}/catalog/listings/{listing['id']}/images", s, files=files)
