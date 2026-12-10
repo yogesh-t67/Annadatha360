@@ -25,7 +25,6 @@ import { FarmAdviceCard } from '../passport/FarmAdviceCard';
 import { HomeNews, HomeStories } from '../../components/PostCards';
 import { HomeGuideCard } from '../guide/guideUi';
 import { HomeWeatherCard } from '../../components/HomeWeatherCard';
-import { HomeCropProducts } from '../mart/HomeCropProducts';
 
 /** The welcome is spoken once per app launch, not every time the farmer comes back to Home. */
 let greetedThisLaunch = false;
@@ -158,9 +157,6 @@ export function HomeScreen() {
       </TileGrid>
 
       <Button label={t('home.exploreServices')} variant="soft" icon={Wrench} compact onPress={() => tab('ServicesTab')} />
-
-      {/* AgriMart's best for the selected farm's crop: product sales are Annadata's income. */}
-      <HomeCropProducts />
 
       {/* Written by Annadata's team in the ERP; each hides itself when there is nothing to show. */}
       <HomeNews />
