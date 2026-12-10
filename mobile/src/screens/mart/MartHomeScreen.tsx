@@ -11,7 +11,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { Button, Text } from '../../components/primitives';
 import { NEEDS } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
-import { C, Chip, ChipRow, GAP, LinkRow, MartScreen, MartTopBar, NeedTile, ProductList, R, SearchBox, Section, useMartNav } from './martUi';
+import { C, CropChips, GAP, LinkRow, MartScreen, MartTopBar, NeedTile, ProductList, R, SearchBox, Section, useMartNav } from './martUi';
 
 type Category = MartStackParamList['MartList']['category'];
 
@@ -23,7 +23,7 @@ const SHOWN = 6;
  * products. No banners, no sideways rows, no two sizes of anything. Top to bottom, one step at a time:
  *   1. AgriMart, with My orders and Cart always at the top right
  *   2. search
- *   3. "Shopping for": the farmer's own crops, one selected
+ *   3. "Shopping for": the farmer's own crops (one selected), All products, or any other crop (a friend's farm)
  *   4. what that crop needs this week (from the crop guide, when known)
  *   5. "What do you need?": six same-size picture tiles, then "crop has a problem? check a photo"
  *   6. the best products for the selected crop as same-size rows with Add, then "See all"
@@ -61,16 +61,8 @@ export function MartHomeScreen() {
         </Text>
       </View>
 
-      {myCrops.length > 0 ? (
-        <>
-          <Section title={t('shop.shoppingFor')} />
-          <ChipRow>
-            {myCrops.map((c) => (
-              <Chip key={c} label={t(`crops.${c}`, { defaultValue: c })} on={c === crop} onPress={() => setCrop(c)} />
-            ))}
-          </ChipRow>
-        </>
-      ) : null}
+      <Section title={t('shop.shoppingFor')} />
+      <CropChips myCrops={myCrops} value={crop} onChange={setCrop} allLabel={t('shop.cat.all')} />
       <ThisWeek crop={crop} />
 
       <Section title={t('shop.whatNeed')} />
@@ -85,7 +77,7 @@ export function MartHomeScreen() {
       <QueryState q={list}>
         {(r) => (
           <>
-            <Section title={r.forCrop ? t('shop.bestFor', { crop: cropLabel }) : t('shop.popular')} hint={r.forCrop ? t('shop.bestForHint') : undefined} />
+            <Section title={r.forCrop ? t(crop && myCrops.includes(crop) ? 'shop.bestFor' : 'shop.bestForOther', { crop: cropLabel }) : t('shop.popular')} hint={r.forCrop && crop && myCrops.includes(crop) ? t('shop.bestForHint') : undefined} />
             {r.items.length === 0 ? (
               <Text variant="body" color={C.text.muted}>
                 {t('shop.nothingYet')}

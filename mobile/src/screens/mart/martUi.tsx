@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BadgeCheck, Check, ChevronRight, Leaf, Minus, PackageCheck, Plus, Search, ShoppingCart, X } from 'lucide-react-native';
+import { BadgeCheck, Check, ChevronRight, Leaf, Minus, PackageCheck, Plus, Search, ShoppingCart, Users, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 
 import { theme, Tint } from '../../theme';
@@ -15,6 +15,7 @@ import { Text } from '../../components/primitives';
 import { TINT_ICON_COLOR } from '../../components/IconChip';
 import { errorMessageKey } from '../../api/errorMessage';
 import { cheapest, imageUrl, langOf, packLabel, packLook, perUnitPrice, rupees, stockImage } from './martData';
+import { cropCatalog } from '../../data/cropCatalog';
 import { PackShot } from './PackShot';
 import { cartCount, useMartStore } from './martStore';
 
@@ -489,6 +490,63 @@ export function ChipRow({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Which crop the farmer is shopping for. Their own crops come first, then "All", then "Other crop", which opens
+ * the full crop list: a farmer often buys for a friend's or a relative's farm, or tries a new crop. Picking another
+ * crop here only changes what the shop shows; it never touches the farmer's own farms.
+ * A crop that is not the farmer's shows as an extra chip after theirs, with a line saying so and a way back.
+ */
+export function CropChips({
+  myCrops,
+  value,
+  onChange,
+  allLabel,
+}: {
+  myCrops: string[];
+  value: string | null;
+  onChange: (crop: string | null) => void;
+  allLabel: string;
+}) {
+  const { t } = useTranslation();
+  const [picking, setPicking] = useState(false);
+  const name = (c: string) => t(`crops.${c}`, { defaultValue: c });
+  const other = value !== null && !myCrops.includes(value) ? value : null;
+  const options = cropCatalog.map((c) => c.code as string).sort((a, b) => name(a).localeCompare(name(b)));
+  return (
+    <>
+      <ChipRow>
+        {myCrops.map((c) => (
+          <Chip key={c} label={name(c)} on={c === value} onPress={() => onChange(c)} />
+        ))}
+        {other ? <Chip label={name(other)} on onPress={() => setPicking(true)} /> : null}
+        <Chip label={allLabel} on={value === null} onPress={() => onChange(null)} />
+        <Chip label={t('shop.otherCrop')} on={false} onPress={() => setPicking(true)} />
+      </ChipRow>
+      {other && myCrops.length > 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 }}>
+          <Users size={16} color={C.text.secondary} />
+          <Text variant="caption" color={C.text.secondary} style={{ flex: 1 }}>
+            {t('shop.showingOther', { crop: name(other) })}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={() => onChange(myCrops[0])} hitSlop={10} style={{ minHeight: 32, justifyContent: 'center' }}>
+            <Text variant="caption" color={C.surface.brandDeep} style={{ fontWeight: '700' }}>
+              {t('shop.backToMine')}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <ChoiceSheet
+        open={picking}
+        title={t('shop.pickCrop')}
+        value={value ?? ''}
+        options={options.map((c) => ({ id: c, label: myCrops.includes(c) ? `${name(c)} · ${t('shop.yourCrop')}` : name(c) }))}
+        onPick={(c) => onChange(c || null)}
+        onClose={() => setPicking(false)}
+      />
+    </>
+  );
+}
+
 /** A list of choices that slides up from the bottom (sort order). */
 export function ChoiceSheet<T extends string>({
   open,
@@ -512,23 +570,25 @@ export function ChoiceSheet<T extends string>({
         <Text variant="h2" style={{ marginBottom: theme.spacing.xs }}>
           {title}
         </Text>
-        {options.map((o) => (
-          <Pressable
-            key={o.id}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: o.id === value }}
-            onPress={() => {
-              onPick(o.id);
-              onClose();
-            }}
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.border.default }}
-          >
-            <Text variant="bodyStrong" color={o.id === value ? C.surface.brandDeep : C.text.primary}>
-              {o.label}
-            </Text>
-            {o.id === value ? <Check size={22} color={C.surface.brand} strokeWidth={3} /> : null}
-          </Pressable>
-        ))}
+        <ScrollView style={{ maxHeight: 440 }}>
+          {options.map((o) => (
+            <Pressable
+              key={o.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: o.id === value }}
+              onPress={() => {
+                onPick(o.id);
+                onClose();
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, borderBottomWidth: 1, borderBottomColor: C.border.default }}
+            >
+              <Text variant="bodyStrong" color={o.id === value ? C.surface.brandDeep : C.text.primary}>
+                {o.label}
+              </Text>
+              {o.id === value ? <Check size={22} color={C.surface.brand} strokeWidth={3} /> : null}
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
     </Modal>
   );

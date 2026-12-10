@@ -12,7 +12,7 @@ import { useFarmStore } from '../../store/farmStore';
 import { Text } from '../../components/primitives';
 import { CATEGORIES, type CategoryId, PROBLEMS } from './martData';
 import { QueryState, useMartQuery } from './martHooks';
-import { C, Chip, ChipRow, ChoiceSheet, GAP, MartScreen, MartTopBar, ProductList, R, SearchBox } from './martUi';
+import { C, Chip, ChipRow, ChoiceSheet, CropChips, GAP, MartScreen, MartTopBar, ProductList, R, SearchBox } from './martUi';
 
 const SORTS: MartSort[] = ['relevance', 'price_low', 'price_high', 'best_selling'];
 
@@ -35,7 +35,7 @@ export function MartListScreen() {
   const [sorting, setSorting] = useState(false);
 
   const cat = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[CATEGORIES.length - 1];
-  const crops = Array.from(new Set<string>([...(params.crop ? [params.crop] : []), activeCrop, ...farms.map((f) => f.crop)].filter(Boolean)));
+  const myCrops = Array.from(new Set<string>([activeCrop, ...farms.map((f) => f.crop)].filter(Boolean)));
 
   const list = useMartQuery(
     () => getMartProducts({ category: cat.id === 'all' ? undefined : cat.api, crop: crop ?? undefined, q: search || undefined, sort, limit: 100 }),
@@ -54,14 +54,7 @@ export function MartListScreen() {
           <Chip key={c.id} label={t(`shop.cat.${c.id}`, { defaultValue: c.name })} on={c.id === category} onPress={() => setCategory(c.id)} />
         ))}
       </ChipRow>
-      {crops.length > 0 ? (
-        <ChipRow>
-          <Chip label={t('shop.allCrops')} on={crop === null} onPress={() => setCrop(null)} />
-          {crops.map((c) => (
-            <Chip key={c} label={t('shop.forCrop', { crop: t(`crops.${c}`, { defaultValue: c }) })} on={c === crop} onPress={() => setCrop(c)} />
-          ))}
-        </ChipRow>
-      ) : null}
+      <CropChips myCrops={myCrops} value={crop} onChange={setCrop} allLabel={t('shop.allCrops')} />
 
       <QueryState q={list}>
         {(items) => (
